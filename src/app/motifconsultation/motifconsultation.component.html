@@ -3,8 +3,8 @@
 
     <!-- Section pour les Motifs de Consultation -->
 
-            <h2>Ajouter Motif de Consultation</h2>
-            <div class="form-container">
+            <h2 *ngIf="auth.hasPermission(selectedMotifconsultation ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')">{{ selectedMotifconsultation ? 'Modifier le motif' : 'Ajouter un motif' }}</h2>
+            <div class="form-container" *ngIf="auth.hasPermission(selectedMotifconsultation ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')">
           <form [formGroup]="MotifconsultationForm" (ngSubmit)="onSubmitMotif()">
             <mat-form-field>
               <mat-label>Le Motif</mat-label>
@@ -19,7 +19,7 @@
               <input matInput formControlName="prix" placeholder="Prix" type="number" />
             </mat-form-field>
             <button mat-raised-button color="primary" type="submit" *ngIf="!selectedMotifconsultation">Ajouter</button>
-            <button mat-raised-button color="primary" (click)="onSubmitMotif()" *ngIf="selectedMotifconsultation">Modifier</button>
+            <button mat-raised-button color="primary" type="submit" *ngIf="selectedMotifconsultation">Modifier</button>
           </form>
         </div>
   
@@ -45,10 +45,10 @@
           <ng-container matColumnDef="action">
             <th mat-header-cell *matHeaderCellDef> Action </th>
             <td mat-cell *matCellDef="let motifconsultation">
-              <button mat-icon-button color="primary" (click)="editMotifconsultation(motifconsultation)">
+              <button *ngIf="auth.hasPermission('ACCUEIL.UPDATE')" mat-icon-button color="primary" (click)="editMotifconsultation(motifconsultation)" aria-label="Modifier le motif">
                 <mat-icon>edit</mat-icon>
               </button>
-              <button mat-icon-button color="warn" (click)="deleteMotifconsultation(motifconsultation.id)">
+              <button *ngIf="auth.hasPermission('ACCUEIL.DELETE')" mat-icon-button color="warn" (click)="deleteMotifconsultation(motifconsultation.id)" aria-label="Supprimer le motif">
                 <mat-icon>delete</mat-icon>
               </button>
             </td>
@@ -60,4 +60,3 @@
       </div>
   
     </div>
-  

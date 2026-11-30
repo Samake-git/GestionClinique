@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { MatDialog, MatDialogActions, MatDialogContent } from '@angular/material/dialog';
 import { Patient } from '../interfaces/patient.model';
 import { PatientService } from '../service/patient.service';
@@ -34,6 +35,7 @@ import { MatTableModule } from '@angular/material/table';
   styleUrl: './patient.component.css'
 })
 export class PatientComponent {
+  readonly auth = inject(AuthService);
   patients: Patient[] = []; 
 
   constructor(private dialog: MatDialog, private patientService: PatientService) {}
@@ -54,8 +56,8 @@ export class PatientComponent {
       data: patient // Passer les données du patient à modifier, si nécessaire
     });
 
-    dialogRef.afterClosed().subscribe(() => {
-      this.loadPatients(); // Rechargez la liste des patients après la fermeture du dialogue
+    dialogRef.afterClosed().subscribe(saved => {
+      if (saved) this.loadPatients();
     });
   }
 

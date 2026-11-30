@@ -57,9 +57,18 @@ body {
   }
   
   .sidebarcote .mat-list-item {
-    color: white;
+    color: black;
     margin-left: 3px;
     border-radius: 5px;
+  }
+
+  .sidebarcote mat-icon {
+    color: #c14329;
+  }
+
+  .workspace-content {
+    background-color: #eaf0f7;
+    padding-top: 15px;
   }
   
   .sidebarcote .mat-list-item:hover {
@@ -165,8 +174,8 @@ body {
       font-size: 20px;
     }
   
-    .sidebarcote .mat-list-item button span {
+    .sidebarcote .nav-label {
       display: none;
     }
   }
-  
+

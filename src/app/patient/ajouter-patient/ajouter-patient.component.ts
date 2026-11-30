@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { AuthService } from '../../service/auth.service';
 
 @Component({
   selector: 'app-ajouter-patient',
@@ -41,15 +42,17 @@ export class AjouterPatientComponent {
     private fb: FormBuilder,
     private patientService: PatientService,
     private dialogRef: MatDialogRef<AjouterPatientComponent>,
+    readonly auth: AuthService,
     @Inject(MAT_DIALOG_DATA) public data: any // Pour passer des données si nécessaire
   ) {}
 
   ngOnInit(): void {
+    this.isEditMode = Boolean(this.data?.id);
     this.initForm();
 
-    if (this.data && this.data.id) {
-      this.isEditMode = true;
-      this.patientForm.patchValue(this.data); // Préremplir le formulaire
+    if (this.isEditMode) {
+      this.patientForm.patchValue({ ...this.data, motDePasse: '' });
+      if (!this.auth.isUserAdmin()) this.patientForm.get('motDePasse')?.disable();
     }
   }
 
@@ -58,7 +61,7 @@ export class AjouterPatientComponent {
       nom: ['', Validators.required],
       prenom: ['', Validators.required],
       username: ['', Validators.required],
-      motDePasse: ['', [Validators.required, Validators.minLength(7)]],
+      motDePasse: ['', this.isEditMode ? Validators.minLength(7) : [Validators.required, Validators.minLength(7)]],
       email: ['', [Validators.required, Validators.email]],
       phone: ['', Validators.required],
       sexe: ['', Validators.required],
@@ -82,9 +85,8 @@ export class AjouterPatientComponent {
       if (this.isEditMode) {
         patient.id = this.data.id; // Ajoutez l'ID pour la mise à jour
         this.patientService.updatePatient(patient, this.selectedFile).subscribe(
-          response => {
-            console.log('Patient modifié avec succès', response);
-            this.dialogRef.close(); // Ferme la modale après succès
+          () => {
+            this.dialogRef.close(true);
           },
           error => {
             console.error('Erreur lors de la modification du patient', error);
@@ -92,9 +94,8 @@ export class AjouterPatientComponent {
         );
       } else {
         this.patientService.addPatient(patient, this.selectedFile).subscribe(
-          response => {
-            console.log('Patient ajouté avec succès', response);
-            this.dialogRef.close(); // Ferme la modale après succès
+          () => {
+            this.dialogRef.close(true);
           },
           error => {
             console.error('Erreur lors de l\'ajout du patient', error);

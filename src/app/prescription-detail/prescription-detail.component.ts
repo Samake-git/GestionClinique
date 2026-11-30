@@ -1,5 +1,6 @@
 // prescription-detail.component.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { PrescriptionService } from '../service/prescription.service';
@@ -27,6 +28,7 @@ import { MatTableModule } from '@angular/material/table';
   styleUrls: ['./prescription-detail.component.css']
 })
 export class PrescriptionDetailComponent implements OnInit {
+  readonly auth = inject(AuthService);
   detailForm: FormGroup;
   prescriptionId?: number;
   prescriptionDetails: PrescriptionDetail[] = [];

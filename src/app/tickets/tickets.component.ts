@@ -1,5 +1,6 @@
 // tickets.component.ts
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogActions, MatDialogContent } from '@angular/material/dialog';
@@ -42,6 +43,7 @@ import { Router } from '@angular/router';
   styleUrls: ['./tickets.component.css']
 })
 export class TicketsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   motifConsultationForm: FormGroup;
   motifConsultation: MotifConsultation[] = [];
   ticketForm: FormGroup;
@@ -71,7 +73,9 @@ export class TicketsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadMotifConsultations();
+    if (this.auth.hasPermission('ACCUEIL.CREATE') || this.auth.hasPermission('ACCUEIL.UPDATE')) {
+      this.loadMotifConsultations();
+    }
     this.loadTickets();
   }
 
@@ -100,6 +104,7 @@ export class TicketsComponent implements OnInit {
 
   // Méthode pour ajouter ou modifier selon le mode
   onSubmitTicket(): void {
+    if (!this.auth.hasPermission(this.isEditMode ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
     if (this.ticketForm.valid) {
       if (this.isEditMode) {
         this.updateTicket();

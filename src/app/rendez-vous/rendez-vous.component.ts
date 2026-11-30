@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { ActivatedRoute } from '@angular/router';
 import { RendezVous } from '../interfaces/rendez-vous.model';
 import { RendezVousService } from '../service/rendez-vous.service';
@@ -29,6 +30,7 @@ import { MatSnackBar } from '@angular/material/snack-bar'; // Importer MatSnackB
   styleUrls: ['./rendez-vous.component.css'] // Corriger `styleUrl` en `styleUrls`
 })
 export class RendezVousComponent {
+  readonly auth = inject(AuthService);
   rendezVousList: RendezVous[] = [];
   emploiDuTempsId!: number; // Valeur par défaut
 

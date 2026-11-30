@@ -10,7 +10,7 @@ import { TypeAnalyse } from '../interfaces/type-analyse.model';
   providedIn: 'root'
 })
 export class TypeAnalyseService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/type-analyses';
+  private apiUrl = '/api/laborantin/type-analyses';
 
   constructor(private http: HttpClient) {}
 

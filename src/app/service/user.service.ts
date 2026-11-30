@@ -4,14 +4,16 @@ import { Observable } from 'rxjs';
 import { Department } from '../interfaces/department.model';
 import { RoleType } from '../interfaces/user';
 import { Utilisateur } from '../interfaces/Utilisateur';
+import { Utilisateurs } from '../interfaces/personnels.model';
+import { Permission } from '../interfaces/permission.model';
 
 @Injectable({
   providedIn: 'root',
 })
 export class UserService {
-  private baseUrl = 'http://localhost:8080/api/admin/utilisateurs';
-  private apiUrlrole = 'http://localhost:8080/api/admin/roles';
-  private apiUrldepartement = 'http://localhost:8080/api/admin/departement';
+  private baseUrl = '/api/admin/utilisateurs';
+  private apiUrlrole = '/api/admin/roles';
+  private apiUrldepartement = '/api/admin/departement';
 
   constructor(private http: HttpClient) {}
 
@@ -38,68 +40,55 @@ export class UserService {
     return this.http.get<Department[]>(`${this.apiUrldepartement}/Tous_Afficher`, { headers: this.getAuthHeaders() });
   }
 
-  // Ajouter un utilisateur (avec gestion du fichier image)
-  ajouterUtilisateur(utilisateur: Utilisateur, file: File): Observable<Utilisateur> {
-    const formData: FormData = new FormData();
+  getPermissionCatalog(): Observable<Permission[]> {
+    return this.http.get<Permission[]>('/api/admin/permissions', { headers: this.getAuthHeaders() });
+  }
 
-    // Ajouter les champs utilisateur au FormData
+  ajouterUtilisateur(utilisateur: Utilisateur, file?: File): Observable<Utilisateurs> {
+    return this.http.post<Utilisateurs>(`${this.baseUrl}/ajouter`, this.userFormData(utilisateur, file), {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  getUsers(): Observable<Utilisateurs[]> {
+    return this.http.get<Utilisateurs[]>(`${this.baseUrl}/AfficherTous`, { headers: this.getAuthHeaders() });
+  }
+
+  updateUser(utilisateur: Utilisateur, file?: File): Observable<Utilisateurs> {
+    return this.http.put<Utilisateurs>(`${this.baseUrl}/modifier/${utilisateur.id}`, this.userFormData(utilisateur, file), {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  private userFormData(utilisateur: Utilisateur, file?: File): FormData {
+    const formData = new FormData();
     formData.append('nom', utilisateur.nom);
     formData.append('prenom', utilisateur.prenom);
     formData.append('username', utilisateur.username);
-    formData.append('motDePasse', utilisateur.motDePasse);
+    if (utilisateur.motDePasse) {
+      formData.append('motDePasse', utilisateur.motDePasse);
+    }
     formData.append('phone', utilisateur.phone);
     formData.append('email', utilisateur.email);
     formData.append('sexe', utilisateur.sexe);
     formData.append('adresse', utilisateur.adresse);
     formData.append('specialite', utilisateur.specialite);
-    formData.append('roletypeId', utilisateur.RoleType.id.toString()); // Convertir en string
-    formData.append('departementId', utilisateur.Department.id.toString()); // Convertir en string
-
-    // Ajouter le fichier image si présent
+    formData.append('roletypeId', utilisateur.RoleType.id.toString());
+    formData.append('departementId', utilisateur.Department.id.toString());
+    if (utilisateur.permissions !== undefined) {
+      formData.append('permissions', JSON.stringify(utilisateur.permissions));
+    }
     if (file) {
       formData.append('photos', file);
     }
-
-    // Envoyer la requête sans définir explicitement le Content-Type
-    return this.http.post<Utilisateur>(`${this.baseUrl}/ajouter`, formData, { headers: this.getAuthHeaders() });
+    return formData;
   }
-
-  // Récupérer tous les utilisateurs
-  getUsers(): Observable<any[]> {
-    return this.http.get<any[]>(`${this.baseUrl}/AfficherTous`, { headers: this.getAuthHeaders() })
-    
-  }
-
-  
-
- // Mettre à jour un utilisateur (avec gestion du fichier image)
-updateUser(utilisateur: Utilisateur, file?: File): Observable<Utilisateur> {
-  const formData: FormData = new FormData();
-
-  // Ajouter les champs utilisateur au FormData
-  formData.append('nom', utilisateur.nom);
-  formData.append('prenom', utilisateur.prenom);
-  formData.append('username', utilisateur.username);
-  formData.append('motDePasse', utilisateur.motDePasse);
-  formData.append('phone', utilisateur.phone);
-  formData.append('email', utilisateur.email);
-  formData.append('sexe', utilisateur.sexe);
-  formData.append('adresse', utilisateur.adresse);
-  formData.append('specialite', utilisateur.specialite);
-  formData.append('roletypeId', utilisateur.RoleType.id.toString());
-  formData.append('departementId', utilisateur.Department.id.toString());
-
-  // Ajouter le fichier image si présent
-  if (file) {
-    formData.append('photos', file);
-  }
-
-  // Envoyer la requête avec l'ID de l'utilisateur dans l'URL
-  return this.http.put<Utilisateur>(`${this.baseUrl}/modifier/${utilisateur.id}`, formData, { headers: this.getAuthHeaders() });
-}
 
   // Supprimer un utilisateur
   deleteUser(userId: number): Observable<any> {
-    return this.http.delete<any>(`${this.baseUrl}/${userId}`, { headers: this.getAuthHeaders() });
+    return this.http.delete(`${this.baseUrl}/supprimer/${userId}`, {
+      headers: this.getAuthHeaders(),
+      responseType: 'text',
+    });
   }
 }

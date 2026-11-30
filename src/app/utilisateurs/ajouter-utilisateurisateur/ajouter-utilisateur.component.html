@@ -1,97 +1,109 @@
-<!-- ajouter-utilisateur.component.html -->
+<h2 mat-dialog-title>{{ data ? 'Modifier le compte' : 'Créer un compte' }}</h2>
 
-<div class="main-container">
-  <h2>Ajouter un utilisateur</h2>
-  <form [formGroup]="utilisateurForm" (ngSubmit)="onSubmit()" class="user-form">
-      <!-- Champs pour les informations de l'utilisateur -->
-      <div class="form-group">
-          <label for="nom">Nom:</label>
-          <input id="nom" formControlName="nom" type="text" required />
-      </div>
+<mat-dialog-content>
+  <p *ngIf="isLoading" role="status">Chargement des rôles, des départements et des droits…</p>
+  <div *ngIf="loadError" class="form-error" role="alert">
+    Impossible de charger les options de ce compte.
+    <button mat-button type="button" (click)="loadOptions()">Réessayer</button>
+  </div>
 
-      <div class="form-group">
-          <label for="prenom">Prénom:</label>
-          <input id="prenom" formControlName="prenom" type="text" required />
-      </div>
-
-      <div class="form-group">
-          <label for="username">Username:</label>
-          <input id="username" formControlName="username" type="text" required />
-      </div>
-
-      <div class="form-group">
-          <label for="motDePasse">Mot de passe:</label>
-          <input id="motDePasse" formControlName="motDePasse" type="password" required />
-          <div *ngIf="utilisateurForm.get('motDePasse')?.invalid && utilisateurForm.get('motDePasse')?.touched">
-              <span *ngIf="utilisateurForm.get('motDePasse')?.errors?.['required']">Mot de passe est requis.</span>
-              <span *ngIf="utilisateurForm.get('motDePasse')?.errors?.['minlength']">Mot de passe doit contenir au moins 7 caractères.</span>
-          </div>
-      </div>
-
-      <div class="form-group">
-          <label for="email">Email:</label>
-          <input id="email" formControlName="email" type="email" required />
-          <div *ngIf="utilisateurForm.get('email')?.invalid && utilisateurForm.get('email')?.touched">
-              <span *ngIf="utilisateurForm.get('email')?.errors?.['required']">Email est requis.</span>
-              <span *ngIf="utilisateurForm.get('email')?.errors?.['email']">Email invalide.</span>
-          </div>
-      </div>
-
-      <div class="form-group">
-          <label for="phone">Téléphone:</label>
-          <input id="phone" formControlName="phone" type="text" required />
-      </div>
-
-      <div class="form-group">
-          <label for="sexe">Sexe:</label>
+  <form id="staff-account-form" [formGroup]="utilisateurForm" (ngSubmit)="onSubmit()">
+    <fieldset class="form-fields" [disabled]="isLoading || loadError || isSaving">
+      <div class="profile-grid">
+        <label class="form-group" for="nom">Nom
+          <input id="nom" formControlName="nom" type="text" autocomplete="family-name" required />
+        </label>
+        <label class="form-group" for="prenom">Prénom
+          <input id="prenom" formControlName="prenom" type="text" autocomplete="given-name" required />
+        </label>
+        <label class="form-group" for="username">Identifiant
+          <input id="username" formControlName="username" type="text" autocomplete="off" required />
+        </label>
+        <label class="form-group" for="email">Adresse e-mail
+          <input id="email" formControlName="email" type="email" autocomplete="off" required />
+        </label>
+        <label class="form-group" for="motDePasse">{{ data ? 'Nouveau mot de passe' : 'Mot de passe' }}
+          <input id="motDePasse" formControlName="motDePasse" type="password" autocomplete="new-password"
+                 aria-describedby="motDePasse-description" [required]="!data" />
+          <small id="motDePasse-description">
+            {{ data ? 'Laisser vide pour conserver le mot de passe actuel.' : 'Au moins 7 caractères.' }}
+          </small>
+        </label>
+        <label class="form-group" for="phone">Téléphone
+          <input id="phone" formControlName="phone" type="tel" autocomplete="tel" required />
+        </label>
+        <label class="form-group" for="sexe">Sexe
           <select id="sexe" formControlName="sexe" required>
-              <option value="">Sélectionner</option>
-              <option value="Homme">Homme</option>
-              <option value="Femme">Femme</option>
-              <option value="AUCUN">AUCUN</option>
+            <option value="">Sélectionner</option>
+            <option value="Homme">Homme</option>
+            <option value="Femme">Femme</option>
+            <option value="AUCUN">Non renseigné</option>
           </select>
-      </div>
-
-      <div class="form-group">
-          <label for="adresse">Adresse:</label>
+        </label>
+        <label class="form-group" for="adresse">Adresse
           <input id="adresse" formControlName="adresse" type="text" required />
-      </div>
-
-      <div class="form-group">
-          <label for="specialite">Spécialité:</label>
+        </label>
+        <label class="form-group" for="specialite">Spécialité
           <input id="specialite" formControlName="specialite" type="text" />
-      </div>
-
-      <!-- Sélection des rôles -->
-      <div class="form-group">
-          <label for="roleType">Rôle:</label>
+        </label>
+        <label class="form-group" for="photos">Photo
+          <input id="photos" type="file" accept="image/*" (change)="onFileSelected($event)" />
+        </label>
+        <label class="form-group" for="roleType">Rôle
           <select id="roleType" formControlName="roleType" required>
-              <option value="">Sélectionner un rôle</option>
-              <option *ngFor="let role of roles" [value]="role.id">{{ role.nom }}</option>
+            <option [ngValue]="0" disabled>Sélectionner un rôle</option>
+            <option *ngFor="let role of roles" [ngValue]="role.id">{{ role.nom }}</option>
           </select>
-      </div>
-
-      <!-- Sélection des départements -->
-      <div class="form-group">
-          <label for="departement">Département:</label>
+        </label>
+        <label class="form-group" for="departement">Département
           <select id="departement" formControlName="department" required>
-              <option value="">Sélectionner un département</option>
-              <option *ngFor="let departement of departements" [value]="departement.id">{{ departement.nom }}</option>
+            <option [ngValue]="0" disabled>Sélectionner un département</option>
+            <option *ngFor="let departement of departements" [ngValue]="departement.id">{{ departement.nom }}</option>
           </select>
+        </label>
       </div>
 
-      <!-- Upload de fichier pour les photos -->
-      <div class="form-group">
-          <label for="photos">Photo:</label>
-          <input id="photos" type="file" (change)="onFileSelected($event)" />
-      </div>
+      <section class="permission-section" aria-labelledby="staff-permissions-heading">
+        <h3 id="staff-permissions-heading">Droits d’accès</h3>
+        <p *ngIf="isAdminRole" class="hint">Le rôle Administrateur donne accès à tous les services et à la gestion des comptes.</p>
+        <ng-container *ngIf="!isAdminRole">
+          <label class="form-group" for="permissionMode">Mode d’accès
+            <select id="permissionMode" formControlName="permissionsPersonnalisees">
+              <option [ngValue]="true">Choisir les droits par service</option>
+              <option [ngValue]="false">Utiliser les droits du rôle</option>
+            </select>
+          </label>
 
-      <!-- Boutons pour soumettre ou annuler -->
-      <div class="button-container">
-        <button type="submit" [disabled]="utilisateurForm.invalid">
-            {{ isEditMode ? 'Modifier Utilisateur' : 'Ajouter Utilisateur' }}
-          </button>
-          <button type="button" (click)="onCancel()">Annuler</button>
-      </div>
+          <ng-container *ngIf="utilisateurForm.controls.permissionsPersonnalisees.value; else inheritedPermissions">
+            <p class="hint">Cochez « Consulter » pour afficher le service dans le menu, puis ajoutez les actions nécessaires.</p>
+            <div class="permission-grid">
+              <fieldset *ngFor="let group of permissionGroups" class="permission-group">
+                <legend>{{ group.label }}</legend>
+                <label *ngFor="let action of group.actions" class="permission-option">
+                  <input type="checkbox" [checked]="selectedPermissions.has(action.code)"
+                         (change)="setPermission(action.code, $event)" />
+                  {{ action.label }}
+                </label>
+              </fieldset>
+            </div>
+            <p class="hint">Pour sélectionner un patient lors d’une consultation, d’une prescription ou d’une analyse, autorisez aussi la lecture des patients. L’encaissement s’ouvre depuis la liste des tickets ou des analyses.</p>
+            <p *ngIf="!isLoading && !loadError && selectedPermissions.size === 0" class="hint">Aucune action autorisée pour ce compte.</p>
+          </ng-container>
+
+          <ng-template #inheritedPermissions>
+            <p class="hint">Les droits s’appliquent d’après le rôle sélectionné.</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </fieldset>
+    <p *ngIf="errorMessage" role="alert" class="form-error">{{ errorMessage }}</p>
   </form>
-</div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="onCancel()" [disabled]="isSaving">Annuler</button>
+  <button mat-flat-button color="primary" type="submit" form="staff-account-form"
+          [disabled]="isLoading || loadError || utilisateurForm.invalid || isSaving">
+    {{ isSaving ? 'Enregistrement…' : data ? 'Enregistrer' : 'Créer le compte' }}
+  </button>
+</mat-dialog-actions>

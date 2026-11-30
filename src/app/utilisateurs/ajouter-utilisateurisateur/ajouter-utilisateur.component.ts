@@ -1,142 +1,138 @@
-import { Component, Inject } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, Inject, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+import { finalize, forkJoin } from 'rxjs';
 import { RoleType } from '../../interfaces/user';
 import { Department } from '../../interfaces/department.model';
-import { MatDialogRef, MAT_DIALOG_DATA, MatDialogContent } from '@angular/material/dialog';
-import { CommonModule } from '@angular/common';
+import { Utilisateurs } from '../../interfaces/personnels.model';
+import { Utilisateur } from '../../interfaces/Utilisateur';
+import { Permission, permissionActionLabels, permissionServiceLabels } from '../../interfaces/permission.model';
 import { UserService } from '../../service/user.service';
 
 @Component({
   selector: 'app-ajouter-utilisateur',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogContent, CommonModule],
+  imports: [ReactiveFormsModule, MatDialogTitle, MatDialogContent, MatDialogActions, MatButtonModule, CommonModule],
   templateUrl: './ajouter-utilisateur.component.html',
-  styleUrls: ['./ajouter-utilisateur.component.css'] // Corrigé de styleUrl à styleUrls
+  styleUrl: './ajouter-utilisateur.component.css'
 })
-export class AjouterUtilisateurComponent {
-
-  utilisateurForm!: FormGroup;
+export class AjouterUtilisateurComponent implements OnInit {
+  readonly utilisateurForm;
+  readonly selectedPermissions: Set<Permission>;
   roles: RoleType[] = [];
   departements: Department[] = [];
-  selectedFile!: File;
-  isEditMode: boolean = false; // Indicateur de mode édition
+  permissionGroups: { label: string; actions: { code: Permission; label: string }[] }[] = [];
+  isLoading = true;
+  loadError = false;
+  isSaving = false;
+  errorMessage = '';
+  private selectedFile?: File;
 
   constructor(
-    private fb: FormBuilder,
+    fb: FormBuilder,
     private utilisateurService: UserService,
     private dialogRef: MatDialogRef<AjouterUtilisateurComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: any // Pour passer des données si nécessaire
-  ) {}
+    @Inject(MAT_DIALOG_DATA) readonly data: Utilisateurs | null
+  ) {
+    this.selectedPermissions = new Set(data?.permissions ?? []);
+    this.utilisateurForm = fb.nonNullable.group({
+      nom: [data?.nom ?? '', Validators.required],
+      prenom: [data?.prenom ?? '', Validators.required],
+      username: [data?.username ?? '', Validators.required],
+      motDePasse: ['', data ? Validators.minLength(7) : [Validators.required, Validators.minLength(7)]],
+      email: [data?.email ?? '', [Validators.required, Validators.email]],
+      phone: [data?.phone ?? '', Validators.required],
+      sexe: [data?.sexe ?? '', Validators.required],
+      adresse: [data?.adresse ?? '', Validators.required],
+      specialite: [data?.specialite ?? ''],
+      roleType: [data?.roleType?.id ?? 0, Validators.min(1)],
+      department: [data?.departement?.id ?? 0, Validators.min(1)],
+      permissionsPersonnalisees: [data?.permissionsPersonnalisees ?? !data],
+    });
+  }
 
-  
+  get isAdminRole(): boolean {
+    const roleId = this.utilisateurForm.controls.roleType.value;
+    return this.roles.some(role => role.id === roleId && role.nom === 'ADMIN');
+  }
+
   ngOnInit(): void {
-    this.initForm();
-    this.getRoles();
-    this.getDepartements();
-
-
-    if (this.data.id) {
-      this.isEditMode = true;
-      this.utilisateurForm.patchValue(this.data); // Préremplir le formulaire
-    } else {
-      console.error('Aucun ID trouvé dans les données utilisateur');
-    }
-  
-  }
-  
- 
-
-  initForm(): void {
-    this.utilisateurForm = this.fb.group({
-      nom: ['', Validators.required],
-      prenom: ['', Validators.required],
-      username: ['', Validators.required],
-      motDePasse: ['', [Validators.required, Validators.minLength(7)]],
-      email: ['', [Validators.required, Validators.email]],
-      phone: ['', Validators.required],
-      sexe: ['', Validators.required],
-      adresse: ['', Validators.required],
-      specialite: [''],
-      roleType: ['', Validators.required],
-      department: ['', Validators.required], // Correction du nom de champ
-      photos: [null] // Gestion de l'attribut 'photos'
-    });
+    this.loadOptions();
   }
 
-  // Récupérer les rôles depuis le backend
-  getRoles(): void {
-    this.utilisateurService.getRoles().subscribe((roles) => {
-      this.roles = roles;
-      console.log(this.roles)
-    });
-  }
-
-  // Récupérer les départements depuis le backend
-  getDepartements(): void {
-    this.utilisateurService.getDepartements().subscribe((departements) => {
-      this.departements = departements;
-      console.log(this.departements);
-    });
-  }
-
-  // Gestion des fichiers (photos)
-  onFileSelected(event: any): void {
-    this.selectedFile = event.target.files[0];
-    this.utilisateurForm.patchValue({ photos: this.selectedFile });
-  }
-
-  // Soumettre le formulaire pour ajouter un utilisateur
-  onSubmit(): void {
-    if (this.utilisateurForm.valid) {
-      const utilisateur = this.utilisateurForm.value;
-  
-      // Assurez-vous d'ajouter les IDs appropriés pour roleType et department
-      utilisateur.RoleType = { id: this.utilisateurForm.value.roleType };
-      utilisateur.Department = { id: this.utilisateurForm.value.department };
-  
-      console.log('Données de l\'utilisateur avant envoi:', utilisateur);
-  
-      if (this.isEditMode) {
-        // En mode modification, ajoutez l'ID de l'utilisateur
-        if (this.data && this.data.id) {
-          utilisateur.id = this.data.id; // Ajoutez l'ID pour la mise à jour
-        } else {
-          console.error('Aucun ID utilisateur trouvé pour la mise à jour');
-          return; // Arrêtez l'exécution si l'ID n'est pas trouvé
+  loadOptions(): void {
+    this.isLoading = true;
+    this.loadError = false;
+    forkJoin({
+      roles: this.utilisateurService.getRoles(),
+      departements: this.utilisateurService.getDepartements(),
+      permissions: this.utilisateurService.getPermissionCatalog(),
+    }).pipe(finalize(() => this.isLoading = false)).subscribe({
+      next: ({roles, departements, permissions}) => {
+        this.roles = roles.filter(role => role.nom !== 'PATIENT');
+        this.departements = departements;
+        const groups = new Map<string, {code: Permission; label: string}[]>();
+        for (const code of permissions) {
+          const [service, action] = code.split('.');
+          const actions = groups.get(service) ?? [];
+          actions.push({code, label: permissionActionLabels[code] ?? permissionActionLabels[action] ?? action});
+          groups.set(service, actions);
         }
-        
-        // Appel à la méthode de modification
-        this.utilisateurService.updateUser(utilisateur, this.selectedFile).subscribe(
-          (response) => {
-            console.log('Utilisateur modifié avec succès', response);
-            console.log('Données de l\'utilisateur après mise à jour:', utilisateur);
-            this.utilisateurForm.reset();
-            this.dialogRef.close(); // Ferme la modale après succès
-          },
-          (error) => {
-            console.error('Erreur lors de la modification de l\'utilisateur', error);
-            console.error('Données de l\'utilisateur:', utilisateur);
-          }
-        );
-      } else {
-        // En mode ajout, appelez la méthode d'ajout
-        this.utilisateurService.ajouterUtilisateur(utilisateur, this.selectedFile).subscribe(
-          (response) => {
-            console.log('Utilisateur ajouté avec succès', response);
-            console.log('Données de l\'utilisateur après ajout:', utilisateur);
-            this.utilisateurForm.reset();
-            this.dialogRef.close(); // Ferme la modale après succès
-          },
-          (error) => {
-            console.error('Erreur lors de l\'ajout de l\'utilisateur', error);
-            console.error('Données de l\'utilisateur:', utilisateur);
-          }
-        );
-      }
+        this.permissionGroups = Array.from(groups, ([service, actions]) => ({
+          label: permissionServiceLabels[service] ?? service,
+          actions,
+        }));
+      },
+      error: () => this.loadError = true,
+    });
+  }
+
+  setPermission(permission: Permission, event: Event): void {
+    if ((event.target as HTMLInputElement).checked) {
+      this.selectedPermissions.add(permission);
+    } else {
+      this.selectedPermissions.delete(permission);
     }
+  }
+
+  onFileSelected(event: Event): void {
+    this.selectedFile = (event.target as HTMLInputElement).files?.[0];
+  }
+
+  onSubmit(): void {
+    if (this.utilisateurForm.invalid || this.isLoading || this.loadError || this.isSaving) {
+      this.utilisateurForm.markAllAsTouched();
+      return;
+    }
+
+    const {roleType, department, permissionsPersonnalisees, ...profile} = this.utilisateurForm.getRawValue();
+    const utilisateur: Utilisateur = {
+      ...profile,
+      id: this.data?.id,
+      RoleType: {id: roleType},
+      Department: {id: department},
+      permissions: !this.isAdminRole && permissionsPersonnalisees ? Array.from(this.selectedPermissions) : null,
+    };
+
+    this.errorMessage = '';
+    this.isSaving = true;
+    const request = this.data
+      ? this.utilisateurService.updateUser(utilisateur, this.selectedFile)
+      : this.utilisateurService.ajouterUtilisateur(utilisateur, this.selectedFile);
+    request.pipe(finalize(() => this.isSaving = false)).subscribe({
+      next: () => this.dialogRef.close(true),
+      error: (error: HttpErrorResponse) => {
+        this.errorMessage = error.status === 409
+          ? 'Impossible d’enregistrer ce compte. Vérifiez si l’adresse e-mail ou l’identifiant est déjà utilisé.'
+          : 'Enregistrement impossible. Vérifiez les informations saisies puis réessayez.';
+      },
+    });
   }
 
   onCancel(): void {
-    this.dialogRef.close(); // Ferme la modale en cas d'annulation
+    this.dialogRef.close();
   }
 }

@@ -1,6 +1,6 @@
 <div class="prescription-container">
-  <h2>Créer une Prescription</h2>
-  <form [formGroup]="prescriptionForm" (ngSubmit)="submitForm()" class="form-container">
+  <h2 *ngIf="canCreatePrescription">Créer une prescription</h2>
+  <form *ngIf="canCreatePrescription" [formGroup]="prescriptionForm" (ngSubmit)="submitForm()" class="form-container">
     <div class="form-group">
       <label for="patient">Sélectionner un Patient:</label>
       <select formControlName="patientId" required>
@@ -37,13 +37,13 @@
       <ng-container matColumnDef="action">
         <th mat-header-cell *matHeaderCellDef>Action</th>
         <td mat-cell *matCellDef="let prescription">
-          <button mat-icon-button color="primary" (click)="editPrescription(prescription.id)">
+          <button *ngIf="auth.hasPermission('PRESCRIPTIONS.UPDATE')" mat-icon-button color="primary" (click)="editPrescription(prescription.id)" aria-label="Modifier la prescription">
             <mat-icon>edit</mat-icon>
           </button>
-          <button mat-icon-button color="warn" (click)="deletePrescription(prescription.id)">
+          <button *ngIf="auth.hasPermission('PRESCRIPTIONS.DELETE')" mat-icon-button color="warn" (click)="deletePrescription(prescription.id)" aria-label="Supprimer la prescription">
             <mat-icon>delete</mat-icon>
           </button>
-          <button mat-icon-button color="accent" (click)="navigateToAddDetail(prescription.id)">
+          <button *ngIf="auth.hasPermission('PRESCRIPTIONS.CREATE') || auth.hasPermission('PRESCRIPTIONS.UPDATE') || auth.hasPermission('PRESCRIPTIONS.DELETE')" mat-icon-button color="accent" (click)="navigateToAddDetail(prescription.id)" aria-label="Gérer les médicaments de la prescription">
             <mat-icon>add</mat-icon>
           </button>
           <button mat-icon-button (click)="viewPrescriptionDetails(prescription.id)" aria-label="Afficher ordonnance">

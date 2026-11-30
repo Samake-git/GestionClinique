@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,6 +33,7 @@ import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
   styleUrls: ['./categorie-analyse.component.css']
 })
 export class CategorieAnalyseComponent implements OnInit {
+  readonly auth = inject(AuthService);
   categories: CategorieAnalyse[] = [];
   categorieForm: FormGroup;
   isEditing: boolean = false;

@@ -1,8 +1,8 @@
 <div class="main-container">
 
-  <h2 *ngIf="isMedecin()">Ajouter Analyse</h2>
+  <h2 *ngIf="canEditAnalysis">{{ selectedAnalyse ? 'Modifier l’analyse' : 'Ajouter une analyse' }}</h2>
 
-  <div *ngIf="isMedecin()" class="form-container">
+  <div *ngIf="canEditAnalysis" class="form-container">
     <form [formGroup]="analyseForm" (ngSubmit)="onSubmit()">
       <mat-form-field>
         <mat-label>Appareil Utilisé</mat-label>
@@ -37,7 +37,7 @@
       </mat-form-field>
 
       <button mat-raised-button color="primary" type="submit" *ngIf="!selectedAnalyse">Ajouter</button>
-      <button mat-raised-button color="primary" (click)="onSubmit()" *ngIf="selectedAnalyse">Modifier</button>
+      <button mat-raised-button color="primary" type="submit" *ngIf="selectedAnalyse">Modifier</button>
     </form>
   </div>
 
@@ -68,16 +68,16 @@
       <ng-container matColumnDef="action">
         <th mat-header-cell *matHeaderCellDef>Action</th>
         <td mat-cell *matCellDef="let analyse">
-          <button mat-icon-button color="primary" (click)="editAnalyse(analyse)">
+          <button *ngIf="authService.hasPermission('LABORATOIRE.UPDATE') && authService.hasPermission('PATIENTS.READ')" mat-icon-button color="primary" (click)="editAnalyse(analyse)" aria-label="Modifier l’analyse">
             <mat-icon>edit</mat-icon>
           </button>
-          <button mat-icon-button color="warn" (click)="deleteAnalyse(analyse.id)">
+          <button *ngIf="authService.hasPermission('LABORATOIRE.DELETE')" mat-icon-button color="warn" (click)="deleteAnalyse(analyse.id)" aria-label="Supprimer l’analyse">
             <mat-icon>delete</mat-icon>
           </button>
-          <button mat-icon-button color="accent" (click)="payementAnalyse(analyse.id)">
+          <button *ngIf="authService.hasPermission('CAISSE.READ') && authService.hasPermission('CAISSE.CREATE') && !analyse.estPaye" mat-icon-button color="accent" (click)="payementAnalyse(analyse.id)" aria-label="Encaisser l’analyse">
             <mat-icon>payment</mat-icon>
           </button>
-          <button mat-icon-button color="accent" (click)="imprimerRecu(analyse)">
+          <button *ngIf="authService.hasPermission('CAISSE.READ') && analyse.estPaye" mat-icon-button color="accent" (click)="imprimerRecu(analyse)" aria-label="Imprimer le reçu">
             <mat-icon>print</mat-icon>
           </button>
         </td>

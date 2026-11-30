@@ -1,0 +1,54 @@
+import { Component, inject } from '@angular/core';
+import { CanActivateFn, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { Permission } from './interfaces/permission.model';
+import { AuthService } from './service/auth.service';
+
+type StaffAccess = readonly Permission[] | 'ADMIN';
+
+export const staffNavigation = [
+  {path: 'dashboard', label: 'Tableau de bord', icon: 'dashboard', access: []},
+  {path: 'tickets', label: 'Accueil et tickets', icon: 'assignment', access: ['ACCUEIL.READ']},
+  {path: 'patient', label: 'Patients', icon: 'people', access: ['PATIENTS.READ']},
+  {path: 'consultation', label: 'Consultations', icon: 'assignment_ind', access: ['CONSULTATIONS.READ']},
+  {path: 'prescription', label: 'Prescriptions', icon: 'local_hospital', access: ['PRESCRIPTIONS.READ']},
+  {path: 'analyse', label: 'Analyses', icon: 'science', access: ['LABORATOIRE.READ']},
+  {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: ['LABORATOIRE.READ']},
+  {path: 'emplois', label: 'Rendez-vous et planning', icon: 'calendar_today', access: ['RENDEZ_VOUS.READ']},
+  {path: 'motifconsultation', label: 'Motifs de consultation', icon: 'assignment', access: ['ACCUEIL.READ']},
+  {path: 'categorie', label: 'Catégories d’analyse', icon: 'category', access: ['LABORATOIRE.READ']},
+  {path: 'typeAnalyse', label: 'Types d’analyse', icon: 'local_laundry_service', access: ['LABORATOIRE.READ']},
+  {path: 'departement', label: 'Départements', icon: 'account_balance', access: 'ADMIN'},
+  {path: 'utilisateurs', label: 'Comptes du personnel', icon: 'supervisor_account', access: 'ADMIN'},
+] as const satisfies readonly {path: string; label: string; icon: string; access: StaffAccess}[];
+
+export function canAccess(auth: AuthService, access?: StaffAccess): boolean {
+  return access === 'ADMIN' ? auth.isUserAdmin() : (access ?? []).every(permission => auth.hasPermission(permission));
+}
+
+export const requireStaffAccess: CanActivateFn = route => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.refreshPermissions().pipe(map(verified => {
+    if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+    if (verified && canAccess(auth, route.data['access'])) return true;
+    return router.createUrlTree(['/acces-indisponible']);
+  }));
+};
+
+export const onlyWhenSignedOut: CanActivateFn = () => inject(AuthService).isAuthenticated()
+  ? inject(Router).createUrlTree(['/dashboard'])
+  : true;
+
+@Component({
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <section style="padding: 1.5rem">
+      <h1>Accès indisponible</h1>
+      <p>Cette page est inaccessible avec les droits actuels de votre compte ou vos droits n’ont pas pu être vérifiés.</p>
+      <a routerLink="/dashboard">Revenir au tableau de bord</a>
+    </section>
+  `,
+})
+export class AccessUnavailableComponent {}

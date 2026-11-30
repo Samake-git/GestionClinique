@@ -1,4 +1,4 @@
-<div>
+<div *ngIf="auth.hasPermission(isEditing ? 'PRESCRIPTIONS.UPDATE' : 'PRESCRIPTIONS.CREATE')">
   <h2>{{ isEditing ? 'Modifier Détail de Prescription' : 'Créer Détail de Prescription' }}</h2>
   <form [formGroup]="detailForm" (ngSubmit)="submitDetail()">
       <input formControlName="nomMedicament" placeholder="Nom Médicament" required />
@@ -54,10 +54,10 @@
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef> Actions </th>
         <td mat-cell *matCellDef="let detail">
-            <button mat-icon-button (click)="editDetail(detail.id)" aria-label="Modifier">
+            <button *ngIf="auth.hasPermission('PRESCRIPTIONS.UPDATE')" mat-icon-button (click)="editDetail(detail.id)" aria-label="Modifier">
                 <mat-icon>edit</mat-icon> 
             </button>
-            <button mat-icon-button (click)="deleteDetail(detail.id)" aria-label="Supprimer">
+            <button *ngIf="auth.hasPermission('PRESCRIPTIONS.DELETE')" mat-icon-button (click)="deleteDetail(detail.id)" aria-label="Supprimer">
                 <mat-icon>delete</mat-icon> 
             </button>
         </td>

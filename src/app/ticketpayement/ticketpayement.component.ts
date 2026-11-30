@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { ActivatedRoute } from '@angular/router';
 import { Router } from '@angular/router';
 import { Ticket } from '../interfaces/ticket.model';
@@ -15,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
   styleUrl: './ticketpayement.component.css'
 })
 export class TicketpayementComponent {
+  readonly auth = inject(AuthService);
 
   ticketId: number;
   ticket: Ticket | null = null;
@@ -58,6 +60,7 @@ export class TicketpayementComponent {
 
   
   payerTicket(): void {
+    if (!this.auth.hasPermission('CAISSE.CREATE')) return;
     if (this.ticketId !== -1) {
       this.ticketService.payerTicket(this.ticketId).subscribe(
         response => {

@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule, MatOption } from '@angular/material/core';
@@ -39,6 +40,7 @@ import { Router } from '@angular/router';
   styleUrl: './type-analyse.component.css'
 })
 export class TypeAnalyseComponent {
+  readonly auth = inject(AuthService);
 
   typeAnalyseForm: FormGroup;
   typeAnalyses: TypeAnalyse[] = [];

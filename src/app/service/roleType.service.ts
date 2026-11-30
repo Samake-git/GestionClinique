@@ -9,7 +9,7 @@ import { RoleType } from '../interfaces/user';
   providedIn: 'root'
 })
 export class RoleTypeService {
-  private apiUrl = 'http://localhost:8080/api/admin/roles';
+  private apiUrl = '/api/admin/roles';
 
   constructor(private http: HttpClient) {}
 

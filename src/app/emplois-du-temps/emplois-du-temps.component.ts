@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { CommonModule } from '@angular/common';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -34,6 +35,7 @@ import { Router } from '@angular/router';
   styleUrls: ['./emplois-du-temps.component.css'] // Correction ici
 })
 export class EmploisDuTempsComponent {
+  readonly auth = inject(AuthService);
   emploisDuTemps: EmploiDuTemps[] = [];
   emploiForm: FormGroup;
   isEditing = false;

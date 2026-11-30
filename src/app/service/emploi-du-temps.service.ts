@@ -8,7 +8,7 @@ import { EmploiDuTemps } from '../interfaces/emploi-du-temps.model';
   providedIn: 'root'
 })
 export class EmploiDuTempsService {
-  private baseUrl = 'http://localhost:8080/api/medecin/EmploisDuTemps';
+  private baseUrl = '/api/medecin/EmploisDuTemps';
 
   constructor(private http: HttpClient) {}
 

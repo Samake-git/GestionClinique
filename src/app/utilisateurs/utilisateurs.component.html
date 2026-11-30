@@ -1,10 +1,14 @@
 <!-- utilisateurs.component.html -->
 <div class="button-container">
-  <button mat-raised-button color="accent" (click)="openDialog()">Ajouter Utilisateur</button>
-  <button mat-raised-button color="accent" (click)="goToRoletype()">Gérer Rôles</button>
+  <button mat-raised-button color="accent" (click)="openDialog()">Ajouter un compte</button>
+  <button mat-raised-button color="accent" (click)="goToRoletype()">Gérer les rôles</button>
 </div>
 
-<h2 class="title">Liste des Utilisateurs</h2>
+<h2 class="title">Comptes du personnel</h2>
+<p *ngIf="loadError" role="alert">
+  Impossible de charger les comptes.
+  <button mat-button type="button" (click)="loadUtilisateurs()">Réessayer</button>
+</p>
 <div class="table-container">
   <table mat-table [dataSource]="utilisateurs" class="mat-elevation-z8">
 
@@ -40,23 +44,33 @@
       </td>
     </ng-container>
 
+    <ng-container matColumnDef="permissions">
+      <th mat-header-cell *matHeaderCellDef>Droits d’accès</th>
+      <td mat-cell *matCellDef="let utilisateur">
+        <ng-container *ngIf="utilisateur.roleType?.nom === 'ADMIN'; else employeePermissions">Tous les services</ng-container>
+        <ng-template #employeePermissions>
+          {{ utilisateur.permissionsPersonnalisees ? 'Personnalisés · ' + utilisateur.permissions.length : 'Droits du rôle' }}
+        </ng-template>
+      </td>
+    </ng-container>
+
     <!-- Colonne Actions -->
     <ng-container matColumnDef="actions">
       <th mat-header-cell *matHeaderCellDef>Actions</th>
       <td mat-cell *matCellDef="let utilisateur">
-        <button mat-icon-button color="primary" (click)="editUtilisateur(utilisateur)">
+        <button mat-icon-button color="primary" aria-label="Modifier le compte et ses droits" (click)="editUtilisateur(utilisateur)">
           <mat-icon>edit</mat-icon>
         </button>
-        <button mat-icon-button color="warn" (click)="deleteUtilisateur(utilisateur.id)">
+        <button mat-icon-button color="warn" aria-label="Supprimer le compte" (click)="deleteUtilisateur(utilisateur.id)">
           <mat-icon>delete</mat-icon>
         </button>
       </td>
     </ng-container>
 
     <!-- Ligne d'en-tête -->
-    <tr mat-header-row *matHeaderRowDef="['nom', 'prenom', 'email', 'phone', 'roleType', 'actions']"></tr>
+    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
     
     <!-- Ligne de données -->
-    <tr mat-row *matRowDef="let row; columns: ['nom', 'prenom', 'email', 'phone', 'roleType', 'actions']"></tr>
+    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
   </table>
 </div>

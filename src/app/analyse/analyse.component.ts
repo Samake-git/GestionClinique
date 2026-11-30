@@ -56,7 +56,7 @@ export class AnalyseComponent {
     private categorieAnalyseService: CategorieAnalyseService,
     private router: Router,
     private snackBar: MatSnackBar,
-    private authService: AuthService
+    readonly authService: AuthService
   ) {
     this.analyseForm = this.formBuilder.group({
       id: [0],
@@ -67,9 +67,17 @@ export class AnalyseComponent {
     });
 
     this.loadAnalyses();
-    this.loadTypeAnalyses();
-    this.loadPatients();
-    this.loadCategoriesAnalyse();
+    if (this.authService.hasPermission('PATIENTS.READ')
+      && (this.authService.hasPermission('LABORATOIRE.CREATE') || this.authService.hasPermission('LABORATOIRE.UPDATE'))) {
+      this.loadTypeAnalyses();
+      this.loadPatients();
+      this.loadCategoriesAnalyse();
+    }
+  }
+
+  get canEditAnalysis(): boolean {
+    return this.authService.hasPermission('PATIENTS.READ')
+      && this.authService.hasPermission(this.selectedAnalyse ? 'LABORATOIRE.UPDATE' : 'LABORATOIRE.CREATE');
   }
 
   loadAnalyses() {
@@ -95,12 +103,9 @@ export class AnalyseComponent {
   }
 
   loadPatients() {
-    console.log('Chargement des patients...');
     this.analyseService.getAllPatients().subscribe({
       next: (data) => {
-        console.log('Patients récupérés:', data);
         this.patients = data;
-        console.log(this.patients);
       },
       error: (error) => {
         console.error('Erreur lors du chargement des patients:', error);
@@ -120,12 +125,12 @@ export class AnalyseComponent {
   }
 
   onSubmit() {
+    if (!this.canEditAnalysis) return;
     if (this.analyseForm.valid) {
       const analyse = this.analyseForm.value;
       if (analyse.id === 0) {
         this.analyseService.createAnalyse(analyse).subscribe(
-          (response) => {
-            console.log('Analyse créée :', response);
+          () => {
             this.loadAnalyses();
             this.resetForm();
           },
@@ -135,8 +140,7 @@ export class AnalyseComponent {
         );
       } else {
         this.analyseService.updateAnalyse(analyse.id, analyse).subscribe(
-          (response) => {
-            console.log('Analyse mise à jour :', response);
+          () => {
             this.loadAnalyses();
             this.resetForm();
           },

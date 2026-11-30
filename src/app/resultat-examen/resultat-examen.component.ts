@@ -33,7 +33,6 @@ import { AuthService } from '../service/auth.service';
 })
 
 export class ResultatExamenComponent implements OnInit {
-  patients: Patient[] = [];
   resultatExamenForm: FormGroup;
   resultatsExamen: ResultatExamen[] = [];
   analyses: Analyse[] = [];
@@ -43,8 +42,7 @@ export class ResultatExamenComponent implements OnInit {
     private formBuilder: FormBuilder,
     private resultatExamenService: ResultatExamenService,
     private analyseService: AnalyseService,
-    private consultationService: ConsultationService,
-    private authService: AuthService
+    readonly authService: AuthService
   ) {
     this.resultatExamenForm = this.formBuilder.group({
       id: [0],
@@ -61,19 +59,13 @@ export class ResultatExamenComponent implements OnInit {
 
   ngOnInit() {
     this.loadResultatsExamen();
-    this.loadAnalyses();
-    this.loadPatients();
+    if (this.authService.hasPermission('LABORATOIRE.CREATE') || this.authService.hasPermission('LABORATOIRE.UPDATE')) {
+      this.loadAnalyses();
+    }
   }
 
-  loadPatients() {
-    this.consultationService.getAllPatients().subscribe({
-      next: (data) => {
-        this.patients = data;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des patients:', error);
-      }
-    });
+  get canEditResults(): boolean {
+    return this.authService.hasPermission(this.selectedResultat ? 'LABORATOIRE.UPDATE' : 'LABORATOIRE.CREATE');
   }
 
   loadResultatsExamen() {
@@ -99,7 +91,7 @@ export class ResultatExamenComponent implements OnInit {
   }
 
   onSubmit() {
-    if (this.resultatExamenForm.valid) {
+    if (this.canEditResults && this.resultatExamenForm.valid) {
       const resultatExamen = this.resultatExamenForm.value;
       if (resultatExamen.id === 0) {
         this.resultatExamenService.createResultatExamen(resultatExamen).subscribe(

@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { PrescriptionService } from '../service/prescription.service';
@@ -31,6 +32,7 @@ import { MatDialog } from '@angular/material/dialog';
  
 })
 export class PrescriptionComponent implements OnInit {
+  readonly auth = inject(AuthService);
   prescriptionForm: FormGroup;
   patients: Patient[] = [];
   prescriptions: Prescription[] = [];
@@ -52,8 +54,12 @@ export class PrescriptionComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadPatients();
+    if (this.canCreatePrescription) this.loadPatients();
     this.loadPrescriptions();
+  }
+
+  get canCreatePrescription(): boolean {
+    return this.auth.hasPermission('PRESCRIPTIONS.CREATE') && this.auth.hasPermission('PATIENTS.READ');
   }
 
   loadPatients() {
@@ -80,7 +86,7 @@ export class PrescriptionComponent implements OnInit {
 
 
 submitForm() {
-  if (this.prescriptionForm.valid) {
+  if (this.canCreatePrescription && this.prescriptionForm.valid) {
     const formData = this.prescriptionForm.value;
     const payload = {
       patient: { id: formData.patientId },  // Adapter à la structure attendue
@@ -88,9 +94,9 @@ submitForm() {
     };
 
     this.prescriptionService.createPrescription(payload).subscribe(
-      (response) => {
-        console.log('Prescription créée', response);
+      () => {
         this.prescriptionForm.reset();
+        this.loadPrescriptions();
       },
       (error) => console.error('Erreur lors de la création de la prescription', error)
     );

@@ -6,10 +6,10 @@
       <p><strong>Description :</strong> {{ ticket.description }}</p>
       <p><strong>Numéro :</strong> {{ ticket.tel }}</p>
       <p>
-          <strong>Montant à Payer :</strong> {{ ticket.motifConsultation.prix }} €
+          <strong>Montant à payer</strong> {{ ticket.motifConsultation.prix }} FCFA
       </p>
 
-      <button (click)="payerTicket()" class="btn btn-primary">Payer le Ticket</button>
+      <button *ngIf="auth.hasPermission('CAISSE.CREATE') && !ticket.estPaye" (click)="payerTicket()" class="btn btn-primary">Encaisser le ticket</button>
   </div>
 
   <ng-template #noTicket>

@@ -1,186 +1,34 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.0/css/all.css"
-    />
-  </head>
-  <body>
-    <app-login *ngIf="logIN == false" (loginEvent)="verifier($event)"></app-login>
-    <div *ngIf="logIN == true">
-      <!-- ------------------------ -->
-      <mat-toolbar class="principal header" color="primary">
-        <div class="containerR">
-          <div class="logo">
-            <img src="assets/logo.svg" alt="logo-clinique" class="logoImg" />
-          </div>
-          <mat-divider [inset]="true"></mat-divider>
-          <div class="toggle">
-            <button style="color: #ee4d2d"
-              class="toggle_btn"
-              aria-label="Menu icon"
-              matTooltip="Menu"
-              (click)="drawer.toggle()"
-            >
-              <mat-icon>menu</mat-icon>
-            </button>
-          </div>
-        </div>
-        <!-- ------------- -->
-
-        <div class="containerL">
-          <div class="userpic">
-            <button mat-icon-button matTooltip="My Account" routerLink="parametres">
-              <mat-icon>account_circle</mat-icon>
-            </button>
-            <mat-menu #userAccountMenu></mat-menu>
-          </div>
-          <div class="i">
-            <button mat-menu-item (click)="logout()" id="Deconnexionbtn" routerLink="login">
-              <mat-icon>exit_to_app</mat-icon>
-            </button>
-          </div>
-        </div>
-      </mat-toolbar>
-
-      <!-- ------------------------ -->
-      <mat-drawer-container class="containerprincipal" autosize>
-        <mat-drawer #drawer class="sidebarcote" mode="side" position="start" opened="true">
-          <mat-nav-list>
-            <div class="voirsite">
-              <span id="element2"></span>
-              <!-- <h4>Voir le site</h4> -->
-              <span id="element1"></span>
-            </div>
-
-            <mat-list-item
-              class="mat-list-item active"
-              routerLink="dashboard" id="dashboardItem" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">
-              
-          
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">dashboard</mat-icon>
-               <span>Dashboard</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isReceptionniste()" class="mat-list-item active" id="produitsItem" routerLink="tickets" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">assignment</mat-icon>
-                <span>Tickets</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item class="mat-list-item active" id="produitsItem" routerLink="motifconsultation" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">assignment</mat-icon>
-                <span>Motif de Consultation</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isAdmin()" class="mat-list-item active" id="commandeItem" routerLink="departement" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">account_balance</mat-icon>
-              <span>Departement</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isMedecin()" class="mat-list-item active" id="livraisonsItem" routerLink="consultation" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">assignment_ind</mat-icon>
-                <span>Consultations</span>
-              </button>
-            </mat-list-item>  
-
-            <mat-list-item *ngIf="isLaborantinOrAdmin()"  class="mat-list-item active" id="livraisonsItem" routerLink="categorie" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">local_laundry_service</mat-icon>
-                <span>Catégorie Analyses</span>
-              </button>
-            </mat-list-item>
-
-            <mat-list-item class="mat-list-item active" id="livraisonsItem" routerLink="analyse" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d" >science</mat-icon>
-                <span>Analyses</span>
-              </button>
-            </mat-list-item>
-
-            <mat-list-item class="mat-list-item active" id="livraisonsItem" routerLink="resultatExamen" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">list_alt</mat-icon>
-                <span>Resultats Analyses</span>
-              </button>
-            </mat-list-item>
-
-            <!-- <mat-list-item class="mat-list-item active" id="categorieItem" routerLink="categorie" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">category</mat-icon>
-                <span>Dossiers</span>
-              </button>
-            </mat-list-item> -->
-
-            
-            <mat-list-item *ngIf="isAdminOrMedecin()" class="mat-list-item active" id="clientItem" routerLink="patient" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">people</mat-icon>
-                <span>Patients</span>
-              </button>
-            </mat-list-item>
-
-            <mat-list-item class="mat-list-item active" id="payementItem" routerLink="payement" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">monetization_on</mat-icon>
-                <span>Payements</span>
-              </button>
-            </mat-list-item>
-            
-
-            <mat-list-item *ngIf="isAdmin()" class="mat-list-item active" id="personnelItem" routerLink="utilisateurs" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">supervisor_account</mat-icon>
-                <span>Personnels</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isMedecin()" class="mat-list-item active" id="utilisateursItem" routerLink="prescription" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">local_hospital</mat-icon>
-               <span> Prescription</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isAdminOrMedecin()" class="mat-list-item active" id="utilisateursItem" routerLink="emplois" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">calendar_today</mat-icon>
-               <span> Emplois Du temps</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item *ngIf="isLaborantinOrAdmin()" class="mat-list-item active" id="stockItem" routerLink="typeAnalyse" routerLinkActive="active">
-              <button class="btn_menu" mat-button>
-                <mat-icon style="color: #ee4d2d">store_mall_directory</mat-icon>
-                <span>Type d'Analyse</span>
-              </button>
-            </mat-list-item>
-            <mat-list-item class="mat-list-item active" id="parametresItem" routerLink="parametres"  routerLinkActive="active">
-              <button id="parambtn" class="btn" mat-button>
-                <mat-icon style="color: #ee4d2d">settings</mat-icon>
-                <span>Paramètres</span>
-              </button>
-            </mat-list-item>
-          </mat-nav-list>
-        </mat-drawer>
-        <mat-drawer-content>
-          <div
-            style="
-              min-height: 100vh;
-              background-color: #eaf0f7;
-              color: black;
-              padding-top: 15px;
-            "
-          >
-            <router-outlet></router-outlet>
-          </div>
-        </mat-drawer-content>
-      </mat-drawer-container>
+@if (auth.isAuthenticated()) {
+  <mat-toolbar class="principal header" color="primary">
+    <div class="containerR">
+      <img src="assets/logo.svg" alt="Keneyaso" class="logoImg" />
+      <button mat-icon-button type="button" aria-label="Afficher ou masquer le menu" (click)="drawer.toggle()">
+        <mat-icon>menu</mat-icon>
+      </button>
     </div>
-  </body>
-</html>
+    <button mat-icon-button type="button" aria-label="Se déconnecter" (click)="logout()">
+      <mat-icon>exit_to_app</mat-icon>
+    </button>
+  </mat-toolbar>
+
+  <mat-drawer-container class="containerprincipal" autosize>
+    <mat-drawer #drawer class="sidebarcote" mode="side" position="start" [opened]="true">
+      <mat-nav-list aria-label="Services de la clinique">
+        @for (item of navigation; track item.path) {
+          @if (canOpen(item)) {
+            <a mat-list-item class="mat-list-item" [routerLink]="['/', item.path]" routerLinkActive="active"
+               [attr.aria-label]="item.label" ariaCurrentWhenActive="page">
+              <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+              <span matListItemTitle class="nav-label">{{ item.label }}</span>
+            </a>
+          }
+        }
+      </mat-nav-list>
+    </mat-drawer>
+    <mat-drawer-content class="workspace-content">
+      <router-outlet></router-outlet>
+    </mat-drawer-content>
+  </mat-drawer-container>
+} @else {
+  <app-login></app-login>
+}

@@ -11,7 +11,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { FileInfo, Utilisateurs } from '../interfaces/personnels.model';
+import { Utilisateurs } from '../interfaces/personnels.model';
 
 
 
@@ -31,6 +31,8 @@ import { FileInfo, Utilisateurs } from '../interfaces/personnels.model';
 export class UtilisateursComponent implements OnInit{
 
   utilisateurs: Utilisateurs[] = [];
+  readonly displayedColumns = ['nom', 'prenom', 'email', 'phone', 'roleType', 'permissions', 'actions'];
+  loadError = false;
 
   constructor(private dialog: MatDialog, private router: Router,
       private utilisateurService: UserService) {
@@ -44,31 +46,30 @@ export class UtilisateursComponent implements OnInit{
   }
 
   loadUtilisateurs(): void {
+    this.loadError = false;
     this.utilisateurService.getUsers().subscribe({
       next: (data) => {
         this.utilisateurs = data;
       },
-      error: (err) => {
-        console.error('Erreur lors du chargement des utilisateurs:', err);
-      }
+      error: () => this.loadError = true,
     });
   }
   
 
-  openDialog(utilisateur?: any): void {
+  openDialog(utilisateur: Utilisateurs | null = null): void {
     const dialogRef = this.dialog.open(AjouterUtilisateurComponent , {
-      width: '2000px',
-      height: '700px',
-
-      data: utilisateur // On passe l'utilisateur à modifier
+      width: '860px',
+      maxWidth: 'calc(100vw - 24px)',
+      disableClose: true,
+      data: utilisateur,
     });
 
-    dialogRef.afterClosed().subscribe((result) => {
-      console.log('La modale a été fermée', result);
+    dialogRef.afterClosed().subscribe(saved => {
+      if (saved) this.loadUtilisateurs();
     });
   }
 
-  editUtilisateur(utilisateur: any): void {
+  editUtilisateur(utilisateur: Utilisateurs): void {
     this.openDialog(utilisateur); 
   }
 

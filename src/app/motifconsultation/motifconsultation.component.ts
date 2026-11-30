@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
@@ -27,6 +28,7 @@ import { MotifConsultationService } from '../service/motifconsultation.service';
   styleUrl: './motifconsultation.component.css'
 })
 export class MotifconsultationComponent implements OnInit {
+  readonly auth = inject(AuthService);
 
   MotifconsultationForm: FormGroup;
   motifconsultations: MotifConsultation[] = [];

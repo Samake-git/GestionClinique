@@ -16,9 +16,9 @@
             <input id="username" formControlName="username" type="text" required />
         </div>
 
-        <div class="form-group">
-            <label for="motDePasse">Mot de passe:</label>
-            <input id="motDePasse" formControlName="motDePasse" type="password" required />
+        <div class="form-group" *ngIf="!isEditMode || auth.isUserAdmin()">
+            <label for="motDePasse">{{ isEditMode ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe' }}</label>
+            <input id="motDePasse" formControlName="motDePasse" type="password" autocomplete="new-password" [required]="!isEditMode" />
         </div>
 
         <div class="form-group">

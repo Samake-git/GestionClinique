@@ -1,5 +1,5 @@
 <div class="button-container">
-    <button mat-raised-button color="accent" (click)="openDialog()">Ajouter Patient</button>
+    <button *ngIf="auth.hasPermission('PATIENTS.CREATE')" mat-raised-button color="accent" (click)="openDialog()">Ajouter Patient</button>
 </div>
 
 <h2 class="title">Liste des Patients</h2>
@@ -30,10 +30,10 @@
         <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>Actions</th>
             <td mat-cell *matCellDef="let patient">
-                <button mat-icon-button color="primary" (click)="editPatient(patient)">
+                <button *ngIf="auth.hasPermission('PATIENTS.UPDATE')" mat-icon-button color="primary" (click)="editPatient(patient)" aria-label="Modifier le patient">
                     <mat-icon>edit</mat-icon>
                 </button>
-                <button mat-icon-button color="warn" (click)="deletePatient(patient.id)">
+                <button *ngIf="auth.hasPermission('PATIENTS.DELETE')" mat-icon-button color="warn" (click)="deletePatient(patient.id)" aria-label="Supprimer le patient">
                     <mat-icon>delete</mat-icon>
                 </button>
             </td>

@@ -1,9 +1,9 @@
 <!-- Div principale contenant tout le contenu pour les Tickets -->
 <div class="main-container">
-  <h2>{{ isEditMode ? 'Modifier Ticket' : 'Ajouter Ticket' }}</h2>
+  <h2 *ngIf="auth.hasPermission(isEditMode ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')">{{ isEditMode ? 'Modifier le ticket' : 'Ajouter un ticket' }}</h2>
 
   <!-- Formulaire pour Ajouter ou Modifier un Ticket -->
-  <div class="form-container">
+  <div class="form-container" *ngIf="auth.hasPermission(isEditMode ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')">
     <form [formGroup]="ticketForm" (ngSubmit)="onSubmitTicket()">
       <mat-form-field class="full-width">
         <mat-label>Description du Ticket</mat-label>
@@ -30,7 +30,7 @@
         <button mat-raised-button color="primary" type="submit" *ngIf="isEditMode">Modifier Ticket</button>
 
         <!-- Bouton Annuler visible uniquement en mode édition -->
-        <button mat-raised-button color="warn" (click)="resetForm()" *ngIf="isEditMode">Annuler</button>
+        <button mat-raised-button color="warn" type="button" (click)="resetForm()" *ngIf="isEditMode">Annuler</button>
       </div>
     </form>
   </div>
@@ -52,18 +52,18 @@
       <ng-container matColumnDef="action">
         <th mat-header-cell *matHeaderCellDef> Action </th>
         <td mat-cell *matCellDef="let ticket">
-          <button mat-icon-button color="primary" (click)="editTicket(ticket)">
+          <button *ngIf="auth.hasPermission('ACCUEIL.UPDATE')" mat-icon-button color="primary" (click)="editTicket(ticket)" aria-label="Modifier le ticket">
             <mat-icon>edit</mat-icon>
           </button>
-          <button mat-icon-button color="warn" (click)="deleteTicket(ticket.id)">
+          <button *ngIf="auth.hasPermission('ACCUEIL.DELETE')" mat-icon-button color="warn" (click)="deleteTicket(ticket.id)" aria-label="Supprimer le ticket">
             <mat-icon>delete</mat-icon>
           </button>
           <!-- Bouton de paiement -->
-          <button mat-icon-button color="accent" (click)="payerTicket(ticket.id)">
+          <button *ngIf="auth.hasPermission('CAISSE.READ') && auth.hasPermission('CAISSE.CREATE') && !ticket.estPaye" mat-icon-button color="accent" (click)="payerTicket(ticket.id)" aria-label="Encaisser le ticket">
             <mat-icon>payment</mat-icon>
           </button>
           <!-- Bouton d'impression -->
-          <button mat-icon-button color="accent" (click)="imprimerRecu(ticket)">
+          <button *ngIf="auth.hasPermission('CAISSE.READ') && ticket.estPaye" mat-icon-button color="accent" (click)="imprimerRecu(ticket)" aria-label="Imprimer le reçu">
             <mat-icon>print</mat-icon>
           </button>
         </td>

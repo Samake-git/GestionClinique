@@ -5,7 +5,7 @@
 <!-- Section pour les Emplois du Temps -->
 <div class="ticket-container">
   <h2>{{ isEditing ? 'Modifier Emploi du Temps' : 'Ajouter Emploi du Temps' }}</h2>
-  <div class="form-container">
+  <div class="form-container" *ngIf="auth.hasPermission(isEditing ? 'RENDEZ_VOUS.UPDATE' : 'RENDEZ_VOUS.CREATE')">
     <form [formGroup]="emploiForm" (ngSubmit)="onSubmit()">
       <div class="row">
         <mat-form-field class="flex-item">
@@ -58,10 +58,10 @@
       <ng-container matColumnDef="action">
         <th mat-header-cell *matHeaderCellDef> Action </th>
         <td mat-cell *matCellDef="let emploi">
-          <button mat-icon-button color="primary" (click)="openEdit(emploi)">
+          <button *ngIf="auth.hasPermission('RENDEZ_VOUS.UPDATE')" mat-icon-button color="primary" (click)="openEdit(emploi)" aria-label="Modifier la disponibilité">
             <mat-icon>edit</mat-icon>
           </button>
-          <button mat-icon-button color="warn" (click)="deleteEmploiDuTemps(emploi.id!)">
+          <button *ngIf="auth.hasPermission('RENDEZ_VOUS.DELETE')" mat-icon-button color="warn" (click)="deleteEmploiDuTemps(emploi.id!)" aria-label="Supprimer la disponibilité">
             <mat-icon>delete</mat-icon>
           </button>
         <button mat-icon-button color="accent" (click)="viewRendezVous(emploi.id)">

@@ -9,9 +9,9 @@ import { Patient } from '../interfaces/patient.model';
   providedIn: 'root',
 })
 export class ConsultationService {
-  private baseUrl = 'http://localhost:8080/api/medecin/Consultation'; 
+  private baseUrl = '/api/medecin/Consultation';
 
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous'
+  private baseUrl1 = '/api/medecin/patients/afficherTous'
 
   constructor(private http: HttpClient) {}
 

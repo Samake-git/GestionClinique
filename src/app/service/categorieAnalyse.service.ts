@@ -9,7 +9,7 @@ import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
   providedIn: 'root'
 })
 export class CategorieAnalyseService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/CategorieAnalyse';
+  private apiUrl = '/api/laborantin/CategorieAnalyse';
 
   constructor(private http: HttpClient) {}
 

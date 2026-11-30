@@ -1,5 +1,6 @@
 
-// utilisateur.model.ts
+import { Permission } from './permission.model';
+
 export interface Utilisateur {
   id?: number;
   nom: string;
@@ -17,5 +18,5 @@ export interface Utilisateur {
   Department : {
     id: number;
   };
-  photos: File; // Ajout de l'attribut 'photos'
+  permissions?: Permission[] | null;
 }

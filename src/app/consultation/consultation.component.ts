@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -28,12 +29,18 @@ import { Patient } from '../interfaces/patient.model';
   styleUrl: './consultation.component.css'
 })
 export class ConsultationComponent {
+  readonly auth = inject(AuthService);
 
   consultationForm: FormGroup;
   patients: Patient[] = []; 
   consultations: Consultation[] = []; 
   displayedColumns: string[] = ['description', 'note', 'actions'];
   selectedConsultation: Consultation | null = null; 
+
+  get canEditConsultations(): boolean {
+    return this.auth.hasPermission('PATIENTS.READ')
+      && this.auth.hasPermission(this.selectedConsultation ? 'CONSULTATIONS.UPDATE' : 'CONSULTATIONS.CREATE');
+  }
 
   constructor(
     private fb: FormBuilder,
@@ -48,18 +55,18 @@ export class ConsultationComponent {
   }
 
   ngOnInit() {
-    this.loadPatients(); 
+    if (this.auth.hasPermission('PATIENTS.READ')
+      && (this.auth.hasPermission('CONSULTATIONS.CREATE') || this.auth.hasPermission('CONSULTATIONS.UPDATE'))) {
+      this.loadPatients();
+    }
     this.loadConsultations();
     
   }
 
   loadPatients() {
-    console.log('Chargement des patients...');
     this.consultationService.getAllPatients().subscribe({
       next: (data) => {
-        console.log('Patients récupérés:', data);
         this.patients = data;
-        console.log(this.patients);
       },
       error: (error) => {
         console.error('Erreur lors du chargement des patients:', error);
@@ -69,10 +76,8 @@ export class ConsultationComponent {
 
 
   loadConsultations() {
-    console.log('Chargement des consultations...');
     this.consultationService.getAllConsultations().subscribe({
       next: (data) => {
-        console.log('Consultations récupérées:', data);
         this.consultations = data;
         console.log(this.consultations);
       },
@@ -85,7 +90,7 @@ export class ConsultationComponent {
 
 
 onSubmit() {
-  if (this.consultationForm.valid) {
+  if (this.canEditConsultations && this.consultationForm.valid) {
       const consultationRequest: Consultation = {
           id: this.selectedConsultation ? this.selectedConsultation.id : 0, // Utilisez l'ID de la sélection
           patient: { id: this.consultationForm.value.patientId, nom: '', prenom: '' }, // Remplacez par les valeurs appropriées

@@ -9,7 +9,7 @@ import { ResultatExamen } from '../interfaces/resultatexamen.model';
   providedIn: 'root'
 })
 export class ResultatExamenService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/resultats-examens'; // Remplacez par l'URL de votre backend
+  private apiUrl = '/api/laborantin/resultats-examens'; // Remplacez par l'URL de votre backend
 
   constructor(private http: HttpClient) {}
 

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Analyse } from '../interfaces/analyse.model';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router'; // Corrigé : import d'Angular Router
@@ -37,6 +37,7 @@ import { MatTableModule } from '@angular/material/table';
   styleUrls: ['./analyse-payement.component.css'] // Corrigé : 'styleUrls' au lieu de 'styleUrl'
 })
 export class AnalysePayementComponent {
+  readonly auth = inject(AuthService);
   analyseId: number;
   analyses: Analyse[] = [];
   errorMessage: string | null = null;
@@ -85,6 +86,7 @@ export class AnalysePayementComponent {
 
 
   payerAnalyse(): void { // Corrigé : Syntaxe de la méthode
+    if (!this.auth.hasPermission('CAISSE.CREATE')) return;
     if (this.analyseId !== -1) {
       this.analyseService.payerAnalyse(this.analyseId).subscribe( // Corrigé : Utiliser this.analyseId
         response => {

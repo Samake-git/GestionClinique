@@ -44,7 +44,7 @@ export class DashboardComponent implements OnInit {
   
   constructor(private ticketService: TicketService, 
     private router: Router,
-     private authService: AuthService,
+     readonly authService: AuthService,
    private analyseService : AnalyseService,
    private snackBar: MatSnackBar) {
 
@@ -79,15 +79,20 @@ export class DashboardComponent implements OnInit {
 
 
   ngOnInit(): void {
-    
-    this.loadTicketsByDate();
-    this.loadTicketStates();
-    this.loadTotalTickets();
-    this.loadTickets();
-    this.loadTotalPatients();
-    this.loadTotalAnalyse();
-    this.loadTotalArgent();
-   
+    if (this.authService.hasPermission('ACCUEIL.READ')) {
+      this.loadTicketsByDate();
+      this.loadTicketStates();
+      this.loadTotalTickets();
+      this.loadTickets();
+    }
+    if (this.authService.hasPermission('PATIENTS.READ')) this.loadTotalPatients();
+    if (this.authService.hasPermission('LABORATOIRE.READ')) this.loadTotalAnalyse();
+    if (this.authService.hasPermission('CAISSE.READ')) this.loadTotalArgent();
+  }
+
+  get hasWidgets(): boolean {
+    return this.authService.hasPermission('ACCUEIL.READ') || this.authService.hasPermission('PATIENTS.READ')
+      || this.authService.hasPermission('LABORATOIRE.READ') || this.authService.hasPermission('CAISSE.READ');
   }
 
   // Charger les tickets par date et mettre à jour le graphique
@@ -201,10 +206,10 @@ export class DashboardComponent implements OnInit {
 
    // Méthodes pour gérer les actions des tickets
    prendreEnCharge(ticket: Ticket): void {
+    if (!this.authService.hasPermission('ACCUEIL.UPDATE')) return;
     this.ticketService.prendreEnCharge(ticket.id).subscribe(
       (updatedTicket: Ticket) => {
         this.loadTickets();
-        console.log('Ticket pris en charge avec succès:', updatedTicket);
         this.updateTicketInList(updatedTicket);
         this.snackBar.open("Ticket pris en charge avec succès", "Fermer", { duration: 3000 });
       },
@@ -216,10 +221,10 @@ export class DashboardComponent implements OnInit {
   }
 
   traiter(ticket: Ticket): void {
+    if (!this.authService.hasPermission('ACCUEIL.UPDATE')) return;
     this.ticketService.traiter(ticket.id).subscribe(
       (updatedTicket: Ticket) => {
         this.loadTickets();
-        console.log('Ticket traité avec succès:', updatedTicket);
         this.updateTicketInList(updatedTicket);
         this.snackBar.open("Ticket traité avec succès", "Fermer", { duration: 3000 });
       },

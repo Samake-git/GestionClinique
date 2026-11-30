@@ -8,9 +8,9 @@ import { Ticket } from '../interfaces/ticket.model';
   providedIn: 'root',
 })
 export class TicketService {
-  private baseUrl = 'http://localhost:8080/api/receptionniste/ticket'; 
-  private baseUrl1 =  'http://localhost:8080/api/medecin/ticket';
-  private baseUrl2 ='http://localhost:8080/api/receptionniste/payement/somme';
+  private baseUrl = '/api/receptionniste/ticket';
+  private baseUrl1 =  '/api/medecin/ticket';
+  private baseUrl2 ='/api/receptionniste/payement/somme';
 
 
   constructor(private http: HttpClient) {}

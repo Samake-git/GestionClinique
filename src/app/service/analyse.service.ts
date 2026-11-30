@@ -14,12 +14,12 @@ import { Patient } from '../interfaces/patient.model';
   providedIn: 'root'
 })
 export class AnalyseService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/analyses';
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous'
+  private apiUrl = '/api/laborantin/analyses';
+  private baseUrl1 = '/api/medecin/patients/afficherTous'
 
-  private apiUrl1 = 'http://localhost:8080/api/medecin/analyses';
+  private apiUrl1 = '/api/medecin/analyses';
 
-  private apiUrl2 = 'http://localhost:8080/api/receptionniste/analyse';
+  private apiUrl2 = '/api/receptionniste/analyse';
 
  
 

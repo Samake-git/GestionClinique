@@ -8,17 +8,13 @@
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
         <div class="form-group">
           <label for="email">Email</label>
-          <input formControlName="email" class="form-control borderall" id="email" placeholder="Email" required />
+          <input formControlName="email" class="form-control borderall" id="email" type="email" autocomplete="username" required />
         </div>
         <div class="form-group">
           <label for="password">Mot de passe</label>
-          <input formControlName="password" type="password" class="form-control" id="password" placeholder="Mot de passe" required />
+          <input formControlName="password" type="password" class="form-control" id="password" autocomplete="current-password" required />
         </div>
-        <div class="form-group remember-me">
-          <input type="checkbox" id="remember" />
-          <label for="remember">Se souvenir de Moi</label>
-        </div>
-        <button type="submit" class="btn-login" [disabled]="loginForm.invalid">Connexion</button>
+        <button type="submit" class="btn-login" [disabled]="loginForm.invalid || isSubmitting">{{ isSubmitting ? 'Connexion…' : 'Connexion' }}</button>
         <div *ngIf="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
       </form>
     </div>

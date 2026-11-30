@@ -10,7 +10,7 @@
             <strong>Montant à Payer :</strong> {{ selectedAnalyse.typeAnalyse.prix }} FCFA
         </p>
   
-        <button (click)="payerAnalyse()" class="btn btn-primary">Payer l'Analyse</button>
+        <button *ngIf="auth.hasPermission('CAISSE.CREATE') && !selectedAnalyse.estPaye" (click)="payerAnalyse()" class="btn btn-primary">Encaisser l’analyse</button>
     </div>
   
     <ng-template #noAnalyse>

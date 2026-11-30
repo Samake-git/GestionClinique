@@ -8,7 +8,7 @@ import { Patient } from '../interfaces/patient.model'; // Assurez-vous d'avoir l
   providedIn: 'root',
 })
 export class PatientService {
-  private baseUrl = 'http://localhost:8080/api/medecin/patients'; 
+  private baseUrl = '/api/medecin/patients';
 
   constructor(private http: HttpClient) {}
 
@@ -65,7 +65,7 @@ export class PatientService {
     formData.append('email', patient.email);
     formData.append('phone', patient.phone);
     formData.append('username', patient.username);
-    formData.append('motDePasse', patient.motDePasse);
+    if (patient.motDePasse) formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
     formData.append('age', patient.age.toString()); // Convertir en string

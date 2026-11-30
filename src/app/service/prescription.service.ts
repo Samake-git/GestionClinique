@@ -8,9 +8,9 @@ import { Patient } from '../interfaces/patient.model';
   providedIn: 'root'
 })
 export class PrescriptionService {
-  private apiUrl = 'http://localhost:8080/api/medecin/prescriptions'; 
-  private detailUrl = 'http://localhost:8080/api/medecin/prescriptionDetail'; // URL pour les détails de prescription
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous';
+  private apiUrl = '/api/medecin/prescriptions';
+  private detailUrl = '/api/medecin/prescriptionDetail'; // URL pour les détails de prescription
+  private baseUrl1 = '/api/medecin/patients/afficherTous';
 
   constructor(private http: HttpClient) {}
 
