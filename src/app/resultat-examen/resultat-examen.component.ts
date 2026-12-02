@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit } from '@angular/core';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule, FormArray } from '@angular/forms';
 import { Analyse } from '../interfaces/analyse.model';
@@ -19,7 +20,7 @@ import { AuthService } from '../service/auth.service';
 @Component({
   selector: 'app-resultat-examen',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

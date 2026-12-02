@@ -1,0 +1,25 @@
+.report-page { max-width: 62rem; }
+.report-actions, .report-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .7rem; }
+.report-actions { margin-bottom: 1rem; }
+.report-paper { padding: clamp(1rem, 3vw, 2.2rem); }
+.report-heading { border-bottom: 2px solid var(--accent); padding-bottom: 1rem; }
+.report-heading p { color: var(--muted); margin: 0 0 .35rem; }
+.report-heading h1 { font: 700 clamp(1.6rem, 4vw, 2.35rem)/1.1 var(--title-font); margin: 0; }
+.report-id { color: var(--accent); }
+.version-note { background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: .65rem .9rem; border-radius: 8px; }
+.version-note.obsolete { background: #fff0d5; color: #754800; }
+.report-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .85rem; margin-block: 1rem; }
+.report-meta dt { color: var(--muted); font-size: .85rem; }
+.report-meta dd { margin: 0; font-weight: 700; }
+.report-text, .report-table small { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-table small { display: block; margin-top: .2rem; color: var(--muted); }
+.report-footer { border-top: 1px solid var(--line); padding-top: .65rem; margin-top: 1rem; }
+.report-internal { margin-top: 1rem; }
+@media print {
+  .report-actions, .report-internal { display: none; }
+  .report-paper { border: 0; box-shadow: none; padding: 0; }
+  .report-table { overflow: visible; }
+  .report-table tr, .report-footer { break-inside: avoid; }
+}
+.report-logo { max-width: 100px; max-height: 76px; object-fit: contain; }
+.report-cachet { display: block; max-width: 130px; max-height: 90px; object-fit: contain; margin: 1rem 0; }

@@ -1,0 +1,80 @@
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Suivis critiques</h1><p>Retrouvez les résultats critiques publiés et vérifiez que le demandeur les a reçus.</p></div>
+    <a class="ui-button" routerLink="/laboratoire">Retour au laboratoire</a>
+  </header>
+  <section class="ui-panel" aria-label="File de suivi">
+    <div class="ui-toolbar">
+      <button class="ui-button" type="button" [class.primary]="!historique" [attr.aria-pressed]="!historique"
+              [disabled]="chargement || envoi" (click)="changerVue(false)">À confirmer</button>
+      <button class="ui-button" type="button" [class.primary]="historique" [attr.aria-pressed]="historique"
+              [disabled]="chargement || envoi" (click)="changerVue(true)">Historique complet</button>
+      <button class="ui-button" type="button" [disabled]="chargement || envoi" (click)="charger()">Actualiser</button>
+    </div>
+    <p *ngIf="erreur" role="alert">{{ erreur }}</p>
+    <p *ngIf="chargement" role="status">Chargement des suivis…</p>
+    <p *ngIf="!chargement && !erreur && !suivis.length" class="empty-state">
+      {{ historique ? 'Aucun suivi critique enregistré.' : 'Aucun suivi critique en attente de confirmation.' }}
+    </p>
+    <div *ngIf="suivis.length" class="data-table-scroll" role="region" tabindex="0" aria-label="Suivis critiques">
+      <table>
+        <thead><tr><th scope="col">Patient et examen</th><th scope="col">Publication</th><th scope="col">État</th><th scope="col">Suivi</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let suivi of suivis" [class.selected]="selection?.id === suivi.id">
+            <td><span class="table-person">{{ suivi.patient }}</span><span class="table-secondary">{{ suivi.examen }}</span></td>
+            <td>LAB-{{ suivi.analyseId }} · V{{ suivi.revision }}<span class="table-secondary">{{ suivi.ouvertLe | date:'short' }}</span></td>
+            <td><span class="ui-tag" [class.warning]="suivi.versionActive && !suivi.confirmeLe" [class.neutral]="!suivi.versionActive">
+              {{ !suivi.versionActive ? 'Version remplacée' : suivi.confirmeLe ? 'Réception confirmée' : 'À confirmer' }}
+            </span></td>
+            <td><button class="ui-button" type="button" [disabled]="envoi" (click)="choisir(suivi)"
+                        [attr.aria-label]="'Ouvrir le suivi LAB-' + suivi.analyseId + ' V' + suivi.revision">Ouvrir</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-server-pages *ngIf="suivis.length || page > 0" [page]="page" [count]="suivis.length" [hasNext]="suite"
+                      [busy]="chargement || envoi" label="Suivis critiques" (navigate)="charger($event)" />
+  </section>
+
+  <section *ngIf="selection as fiche" class="ui-panel detail" aria-labelledby="titre-suivi">
+    <header class="ui-heading">
+      <div><h2 #titre id="titre-suivi" tabindex="-1">{{ fiche.examen }} · LAB-{{ fiche.analyseId }} V{{ fiche.revision }}</h2>
+        <p>{{ fiche.patient }} · {{ fiche.confirmeLe ? 'Réception confirmée' : fiche.versionActive ? 'Confirmation en attente' : 'Version remplacée' }}</p></div>
+      <a class="ui-button" [routerLink]="['/laboratoire', fiche.analyseId, 'rapports', fiche.revision]">Consulter le compte rendu</a>
+    </header>
+    <p *ngIf="fiche.notePublication" class="note"><strong>Note à la publication</strong><br>{{ fiche.notePublication }}</p>
+    <h3>Journal des contacts</h3>
+    <p *ngIf="!fiche.contacts.length" class="muted">Aucune tentative structurée enregistrée.</p>
+    <ol *ngIf="fiche.contacts.length" class="contacts">
+      <li *ngFor="let entree of fiche.contacts">
+        <strong>{{ issues[entree.issue] }}</strong> · {{ entree.destinataire }} · {{ canaux[entree.canal] }}
+        <small>{{ entree.date | date:'short' }} · Compte nº {{ entree.auteurId }}</small>
+        <p *ngIf="entree.note">{{ entree.note }}</p>
+      </li>
+    </ol>
+    <p *ngIf="message" role="status">{{ message }}</p>
+    <p *ngIf="erreurContact" role="alert">{{ erreurContact }}</p>
+    <form *ngIf="fiche.versionActive && !fiche.confirmeLe && auth.hasPermission('LABORATOIRE.VALIDER')"
+          (ngSubmit)="enregistrer()" class="contact-form">
+      <h3>Enregistrer une tentative de contact</h3>
+      <fieldset [disabled]="envoi">
+        <label class="ui-field">Destinataire ou service contacté
+          <input name="destinataire" [(ngModel)]="contact.destinataire" maxlength="120" required>
+        </label>
+        <label class="ui-field">Canal
+          <select name="canal" [(ngModel)]="contact.canal"><option *ngFor="let item of canaux | keyvalue" [ngValue]="item.key">{{ item.value }}</option></select>
+        </label>
+        <label class="ui-field">Issue du contact
+          <select name="issue" [(ngModel)]="contact.issue"><option *ngFor="let item of issues | keyvalue" [ngValue]="item.key">{{ item.value }}</option></select>
+        </label>
+        <label class="ui-field full">Note de suivi
+          <textarea name="note" [(ngModel)]="contact.note" maxlength="500" rows="2"></textarea>
+        </label>
+        <p *ngIf="contact.issue === 'RECEPTION_CONFIRMEE'" class="full muted">Cette confirmation clôture le suivi de cette version.</p>
+        <button class="ui-button primary" type="submit" [disabled]="envoi || !contact.destinataire.trim()">
+          {{ envoi ? 'Enregistrement…' : 'Consigner le contact' }}
+        </button>
+      </fieldset>
+    </form>
+  </section>
+</main>

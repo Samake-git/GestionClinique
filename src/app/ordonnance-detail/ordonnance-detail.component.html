@@ -52,7 +52,7 @@
   </ul>
 
   <div class="buttons">
-    <button mat-button (click)="printOrdonnance()">Imprimer</button>
+    <button mat-button [disabled]="!structure" (click)="printOrdonnance()">Imprimer</button>
     <button mat-button (click)="downloadOrdonnance()">Télécharger</button>
   </div>
 </div>

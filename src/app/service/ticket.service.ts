@@ -2,7 +2,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Ticket } from '../interfaces/ticket.model';
+import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
 
 @Injectable({
   providedIn: 'root',
@@ -29,6 +29,13 @@ export class TicketService {
 
   getAllTickets(): Observable<Ticket[]> {
     return this.http.get<Ticket[]>(`${this.baseUrl}/afficherTous`, { headers: this.getAuthHeaders() });
+  }
+
+  rechercherPatients(recherche: string): Observable<PatientAccueil[]> {
+    return this.http.get<PatientAccueil[]>(`${this.baseUrl}/patients`, {
+      headers: this.getAuthHeaders(),
+      params: {recherche},
+    });
   }
 
   createTicket(ticket: Ticket): Observable<Ticket> {
@@ -67,8 +74,8 @@ export class TicketService {
     return this.http.get<number>(`${this.baseUrl}/Patient_total`, { headers: this.getAuthHeaders() });
   }
 
-  getTicketsByCreationDate(): Observable<any> {
-    return this.http.get<any>(`${this.baseUrl}/par-date-creation`, {headers: this.getAuthHeaders(),});
+  getTicketsByCreationDate(): Observable<Record<string, number>> {
+    return this.http.get<Record<string, number>>(`${this.baseUrl}/par-date-creation`, {headers: this.getAuthHeaders()});
   }
 
    // Nouvelle méthode pour payer un ticket

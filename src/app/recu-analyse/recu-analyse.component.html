@@ -13,7 +13,7 @@
       <p>Le reçu n'est pas encore payé.</p>
   </ng-template>
   
-  <button *ngIf="analyse.estPaye" class="print-button" (click)="imprimerRecu()">Imprimer le Reçu</button>
+  <button *ngIf="analyse.estPaye" class="print-button" [disabled]="!structure" (click)="imprimerRecu()">Imprimer le reçu</button>
 </div>
 
 <div *ngIf="!analyse" class="no-receipt">

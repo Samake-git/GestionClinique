@@ -1,90 +1,66 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-
-import { AjouterUtilisateurComponent } from './ajouter-utilisateurisateur/ajouter-utilisateur.component';
-import { Router } from '@angular/router';
-import { UserService } from '../service/user.service';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { Utilisateurs } from '../interfaces/personnels.model';
-
-
+import { UserService } from '../service/user.service';
+import { TablePagesComponent } from '../shared/table-pages.component';
+import { AjouterUtilisateurComponent } from './ajouter-utilisateurisateur/ajouter-utilisateur.component';
 
 @Component({
   selector: 'app-utilisateurs',
   standalone: true,
-  imports: [CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,],
+  imports: [FormsModule, RouterLink, MatIconModule, TablePagesComponent],
   templateUrl: './utilisateurs.component.html',
-  styleUrl: './utilisateurs.component.css'
 })
-export class UtilisateursComponent implements OnInit{
-
+export class UtilisateursComponent implements OnInit {
+  private readonly dialog = inject(MatDialog);
+  private readonly users = inject(UserService);
   utilisateurs: Utilisateurs[] = [];
-  readonly displayedColumns = ['nom', 'prenom', 'email', 'phone', 'roleType', 'permissions', 'actions'];
-  loadError = false;
+  visibles: Utilisateurs[] = [];
+  recherche = '';
+  chargement = true;
+  erreur = '';
+  suppression?: number;
 
-  constructor(private dialog: MatDialog, private router: Router,
-      private utilisateurService: UserService) {
-  
+  ngOnInit(): void { this.charger(); }
 
-      }
-
-
-  ngOnInit() {
-    this.loadUtilisateurs();
-  }
-
-  loadUtilisateurs(): void {
-    this.loadError = false;
-    this.utilisateurService.getUsers().subscribe({
-      next: (data) => {
-        this.utilisateurs = data;
+  charger(): void {
+    this.chargement = true;
+    this.erreur = '';
+    this.users.getUsers().pipe(finalize(() => this.chargement = false)).subscribe({
+      next: utilisateurs => {
+        this.utilisateurs = utilisateurs;
+        this.filtrer(this.recherche);
       },
-      error: () => this.loadError = true,
-    });
-  }
-  
-
-  openDialog(utilisateur: Utilisateurs | null = null): void {
-    const dialogRef = this.dialog.open(AjouterUtilisateurComponent , {
-      width: '860px',
-      maxWidth: 'calc(100vw - 24px)',
-      disableClose: true,
-      data: utilisateur,
-    });
-
-    dialogRef.afterClosed().subscribe(saved => {
-      if (saved) this.loadUtilisateurs();
+      error: () => this.erreur = 'Impossible de charger les comptes.',
     });
   }
 
-  editUtilisateur(utilisateur: Utilisateurs): void {
-    this.openDialog(utilisateur); 
+  filtrer(valeur: string): void {
+    this.recherche = valeur;
+    const terme = valeur.trim().toLocaleLowerCase('fr');
+    this.visibles = this.utilisateurs.filter(profil =>
+      [profil.prenom, profil.nom, profil.email, profil.roleType?.nom, profil.departement?.nom]
+        .join(' ').toLocaleLowerCase('fr').includes(terme));
   }
 
-  deleteUtilisateur(id: number): void {
-    if (confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) {
-      this.utilisateurService.deleteUser(id).subscribe(() => {
-        this.loadUtilisateurs(); // Rechargez la liste après la suppression
-      });
-    }
+  openDialog(profil: Utilisateurs | null = null): void {
+    const dialogue = this.dialog.open(AjouterUtilisateurComponent, {
+      width: '860px', maxWidth: 'calc(100vw - 24px)', disableClose: true, data: profil,
+    });
+    dialogue.afterClosed().subscribe(saved => { if (saved) this.charger(); });
   }
 
-  goToRoletype() {
-    this.router.navigate(['/role']);
+  supprimer(profil: Utilisateurs): void {
+    if (this.suppression || !confirm(`Supprimer le compte de ${profil.prenom} ${profil.nom} ?`)) return;
+    this.suppression = profil.id;
+    this.erreur = '';
+    this.users.deleteUser(profil.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+      next: () => this.charger(),
+      error: () => this.erreur = 'Impossible de supprimer ce compte.',
+    });
   }
-
-
-
 }

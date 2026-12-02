@@ -7,6 +7,7 @@ import { ReqRep } from '../interfaces/ReqRep';
 import { RoleType } from '../interfaces/user';
 
 interface AccessProfile {
+  plateforme?: boolean;
   permissions: Permission[];
   roleType: RoleType | null;
 }
@@ -61,8 +62,9 @@ export class AuthService {
   }
 
   hasPermission(permission: Permission): boolean {
-    return this.isUserAdmin() || this.profile()?.permissions?.includes(permission) === true;
+    return this.profile()?.permissions?.includes(permission) === true;
   }
+  isPlatformAdmin(): boolean { return this.profile()?.plateforme === true; }
 
   getUserRole(): RoleType | null {
     return this.profile()?.roleType ?? null;

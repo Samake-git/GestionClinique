@@ -4,18 +4,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
 import { RoleType } from '../../interfaces/user';
 import { Department } from '../../interfaces/department.model';
 import { Utilisateurs } from '../../interfaces/personnels.model';
 import { Utilisateur } from '../../interfaces/Utilisateur';
-import { Permission, permissionActionLabels, permissionServiceLabels } from '../../interfaces/permission.model';
+import { Permission } from '../../interfaces/permission.model';
+import { PermissionPickerComponent } from '../../shared/permission-picker.component';
 import { UserService } from '../../service/user.service';
 
 @Component({
   selector: 'app-ajouter-utilisateur',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogTitle, MatDialogContent, MatDialogActions, MatButtonModule, CommonModule],
+  imports: [ReactiveFormsModule, MatDialogTitle, MatDialogContent, MatDialogActions, MatButtonModule, CommonModule, PermissionPickerComponent],
   templateUrl: './ajouter-utilisateur.component.html',
   styleUrl: './ajouter-utilisateur.component.css'
 })
@@ -24,7 +25,7 @@ export class AjouterUtilisateurComponent implements OnInit {
   readonly selectedPermissions: Set<Permission>;
   roles: RoleType[] = [];
   departements: Department[] = [];
-  permissionGroups: { label: string; actions: { code: Permission; label: string }[] }[] = [];
+  permissionCatalog: Permission[] = [];
   isLoading = true;
   loadError = false;
   isSaving = false;
@@ -69,33 +70,15 @@ export class AjouterUtilisateurComponent implements OnInit {
     forkJoin({
       roles: this.utilisateurService.getRoles(),
       departements: this.utilisateurService.getDepartements(),
-      permissions: this.utilisateurService.getPermissionCatalog(),
+      permissions: this.data ? of([]) : this.utilisateurService.getPermissionCatalog(),
     }).pipe(finalize(() => this.isLoading = false)).subscribe({
       next: ({roles, departements, permissions}) => {
         this.roles = roles.filter(role => role.nom !== 'PATIENT');
         this.departements = departements;
-        const groups = new Map<string, {code: Permission; label: string}[]>();
-        for (const code of permissions) {
-          const [service, action] = code.split('.');
-          const actions = groups.get(service) ?? [];
-          actions.push({code, label: permissionActionLabels[code] ?? permissionActionLabels[action] ?? action});
-          groups.set(service, actions);
-        }
-        this.permissionGroups = Array.from(groups, ([service, actions]) => ({
-          label: permissionServiceLabels[service] ?? service,
-          actions,
-        }));
+        this.permissionCatalog = permissions;
       },
       error: () => this.loadError = true,
     });
-  }
-
-  setPermission(permission: Permission, event: Event): void {
-    if ((event.target as HTMLInputElement).checked) {
-      this.selectedPermissions.add(permission);
-    } else {
-      this.selectedPermissions.delete(permission);
-    }
   }
 
   onFileSelected(event: Event): void {
@@ -114,7 +97,7 @@ export class AjouterUtilisateurComponent implements OnInit {
       id: this.data?.id,
       RoleType: {id: roleType},
       Department: {id: department},
-      permissions: !this.isAdminRole && permissionsPersonnalisees ? Array.from(this.selectedPermissions) : null,
+      permissions: this.data ? undefined : !this.isAdminRole && permissionsPersonnalisees ? Array.from(this.selectedPermissions) : null,
     };
 
     this.errorMessage = '';

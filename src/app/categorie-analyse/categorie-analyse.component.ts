@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -18,7 +19,7 @@ import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
 @Component({
   selector: 'app-categorie-analyse',
   standalone: true,
-  imports: [
+  imports: [TablePagesComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

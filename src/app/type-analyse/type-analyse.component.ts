@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -21,7 +22,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-type-analyse',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,

@@ -2,10 +2,10 @@
     <h2>Reçu de Paiement</h2>
     
     <div *ngIf="ticket.estPaye; else notPaid">
-        <p><strong>Numéro de Ticket :</strong> {{ ticket.tel }}</p>
+        <p><strong>Numéro de ticket :</strong> {{ ticket.id }}</p>
         <p><strong>Description :</strong> {{ ticket.description }}</p>
         <p><strong>Montant Payé :</strong> {{ ticket.motifConsultation.prix }} FCFA</p>
-        <button (click)="imprimerRecu()" class="btn btn-primary">Imprimer le Reçu</button>
+        <button (click)="imprimerRecu()" [disabled]="!structure" class="btn btn-primary">Imprimer le reçu</button>
     </div>
     
     <ng-template #notPaid>

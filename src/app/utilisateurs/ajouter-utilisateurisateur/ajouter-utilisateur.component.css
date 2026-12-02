@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-.profile-grid, .permission-grid {
+.profile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 0.9rem 1.2rem;
@@ -18,11 +18,14 @@
   font-weight: 500;
 }
 
+.form-divider { margin: 1rem 0 .8rem; color: var(--ink); font-size: 1rem; }
+
 .form-group input, .form-group select {
   min-width: 0;
-  padding: 0.55rem;
+  padding: 0.65rem 0.75rem;
   border: 1px solid #8b9ab0;
-  border-radius: 0.3rem;
+  border-radius: 8px;
+  min-height: 44px;
   font: inherit;
 }
 
@@ -44,26 +47,6 @@
 .permission-section select {
   align-self: flex-start;
   max-width: 100%;
-}
-
-.permission-group {
-  min-width: 0;
-  margin: 0;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid #c9d5e2;
-  border-radius: 0.4rem;
-}
-
-.permission-group legend {
-  padding: 0 0.3rem;
-  font-weight: 600;
-}
-
-.permission-option {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  gap: 0.5rem;
 }
 
 .form-error {

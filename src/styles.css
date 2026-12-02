@@ -1,9 +1,88 @@
-/* You can add global styles to this file, and also import other style files */
-
-html, body { height: 100%; }
-body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; 
-
+:root {
+  --canvas: #f3f6f5;
+  --ink: #152b2c;
+  --muted: #4b6264;
+  --line: #d8e3e0;
+  --control-line: #829b98;
+  --accent: #09665c;
+  --accent-hover: #074d46;
+  --accent-soft: #e2f4ef;
+  --surface: #fff;
+  --surface-muted: #f6f9f8;
+  --nav: #102e2d;
+  --title-font: "DM Sans", Roboto, sans-serif;
+  --panel-shadow: 0 1px 3px #14352d0d, 0 8px 24px #14352d06;
 }
-
 html, body { height: 100%; }
-body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+body { margin: 0; font-family: var(--title-font); color: var(--ink); }
+*, *::before, *::after { box-sizing: border-box; }
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #0b746d; outline-offset: 3px; }
+.workspace-content :where(.main-container, .table-container) { max-width: 100%; min-width: 0; }
+.app-nav .mat-drawer-inner-container { scrollbar-width: thin; scrollbar-color: #617d76 var(--nav); }
+.workspace-content { scrollbar-width: thin; scrollbar-color: #8ba39f var(--canvas); }
+.workspace-content :where(a:not(.ui-button)) { text-underline-offset: .2em; }
+.workspace-content :where(h1, h2, h3) { color: var(--ink); }
+.workspace-content :where(form label) { color: var(--ink); }
+.workspace-content :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea),
+.ui-input, .page-controls select {
+  padding: .65rem .8rem; border: 1px solid var(--control-line); border-radius: 9px; min-height: 44px; max-width: 100%;
+  background: #fff; color: var(--ink); font: inherit;
+}
+.ui-field { display: grid; gap: .35rem; color: var(--ink); font-size: .875rem; font-weight: 600; min-width: 0; }
+.ui-field input, .ui-field select { width: 100%; }
+.ui-page { max-width: 1440px; margin-inline: auto; }
+.ui-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin: 0 0 1.5rem; }
+.ui-heading h1 { margin: 0 0 .45rem; font: 700 clamp(1.85rem, 3.2vw, 2.6rem)/1.08 var(--title-font); letter-spacing: -.045em; }
+.ui-heading p, .muted { color: var(--muted); }
+.ui-heading p { margin: 0; }
+.ui-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--panel-shadow); padding: clamp(.9rem, 2vw, 1.35rem); min-width: 0; }
+.ui-panel h2 { margin-top: 0; }
+.ui-toolbar { display: flex; flex-wrap: wrap; gap: .7rem; align-items: end; margin-bottom: 1rem; }
+.ui-toolbar .ui-field { flex: 1 1 14rem; max-width: 32rem; }
+.ui-button, .page-buttons button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; border-radius: 9px;
+  padding: .55rem .85rem; border: 1px solid var(--control-line); background: #fff; color: var(--ink);
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; white-space: normal;
+}
+.ui-button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ui-button.primary:not(:disabled):hover { background: var(--accent-hover); }
+.ui-button:not(.primary):not(:disabled):hover, .page-buttons button:not(:disabled):hover { background: #e9f3f2; }
+.ui-button:disabled, .page-buttons button:disabled { opacity: .55; cursor: default; }
+.ui-button.danger { color: #9b2836; }
+.data-table-scroll { overflow: auto; width: 100%; }
+app-table-pages { display: block; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.data-table-scroll table { border-collapse: collapse; width: 100%; min-width: 100%; color: var(--ink); text-align: left; }
+.data-table-scroll :where(th, td), .data-table-scroll table :is(.mat-mdc-header-cell, .mat-mdc-cell) {
+  padding: .75rem .9rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere;
+}
+.data-table-scroll table :is(th, .mat-mdc-header-cell) { background: #eef4f2; color: #36524e; font-size: .82rem; font-weight: 700; }
+.data-table-scroll table :is(tbody tr, .mat-mdc-row):nth-child(even) { background: #f8fbfa; }
+.data-table-scroll table :is(tbody tr, .mat-mdc-row):is(:hover, :focus-within) { background: #ebf7f2; }
+.table-person { display: block; font-weight: 700; }
+.table-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.table-secondary { display: block; color: var(--muted); font-size: .84rem; margin-top: .2rem; }
+.empty-state { color: var(--muted); padding: 1rem; margin: 0; }
+.page-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .65rem 1rem; padding: .62rem .85rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); background: var(--surface-muted); border-radius: 0 0 12px 12px; }
+.page-controls label, .page-buttons { display: flex; align-items: center; gap: .4rem; }
+.page-controls select { min-height: 40px; padding: .4rem; }
+.page-buttons button { padding: .35rem; min-width: 42px; }
+.ui-tag { display: inline-block; border-radius: 100px; padding: .28rem .65rem; background: var(--accent-soft); color: #14564e; font-size: .8rem; font-weight: 700; }
+.ui-tag.neutral { background: #ebefee; color: #425c58; }
+.ui-tag.warning { background: #fff0d5; color: #754800; }
+.permission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.permission-filter { max-width: 24rem; margin-block: .8rem; }
+.permission-card { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; }
+.permission-card legend { padding: 0 .25rem; font-weight: 700; color: var(--ink); }
+.permission-card label { display: flex; gap: .55rem; min-height: 37px; align-items: center; font-size: .87rem; cursor: pointer; }
+.permission-card input { width: 1.12rem; height: 1.12rem; flex-shrink: 0; accent-color: var(--accent); }
+[role=alert] { color: #932536; }
+@media print {
+  body:has(.report-page) :is(.app-bar, .app-nav, .skip-link) { display: none !important; }
+  body:has(.report-page) :is(.app-layout, .workspace-content) {
+    height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: white !important;
+  }
+}
+@media (max-width: 600px) {
+  .data-table-scroll :where(th, td), .data-table-scroll table :is(.mat-mdc-header-cell, .mat-mdc-cell) { padding: .6rem; }
+  .page-controls { justify-content: space-between; }
+}

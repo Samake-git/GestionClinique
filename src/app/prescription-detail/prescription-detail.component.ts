@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 // prescription-detail.component.ts
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -16,7 +17,7 @@ import { MatTableModule } from '@angular/material/table';
 @Component({
   selector: 'app-prescription-detail',
   standalone: true,
-  imports: [ CommonModule,
+  imports: [TablePagesComponent,  CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

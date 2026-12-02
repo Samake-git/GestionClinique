@@ -23,7 +23,8 @@
     <h2>Liste des Types d'Analyse</h2>
   
     <div class="table-container">
-      <table mat-table [dataSource]="typeAnalyses" class="mat-elevation-z8">
+      <app-table-pages #pagination [items]="typeAnalyses" label="Types d’analyse">
+      <table mat-table [dataSource]="pagination.rows">
         <ng-container matColumnDef="nom">
           <th mat-header-cell *matHeaderCellDef>Nom</th>
           <td mat-cell *matCellDef="let typeAnalyse">{{ typeAnalyse.nom }}</td>
@@ -49,5 +50,6 @@
         <tr mat-header-row *matHeaderRowDef="['nom', 'prix', 'action']"></tr>
         <tr mat-row *matRowDef="let row; columns: ['nom', 'prix', 'action'];"></tr>
       </table>
+      </app-table-pages>
     </div>
   </div>

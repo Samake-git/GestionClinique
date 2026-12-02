@@ -60,7 +60,8 @@
   <h2>Liste des Résultats d'Examen</h2>
 
   <div class="table-container">
-    <table mat-table [dataSource]="resultatsExamen" class="mat-elevation-z8">
+    <app-table-pages #pagination [items]="resultatsExamen" label="Résultats d’analyse">
+    <table mat-table [dataSource]="pagination.rows">
       <ng-container matColumnDef="nomExamen">
         <th mat-header-cell *matHeaderCellDef>Nom de l'Examen</th>
         <td mat-cell *matCellDef="let resultat">{{ resultat.nomExamen }}</td>
@@ -83,7 +84,10 @@
 
       <ng-container matColumnDef="norme">
         <th mat-header-cell *matHeaderCellDef>Norme</th>
-        <td mat-cell *matCellDef="let resultat">{{ resultat.norme }}</td>
+        <td mat-cell *matCellDef="let resultat">
+          {{ resultat.norme }}
+          <div *ngIf="resultat.contexteReference">{{ resultat.contexteReference }}</div>
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="commentaire">
@@ -118,5 +122,6 @@
       <tr mat-header-row *matHeaderRowDef="['nomExamen', 'dateExamen', 'resultat', 'unite', 'norme', 'commentaire', 'analyse', 'action']"></tr>
       <tr mat-row *matRowDef="let row; columns: ['nomExamen', 'dateExamen', 'resultat', 'unite', 'norme', 'commentaire', 'analyse', 'action']"></tr>
     </table>
+    </app-table-pages>
   </div>
 </div>

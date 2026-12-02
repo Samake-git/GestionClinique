@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
 import { MatDialog, MatDialogActions, MatDialogContent } from '@angular/material/dialog';
@@ -14,11 +15,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -37,6 +39,10 @@ import { MatTableModule } from '@angular/material/table';
 export class PatientComponent {
   readonly auth = inject(AuthService);
   patients: Patient[] = []; 
+  visibles: Patient[] = [];
+  recherche = '';
+  chargement = true;
+  erreur = '';
 
   constructor(private dialog: MatDialog, private patientService: PatientService) {}
 
@@ -45,9 +51,22 @@ export class PatientComponent {
   }
 
   loadPatients(): void {
-    this.patientService.getPatients().subscribe(data => {
-      this.patients = data;
+    this.chargement = true;
+    this.erreur = '';
+    this.patientService.getPatients().pipe(finalize(() => this.chargement = false)).subscribe({
+      next: data => {
+        this.patients = data;
+        this.filtrer(this.recherche);
+      },
+      error: () => this.erreur = 'Impossible de charger les patients.',
     });
+  }
+
+  filtrer(recherche: string): void {
+    this.recherche = recherche;
+    const terme = recherche.trim().toLocaleLowerCase('fr');
+    this.visibles = this.patients.filter(patient => [patient.id, patient.prenom, patient.nom, patient.phone, patient.email]
+      .join(' ').toLocaleLowerCase('fr').includes(terme));
   }
 
   openDialog(patient?: Patient): void {

@@ -1,112 +1,160 @@
-<!-- Div principale contenant tout le contenu pour les Tickets -->
+<main class="ui-page dashboard">
+  <header class="dashboard-header">
+    <div>
+      <p><mat-icon aria-hidden="true">calendar_today</mat-icon>{{ dateBamako }}</p>
+      <h1>Tableau de bord</h1>
+      <span>Suivez l’activité de la clinique et les demandes en attente.</span>
+    </div>
+    @if (auth.hasPermission('ACCUEIL.READ')) {
+      <a class="ui-button" routerLink="/tickets">Ouvrir l’accueil <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+    }
+  </header>
 
+  @if (indicateursVisibles.length) {
+    <section class="metrics" aria-label="Indicateurs d’activité">
+      @for (indicateur of indicateursVisibles; track indicateur.route) {
+        <a class="metric ui-panel" [routerLink]="indicateur.route">
+          <mat-icon class="metric-icon" aria-hidden="true">{{ indicateur.icone }}</mat-icon>
+          <mat-icon class="metric-arrow" aria-hidden="true">arrow_outward</mat-icon>
+          <span>{{ indicateur.titre }}</span>
+          <strong>
+            @if (indicateur.valeur == null) {
+              <small>{{ indicateur.valeur === undefined ? 'Chargement…' : 'Indisponible' }}</small>
+            } @else {
+              {{ indicateur.valeur | number }} <small>{{ indicateur.unite }}</small>
+            }
+          </strong>
+        </a>
+      }
+    </section>
+  } @else {
+    <p class="ui-panel">Ouvrez un service depuis le menu pour commencer.</p>
+  }
 
-<div class="row">
-    <div class="section1">
+  <div class="dashboard-grid">
+    @if (auth.hasPermission('ACCUEIL.READ')) {
+      <section class="ui-panel">
+        <div class="panel-heading"><h2>Fréquentation</h2><span class="muted">Tickets créés · 14 derniers jours</span></div>
+        @if (joursTickets; as jours) {
+          @if (ticketsGraphique) {
+            <p-chart aria-hidden="true" type="line" height="13rem" [data]="ticketsGraphique" [options]="optionsTickets" />
+            <details>
+              <summary>Voir les chiffres par date</summary>
+              <ul>@for (jour of jours; track jour[0]) { <li>{{ jour[0] | date:'dd/MM/yyyy':'UTC' }} · {{ jour[1] }}</li> }</ul>
+            </details>
+          } @else {
+            <p class="chart-empty"><mat-icon aria-hidden="true">show_chart</mat-icon>Aucun ticket créé sur cette période.</p>
+          }
+        } @else if (erreurs.has('activité')) {
+          <p role="alert">Les données de fréquentation sont indisponibles.</p>
+        } @else {
+          <p class="chart-empty" role="status">Chargement de la fréquentation…</p>
+        }
+      </section>
+    }
 
-          
-    <div class="card-container">
-      <!-- Card 1: Budget -->
-      <div class="card custom-card" *ngIf="authService.hasPermission('CAISSE.READ')">
-        <div class="card-icon">
-          <mat-icon style="color: #ee4d2d">monetization_on</mat-icon> <!-- Icône Budget -->
+    @if (auth.hasPermission('LABORATOIRE.READ')) {
+      <section class="ui-panel">
+        <div class="panel-heading">
+          <div><h2>Demandes du laboratoire</h2><span class="muted">Répartition par étape</span></div>
+          <a class="panel-link" routerLink="/laboratoire">Voir les demandes <mat-icon aria-hidden="true">chevron_right</mat-icon></a>
         </div>
-        <div class="card-title">Budget</div>
-        <div class="card-value">{{totalArgent}} FCFA</div> <!-- Données temporaires -->
-      </div>
+        @if (demandes; as totaux) {
+          <ul class="workload">
+            @for (ligne of etapesLabo; track ligne.etape) {
+              <li>
+                <span>{{ ligne.libelle }}</span>
+                <span class="bar-track" aria-hidden="true"><span [style.background]="ligne.couleur"
+                      [style.width.%]="100 * totaux[ligne.etape] / maximumDemandes"></span></span>
+                <strong>{{ totaux[ligne.etape] | number }}</strong>
+              </li>
+            }
+          </ul>
+        } @else if (erreurs.has('laboratoire')) {
+          <p role="alert">Les données du laboratoire sont indisponibles.</p>
+        } @else {
+          <p class="chart-empty" role="status">Chargement des demandes…</p>
+        }
+      </section>
+    }
 
-      <!-- Card 2: Total Patients -->
-      <div class="card custom-card" *ngIf="authService.hasPermission('PATIENTS.READ')">
-        <div class="card-icon">
-          <mat-icon style="color: #ee4d2d">people</mat-icon> 
-        </div>
-        <div class="card-title">Total Patients</div>
-        <div class="card-value">{{totalPatients}}</div> 
-      </div>
+    @if (auth.hasPermission('CAISSE.READ')) {
+      <section class="ui-panel">
+        <div class="panel-heading"><div><h2>Encaissements</h2><span class="muted">14 derniers jours · hors paiements annulés</span></div></div>
+        @if (joursCaisse; as jours) {
+          @if (caisseGraphique) {
+            <p-chart aria-hidden="true" type="bar" height="13rem" [data]="caisseGraphique" [options]="optionsCaisse" />
+            <details>
+              <summary>Voir les montants par jour</summary>
+              <ul>@for (jour of jours; track jour.date) { <li>{{ jour.date | date:'dd/MM/yyyy':'UTC' }} · {{ jour.montant | number }} FCFA</li> }</ul>
+            </details>
+          } @else {
+            <p class="chart-empty"><mat-icon aria-hidden="true">payments</mat-icon>Aucun encaissement sur cette période.</p>
+          }
+        } @else if (erreurs.has('caisse')) {
+          <p role="alert">Les données de caisse sont indisponibles.</p>
+        } @else {
+          <p class="chart-empty" role="status">Chargement des encaissements…</p>
+        }
+      </section>
+    }
 
-      <!-- Card 3: Total Tickets -->
-      <div class="card custom-card" *ngIf="authService.hasPermission('ACCUEIL.READ')">
-        <div class="card-icon">
-          <mat-icon style="color: #ee4d2d">confirmation_number</mat-icon> 
-        </div>
-        <div class="card-title">Total Tickets</div>
-        <div class="card-value">{{ totalTickets }}</div> 
-      </div>
-    
-       <div class="card custom-card" *ngIf="authService.hasPermission('LABORATOIRE.READ')" (click)="goToListeAnalyse()" style="cursor: pointer;">
-        <div class="card-icon">
-          <mat-icon style="color: #ee4d2d">list_alt</mat-icon>
-         </div>
-        <div class="card-title">Liste Analyses</div>
-        <div class="card-value">{{ totalAnalyses }}</div> 
-      </div> 
+    @if (auth.hasPermission('ACCUEIL.READ')) {
+      <section class="ui-panel">
+        <div class="panel-heading"><h2>État des tickets</h2></div>
+        @if (totauxEtats; as totaux) {
+          <div class="status-chart" [class.has-chart]="!!etatsGraphique">
+            @if (etatsGraphique) { <p-chart aria-hidden="true" type="doughnut" height="9rem" [data]="etatsGraphique" [options]="optionsEtats" /> }
+            <ul class="status-values">
+              @for (etat of etatsTickets; track etat.label; let i = $index) {
+                <li><i aria-hidden="true" [style.background]="etat.couleur"></i><span>{{ etat.label }}</span><strong>{{ totaux[i] | number }}</strong></li>
+              }
+            </ul>
+          </div>
+        } @else if (erreurs.has('états')) {
+          <p role="alert">Les états des tickets sont indisponibles.</p>
+        } @else {
+          <p class="chart-empty" role="status">Chargement des états…</p>
+        }
+      </section>
 
-    </div>
-
-
-    <p *ngIf="!hasWidgets">Les services accessibles sont disponibles dans le menu.</p>
-
-    <div class="card" *ngIf="authService.hasPermission('ACCUEIL.READ')">
-      <h3>Nombre de tickets par jour</h3>
-      <p-chart type="line" [data]="lineData" [options]="lineOptions"></p-chart>
-    </div>
-
-    <div class="main-container scroll" *ngIf="authService.hasPermission('ACCUEIL.READ')">
-      <h2>Liste des Tickets</h2>
-    <!-- Tableau des tickets -->
-    <div class="table-container" (scroll)="true">
-      <table mat-table [dataSource]="tickets" class="mat-elevation-z8">
-
-        <!-- Colonne Description -->
-        <ng-container matColumnDef="description">
-          <th mat-header-cell *matHeaderCellDef> Description </th>
-          <td mat-cell *matCellDef="let ticket"> {{ ticket.description }} </td>
-        </ng-container>
-
-        <!-- Colonne Téléphone -->
-        <ng-container matColumnDef="tel">
-          <th mat-header-cell *matHeaderCellDef> Téléphone </th>
-          <td mat-cell *matCellDef="let ticket"> {{ ticket.tel }} </td>
-        </ng-container>
-
-        <!-- Colonne État -->
-        <ng-container matColumnDef="etat">
-          <th mat-header-cell *matHeaderCellDef> État </th>
-          <td mat-cell *matCellDef="let ticket"> {{ ticket.etat }} </td>
-        </ng-container>
-
-         <!-- Colonne Actions -->
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef> Actions </th>
-          <td mat-cell *matCellDef="let ticket">
-            <div *ngIf="authService.hasPermission('ACCUEIL.UPDATE')">
-              <button mat-icon-button (click)="prendreEnCharge(ticket)" aria-label="Prendre en charge">
-                <mat-icon color="primary">assignment_turned_in</mat-icon>
-              </button>
-              <button mat-icon-button (click)="traiter(ticket)" aria-label="Traiter">
-                <mat-icon color="accent">check_circle</mat-icon>
-              </button>
-            </div>
-          </td>
-        </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="['description', 'tel', 'etat', 'actions']"></tr>
-        <tr mat-row *matRowDef="let row; columns: ['description', 'tel', 'etat', 'actions'];"></tr>
-      </table>
-    </div>
-
+      <section class="ui-panel ticket-panel">
+        <div class="panel-heading"><h2>Derniers tickets</h2><a class="panel-link" routerLink="/tickets">Tous les tickets <mat-icon aria-hidden="true">chevron_right</mat-icon></a></div>
+        @if (tickets; as liste) {
+          <app-table-pages #pagination [items]="liste" label="Tickets" emptyLabel="Aucun ticket enregistré.">
+            <table>
+              <thead><tr><th scope="col">Ticket</th><th scope="col">Téléphone</th><th scope="col">État</th>
+                @if (auth.hasPermission('ACCUEIL.UPDATE')) { <th scope="col">Actions</th> }
+              </tr></thead>
+              <tbody>
+                @for (ticket of pagination.rows; track ticket.id) {
+                  <tr>
+                    <td><span class="table-person">{{ ticket.description }}</span><span class="table-secondary">Ticket nº {{ ticket.id }}</span></td>
+                    <td>{{ ticket.tel || '—' }}</td>
+                    <td><span class="ui-tag" [class.warning]="ticket.etat === 'En attente'" [class.neutral]="ticket.etat === 'En cours'">
+                      {{ ticket.etat === 'Traiter' ? 'Traité' : ticket.etat || 'À renseigner' }}
+                    </span></td>
+                    @if (auth.hasPermission('ACCUEIL.UPDATE')) {
+                      <td><div class="table-actions">
+                        @if (!ticket.patientAccueil || ticket.etat !== 'Traiter') {
+                          <button class="ui-button" type="button" (click)="modifierTicket(ticket)">Prendre en charge</button>
+                        }
+                        @if (!ticket.patientAccueil) {
+                          <button class="ui-button" type="button" (click)="modifierTicket(ticket, true)">Traiter</button>
+                        }
+                      </div></td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </app-table-pages>
+        } @else if (erreurs.has('tickets')) {
+          <p role="alert">Les tickets sont indisponibles.</p>
+        } @else {
+          <p role="status">Chargement des tickets…</p>
+        }
+      </section>
+    }
   </div>
-
-  </div>
-  <div class="section2">
-
-    <div class="test">
-      <h3 class="ecris">Hello, Bienvenu sur <br>KENEYASO <br> </h3>
-    </div>
-      
-    <div class="card" *ngIf="authService.hasPermission('ACCUEIL.READ')">
-      <h3>Etat des Tickets</h3>
-      <p-chart type="doughnut" [data]="doughnutData" [options]="doughnutOptions"></p-chart>
-    </div>
-  </div>
-</div>
+</main>

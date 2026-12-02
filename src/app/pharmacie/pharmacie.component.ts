@@ -1,0 +1,157 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { ServerPagesComponent } from '../shared/server-pages.component';
+import { Observable } from 'rxjs';
+import { AuthService } from '../service/auth.service';
+import { LigneOrdonnance, Lot, Mouvement, Ordonnance, PharmacieService, Reception } from '../service/pharmacie.service';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, FormsModule, ServerPagesComponent],
+  templateUrl: './pharmacie.component.html',
+  styleUrl: './pharmacie.component.css',
+})
+export class PharmacieComponent {
+  readonly auth = inject(AuthService);
+  private readonly pharmacie = inject(PharmacieService);
+  private readonly route = inject(ActivatedRoute);
+  onglet: 'delivrance' | 'stock' = 'delivrance';
+  numero: number | null = null;
+  ordonnance?: Ordonnance;
+  lots: Lot[] = [];
+  recherche = '';
+  page = 0;
+  suiteStock = false;
+  rechercheAppliquee = '';
+  pageLots = 0;
+  suiteLots = false;
+  reception: Reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
+  ligne?: LigneOrdonnance;
+  lotId: number | null = null;
+  quantite: number | null = null;
+  autorisee: number | null = null;
+  mouvement?: Mouvement;
+  motif = '';
+  erreur = '';
+  confirmation = '';
+  occupe = false;
+  private reference?: string;
+
+  ngOnInit(): void {
+    const numero = Number(this.route.snapshot.queryParamMap.get('ordonnance'));
+    if (Number.isSafeInteger(numero) && numero > 0) {
+      this.numero = numero;
+      this.rechercherOrdonnance();
+    }
+  }
+
+  changerOnglet(onglet: typeof this.onglet): void {
+    this.onglet = onglet;
+    this.erreur = '';
+    this.confirmation = '';
+    if (onglet === 'stock') this.rechercherLots(0);
+  }
+
+  rechercherOrdonnance(): void {
+    if (!this.numero || !Number.isSafeInteger(this.numero) || this.numero < 1) return;
+    this.ordonnance = undefined;
+    this.fermerFormulaires();
+    this.executer(this.pharmacie.consulter(this.numero), ordonnance => this.ordonnance = ordonnance, 'Ordonnance introuvable.');
+  }
+
+  rechercherLots(page: number, recherche = this.rechercheAppliquee): void {
+    this.executer(this.pharmacie.lots(recherche, page), ({items, suite}) => {
+      this.page = page;
+      this.lots = items;
+      this.suiteStock = suite;
+      this.rechercheAppliquee = recherche;
+    }, 'Impossible de charger le stock.');
+  }
+
+  recevoir(): void {
+    if (!this.reception.quantite || !Number.isSafeInteger(this.reception.quantite)) return;
+    this.executer(this.pharmacie.recevoir(this.reception), lot => {
+      this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
+      this.recherche = lot.produit;
+      this.confirmation = 'Lot réceptionné.';
+      this.rechercherLots(0, this.recherche);
+    }, 'Vérifiez le lot, sa quantité et sa date de péremption.');
+  }
+
+  preparer(ligne: LigneOrdonnance): void {
+    this.fermerFormulaires();
+    this.ligne = ligne;
+    this.autorisee = ligne.autorisee;
+    this.lots = [];
+    this.chargerLotsPourRemise(0);
+  }
+
+  chargerLotsPourRemise(page: number): void {
+    const ligne = this.ligne;
+    if (!ligne) return;
+    this.executer(this.pharmacie.lots(ligne.produit, page, true), ({items, suite}) => {
+      this.pageLots = page;
+      this.suiteLots = suite;
+      this.lotId = null;
+      const presentation = ligne.mouvements.find(mouvement => !mouvement.annuleLe)?.presentation.toLocaleLowerCase();
+      this.lots = items.filter(lot => !presentation || lot.presentation.toLocaleLowerCase() === presentation);
+    }, 'Impossible de charger les lots disponibles.');
+  }
+
+  delivrer(): void {
+    if (!this.ordonnance || !this.ligne || !this.lotId || !this.autorisee || !this.quantite
+      || !Number.isSafeInteger(this.autorisee) || !Number.isSafeInteger(this.quantite)) return;
+    this.reference ??= crypto.randomUUID();
+    const remise = {detailId: this.ligne.id, lotId: this.lotId, quantite: this.quantite,
+      quantiteAutorisee: this.autorisee, reference: this.reference};
+    this.executer(this.pharmacie.delivrer(this.ordonnance.id, remise), ordonnance => {
+      this.ordonnance = ordonnance;
+      this.fermerFormulaires();
+      this.confirmation = 'Délivrance enregistrée.';
+    }, 'Vérifiez la quantité, le produit et le stock du lot.');
+  }
+
+  choisirAnnulation(mouvement: Mouvement): void {
+    this.fermerFormulaires();
+    this.mouvement = mouvement;
+  }
+
+  annuler(): void {
+    if (!this.ordonnance || !this.mouvement || !this.motif.trim()) return;
+    this.executer(this.pharmacie.annuler(this.ordonnance.id, this.mouvement.id, this.motif), ordonnance => {
+      this.ordonnance = ordonnance;
+      this.fermerFormulaires();
+      this.confirmation = 'Écriture annulée et stock corrigé.';
+    }, 'Impossible de corriger cette délivrance.');
+  }
+
+  fermerFormulaires(): void {
+    this.ligne = undefined;
+    this.mouvement = undefined;
+    this.reference = undefined;
+    this.quantite = null;
+    this.lotId = null;
+    this.pageLots = 0;
+    this.suiteLots = false;
+    this.motif = '';
+  }
+
+  private executer<T>(requete: Observable<T>, succes: (valeur: T) => void, message: string): void {
+    if (this.occupe) return;
+    this.erreur = '';
+    this.occupe = true;
+    requete.subscribe({
+      next: valeur => {
+        this.occupe = false;
+        succes(valeur);
+      },
+      error: erreur => {
+        this.occupe = false;
+        this.erreur = erreur.status === 409 ? 'L’opération est en conflit avec le stock ou l’historique. Vérifiez les informations.'
+          : erreur.status === 403 ? 'Votre compte ne permet pas cette opération.' : message;
+      },
+    });
+  }
+}

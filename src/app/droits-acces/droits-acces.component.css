@@ -1,0 +1,43 @@
+.access-page { container-type: inline-size; }
+.access-layout { display: grid; grid-template-columns: minmax(280px, .85fr) minmax(0, 1.65fr); gap: 1rem; align-items: start; }
+.section-heading, .profile { display: flex; align-items: center; gap: .75rem; }
+.section-heading { justify-content: space-between; margin-bottom: .85rem; }
+.section-heading h2, .profile h2 { margin: 0; font: 700 1.22rem/1.2 var(--title-font); }
+.account-search { margin-bottom: .85rem; }
+.search-control { position: relative; }
+.search-control mat-icon { position: absolute; top: 50%; left: .7rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search-control input.ui-input { padding-left: 2.45rem; }
+.account-list { list-style: none; padding: 0; margin: 0; }
+.account-list li + li { border-top: 1px solid var(--line); }
+.account-button { width: 100%; min-height: 58px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .65rem; background: #fff; border: 0; padding: .6rem .65rem; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.account-button:is(:hover, .selected) { background: var(--accent-soft); }
+.account-button.selected { box-shadow: inset 3px 0 var(--accent); }
+.account-button:focus-visible { outline-offset: -3px; }
+.account-button mat-icon { color: var(--accent); }
+.account-identity { display: grid; gap: .13rem; overflow-wrap: anywhere; }
+.account-identity span { color: var(--muted); font-size: .8rem; }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.profile { flex-wrap: wrap; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.profile-info { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.profile-info p { margin: .2rem 0 0; color: var(--muted); font-size: .86rem; }
+.profile-avatar { width: 48px; height: 48px; font-size: 1rem; }
+.access-mode { border: 0; margin: 1rem 0; padding: 0; min-width: 0; }
+.access-mode legend { font-size: .92rem; font-weight: 700; margin-bottom: .5rem; }
+.access-mode > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .6rem; }
+.access-mode label { display: flex; gap: .55rem; align-items: flex-start; padding: .7rem; border: 1px solid var(--control-line); border-radius: 10px; cursor: pointer; }
+.access-mode label.active { background: var(--accent-soft); border-color: var(--accent); }
+.access-mode input { accent-color: var(--accent); width: 17px; height: 17px; flex-shrink: 0; margin: .12rem 0 0; }
+.access-mode small { display: block; color: var(--muted); font-size: .82rem; margin-top: .15rem; }
+.access-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: 1rem; padding: .75rem 0; border-top: 1px solid var(--line); background: var(--surface); z-index: 1; }
+.access-status { flex: 1 1 9rem; }
+.access-status p { margin: 0; font-size: .85rem; }
+.mode-note { background: var(--surface-muted); padding: .85rem; border-radius: 10px; margin: 1rem 0 0; }
+.empty-editor { display: grid; justify-items: center; text-align: center; padding: 3rem 0; }
+.empty-editor mat-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 1rem; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 28px; }
+.empty-editor h2, .empty-editor p { margin: 0 0 .4rem; }
+.back-button { display: none; margin-bottom: .9rem; }
+@container (max-width: 760px) {
+  .access-layout { grid-template-columns: minmax(0, 1fr); }
+  .access-layout:not(.has-selection) .editor-panel, .has-selection .account-panel { display: none; }
+  .back-button { display: inline-flex; }
+}

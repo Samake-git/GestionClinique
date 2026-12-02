@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
 import { CommonModule } from '@angular/common';
@@ -18,7 +19,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-emplois-du-temps',
   standalone: true,
-  imports: [  CommonModule,
+  imports: [TablePagesComponent,   CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,

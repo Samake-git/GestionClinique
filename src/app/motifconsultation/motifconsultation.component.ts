@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -16,7 +17,7 @@ import { MotifConsultationService } from '../service/motifconsultation.service';
 @Component({
   selector: 'app-motifconsultation',
   standalone: true,
-  imports: [ CommonModule,
+  imports: [TablePagesComponent,  CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

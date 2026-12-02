@@ -1,0 +1,113 @@
+<main class="ui-page access-page">
+  <header class="ui-heading">
+    <div><h1>Droits d’accès</h1><p>Choisissez ce que chaque membre du personnel peut consulter ou modifier.</p></div>
+    <a class="ui-button" routerLink="/utilisateurs"><mat-icon aria-hidden="true">people_outline</mat-icon>Comptes du personnel</a>
+  </header>
+  @if (chargement) {
+    <div class="ui-panel" role="status">Chargement des comptes…</div>
+  }
+  @if (chargementEchoue) {
+    <div class="ui-panel">
+      <p role="alert">Impossible de charger les comptes et les droits.</p>
+      <button class="ui-button" type="button" (click)="charger()">Réessayer</button>
+    </div>
+  }
+  @if (!chargement && !chargementEchoue) {
+    <div class="access-layout" [class.has-selection]="!!compte">
+      <section class="ui-panel account-panel" aria-labelledby="comptes-titre">
+        <div class="section-heading">
+          <h2 id="comptes-titre">Personnel</h2>
+          <span class="ui-tag neutral">{{ comptes.length }} {{ comptes.length === 1 ? 'compte' : 'comptes' }}</span>
+        </div>
+        <label class="ui-field account-search">Rechercher un compte
+          <span class="search-control">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input #recherche class="ui-input" type="search" [ngModel]="filtre" (ngModelChange)="rechercher($event)"
+                   placeholder="Nom, e-mail ou rôle">
+          </span>
+        </label>
+        <app-table-pages #liste [items]="visibles" [filterKey]="filtre" label="Comptes du personnel"
+                         [emptyLabel]="filtre.trim() ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte à afficher.'">
+          <ul class="account-list">
+            @for (personne of liste.rows; track personne.id) {
+              <li>
+                <button class="account-button" type="button" [disabled]="envoi" [class.selected]="personne.id === compte?.id"
+                        [attr.aria-pressed]="personne.id === compte?.id" (click)="choisir(personne, true)">
+                  <span class="avatar" aria-hidden="true">{{ initiales(personne) }}</span>
+                  <span class="account-identity">
+                    <strong>{{ personne.prenom }} {{ personne.nom }}</strong>
+                    <span>{{ personne.email }}</span>
+                  </span>
+                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                </button>
+              </li>
+            }
+          </ul>
+        </app-table-pages>
+      </section>
+
+      <section class="ui-panel editor-panel" aria-labelledby="droits-titre">
+        @if (compte; as profil) {
+          <button class="ui-button back-button" type="button" (click)="revenirAuxComptes()" [disabled]="envoi">
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>Retour aux comptes
+          </button>
+          <header class="profile">
+            <span class="avatar profile-avatar" aria-hidden="true">{{ initiales(profil) }}</span>
+            <div class="profile-info">
+              <h2 #titreProfil id="droits-titre" tabindex="-1">{{ profil.prenom }} {{ profil.nom }}</h2>
+              <p>{{ profil.email }}</p>
+              <p>{{ profil.departement?.nom ? profil.departement?.nom + ' · ' : '' }}{{ roleLisible(profil) }}</p>
+            </div>
+            <span class="ui-tag profile-tag" [class.neutral]="!profil.permissionsPersonnalisees">
+              {{ profil.roleType?.nom === 'ADMIN' ? 'Accès administrateur' : profil.permissionsPersonnalisees ? 'Accès personnalisé' : 'Accès par rôle' }}
+            </span>
+          </header>
+          @if (modifiable) {
+            <form (ngSubmit)="enregistrer()">
+              <fieldset class="access-mode" [disabled]="envoi">
+                <legend>Mode d’accès</legend>
+                <div>
+                  <label [class.active]="!personnaliser">
+                    <input type="radio" name="mode" [value]="false" [(ngModel)]="personnaliser">
+                    <span><strong>Droits du rôle</strong><small>Appliquer les autorisations du rôle associé.</small></span>
+                  </label>
+                  <label [class.active]="personnaliser">
+                    <input type="radio" name="mode" [value]="true" [(ngModel)]="personnaliser">
+                    <span><strong>Droits personnalisés</strong><small>Choisir les actions service par service.</small></span>
+                  </label>
+                </div>
+              </fieldset>
+              @if (personnaliser || !profil.permissionsPersonnalisees) {
+                <app-permission-picker [catalog]="catalogue" [selected]="droits" [disabled]="envoi || !personnaliser" />
+              } @else {
+                <p class="muted mode-note">Enregistrez pour rétablir les droits du rôle.</p>
+              }
+              <footer class="access-actions">
+                <div class="access-status">
+                  @if (erreur) { <p role="alert">{{ erreur }}</p> }
+                  @else if (message && !modifie) { <p role="status">{{ message }}</p> }
+                  @else if (modifie) { <p role="status" class="ui-tag warning">Modifications à enregistrer</p> }
+                </div>
+                @if (modifie) {
+                  <button class="ui-button" type="button" (click)="reinitialiser()" [disabled]="envoi">Annuler</button>
+                }
+                <button class="ui-button primary" type="submit" [disabled]="!modifie || envoi">
+                  {{ envoi ? 'Enregistrement…' : 'Enregistrer les droits' }}
+                </button>
+              </footer>
+            </form>
+          } @else {
+            <p class="mode-note">{{ profil.roleType?.nom === 'ADMIN' ? 'Ce compte administrateur a accès à tous les services.' :
+              'Les droits de ce compte sont définis par son rôle.' }}</p>
+          }
+        } @else {
+          <div class="empty-editor">
+            <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
+            <h2 id="droits-titre">Autorisations par service</h2>
+            <p class="muted">Sélectionnez un compte pour afficher ses droits.</p>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</main>

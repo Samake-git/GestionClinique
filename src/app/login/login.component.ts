@@ -19,6 +19,7 @@ export class LoginComponent {
   loginForm: FormGroup;
   errorMessage: string | undefined;
   isSubmitting = false;
+  plateforme = false;
 
   constructor(private fb: FormBuilder, private http: HttpClient, private router: Router, private auth: AuthService) {
     this.loginForm = this.fb.group({
@@ -35,7 +36,7 @@ export class LoginComponent {
 
     this.errorMessage = undefined;
     this.isSubmitting = true;
-    this.http.post<ReqRep>('/api/auth/login', this.loginForm.value)
+    this.http.post<ReqRep>(this.plateforme ? '/api/auth/plateforme' : '/api/auth/login', this.loginForm.value)
       .pipe(finalize(() => this.isSubmitting = false))
       .subscribe({
         next: response => {
@@ -48,7 +49,7 @@ export class LoginComponent {
             return;
           }
           this.auth.startSession(response);
-          void this.router.navigate(['/dashboard']);
+          void this.router.navigate([this.plateforme ? '/plateforme' : '/dashboard']);
         },
         error: error => {
           this.errorMessage = error.status === 401 || error.status === 403

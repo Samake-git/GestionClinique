@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
 import { ActivatedRoute } from '@angular/router';
@@ -16,7 +17,7 @@ import { MatSnackBar } from '@angular/material/snack-bar'; // Importer MatSnackB
 @Component({
   selector: 'app-rendez-vous',
   standalone: true,
-  imports: [
+  imports: [TablePagesComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit } from '@angular/core';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { RoleType } from '../interfaces/user';
@@ -13,7 +14,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

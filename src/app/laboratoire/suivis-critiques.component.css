@@ -1,0 +1,16 @@
+.detail { margin-top: 1rem; }
+.detail .ui-heading h2 { margin: 0 0 .4rem; }
+.selected { background: var(--accent-soft); }
+.note, .contact-form { padding: 1rem; background: var(--surface-muted); border: 1px solid var(--line); border-radius: 12px; }
+.note, .contacts p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.contacts { padding-inline-start: 1.4rem; }
+.contacts li { margin-block: .6rem; padding: .35rem .15rem; }
+.contacts small { display: block; color: var(--muted); margin-top: .2rem; }
+.contacts p { margin: .35rem 0; }
+.contact-form h3 { margin: 0 0 .8rem; }
+.contact-form fieldset {
+  padding: 0; border: 0; margin: 0; min-width: 0; display: grid; gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.full { grid-column: 1 / -1; }
+.contact-form button { justify-self: start; }

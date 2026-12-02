@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component } from '@angular/core';
 import { Router } from 'express';
 import { Analyse } from '../interfaces/analyse.model';
@@ -19,7 +20,7 @@ import { MatTableModule } from '@angular/material/table';
 @Component({
   selector: 'app-analyse-liste',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,

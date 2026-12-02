@@ -1,5 +1,14 @@
 
+export interface PatientAccueil {
+  id: number;
+  nom: string;
+  prenom: string;
+  phone: string | null;
+}
+
 export interface Ticket {
+  patientId?: number;
+  patientAccueil?: PatientAccueil | null;
   id: number;
   description: string;
   tel: string;

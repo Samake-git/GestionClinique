@@ -1,0 +1,11 @@
+nav, .champs { display: flex; gap: .65rem; align-items: end; flex-wrap: wrap; margin-block: 1rem; }
+article, section > section, .table, .champs { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .85rem; margin-block: .75rem; }
+button { font: inherit; padding: .5rem .7rem; border: 1px solid #aebed0; min-height: 42px; border-radius: 8px; color: var(--ink); background: #fff; }
+label > input, label > select { display: block; }
+button[aria-pressed=true], button[type=submit]:not(:disabled) { font-weight: 700; background: var(--accent); color: #fff; border-color: var(--accent); }
+button:disabled { opacity: .55; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: .5rem; border-bottom: 1px solid #cfdbe7; text-align: left; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+[role=alert] { color: #a12424; }

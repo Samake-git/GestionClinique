@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentService } from '../service/departement.service';
@@ -14,7 +15,7 @@ import { Department } from '../interfaces/department.model';
 @Component({
   selector: 'app-departement',
   standalone: true,
-  imports: [ CommonModule,
+  imports: [TablePagesComponent,  CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

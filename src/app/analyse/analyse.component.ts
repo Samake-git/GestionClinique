@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
@@ -24,7 +25,7 @@ import { AuthService } from '../service/auth.service';
 @Component({
   selector: 'app-analyse',
   standalone: true,
-  imports: [CommonModule,
+  imports: [TablePagesComponent, CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,

@@ -9,6 +9,7 @@
 
   <form id="staff-account-form" [formGroup]="utilisateurForm" (ngSubmit)="onSubmit()">
     <fieldset class="form-fields" [disabled]="isLoading || loadError || isSaving">
+      <h3 class="form-divider">Identité et coordonnées</h3>
       <div class="profile-grid">
         <label class="form-group" for="nom">Nom
           <input id="nom" formControlName="nom" type="text" autocomplete="family-name" required />
@@ -49,6 +50,9 @@
         <label class="form-group" for="photos">Photo
           <input id="photos" type="file" accept="image/*" (change)="onFileSelected($event)" />
         </label>
+      </div>
+      <h3 class="form-divider">Affectation</h3>
+      <div class="profile-grid">
         <label class="form-group" for="roleType">Rôle
           <select id="roleType" formControlName="roleType" required>
             <option [ngValue]="0" disabled>Sélectionner un rôle</option>
@@ -63,7 +67,7 @@
         </label>
       </div>
 
-      <section class="permission-section" aria-labelledby="staff-permissions-heading">
+      <section *ngIf="!data" class="permission-section" aria-labelledby="staff-permissions-heading">
         <h3 id="staff-permissions-heading">Droits d’accès</h3>
         <p *ngIf="isAdminRole" class="hint">Le rôle Administrateur donne accès à tous les services et à la gestion des comptes.</p>
         <ng-container *ngIf="!isAdminRole">
@@ -75,18 +79,7 @@
           </label>
 
           <ng-container *ngIf="utilisateurForm.controls.permissionsPersonnalisees.value; else inheritedPermissions">
-            <p class="hint">Cochez « Consulter » pour afficher le service dans le menu, puis ajoutez les actions nécessaires.</p>
-            <div class="permission-grid">
-              <fieldset *ngFor="let group of permissionGroups" class="permission-group">
-                <legend>{{ group.label }}</legend>
-                <label *ngFor="let action of group.actions" class="permission-option">
-                  <input type="checkbox" [checked]="selectedPermissions.has(action.code)"
-                         (change)="setPermission(action.code, $event)" />
-                  {{ action.label }}
-                </label>
-              </fieldset>
-            </div>
-            <p class="hint">Pour sélectionner un patient lors d’une consultation, d’une prescription ou d’une analyse, autorisez aussi la lecture des patients. L’encaissement s’ouvre depuis la liste des tickets ou des analyses.</p>
+            <app-permission-picker [catalog]="permissionCatalog" [selected]="selectedPermissions" />
             <p *ngIf="!isLoading && !loadError && selectedPermissions.size === 0" class="hint">Aucune action autorisée pour ce compte.</p>
           </ng-container>
 

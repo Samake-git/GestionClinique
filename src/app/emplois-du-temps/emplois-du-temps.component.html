@@ -39,7 +39,8 @@
 
   <h2>Liste des Emplois du Temps</h2>
   <div class="table-container">
-    <table mat-table [dataSource]="emploisDuTemps" class="mat-elevation-z8">
+    <app-table-pages #pagination [items]="emploisDuTemps" label="Planning">
+    <table mat-table [dataSource]="pagination.rows">
       <ng-container matColumnDef="jour">
         <th mat-header-cell *matHeaderCellDef> Jour </th>
         <td mat-cell *matCellDef="let emploi"> {{ emploi.jour }} </td>
@@ -73,5 +74,6 @@
       <tr mat-header-row *matHeaderRowDef="['jour', 'heureDebut', 'heureFin', 'action']"></tr>
       <tr mat-row *matRowDef="let row; columns: ['jour', 'heureDebut', 'heureFin', 'action'];"></tr>
     </table>
+    </app-table-pages>
   </div>
 </div>

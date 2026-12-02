@@ -1,263 +1,183 @@
-
-import { Component, OnInit } from '@angular/core';
-import { ChartModule } from 'primeng/chart';
-import { TicketService } from '../service/ticket.service';
-import { MatIcon } from '@angular/material/icon';
-import { Ticket } from '../interfaces/ticket.model';
 import { CommonModule } from '@angular/common';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { Router } from '@angular/router';
-import { AuthService } from '../service/auth.service';
-import { AnalyseService } from '../service/analyse.service';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, OnInit } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
+import { ChartData, ChartOptions } from 'chart.js';
+import { ChartModule } from 'primeng/chart';
+import { forkJoin, Observable } from 'rxjs';
+import { Permission } from '../interfaces/permission.model';
+import { Ticket } from '../interfaces/ticket.model';
+import { AnalyseService } from '../service/analyse.service';
+import { AuthService } from '../service/auth.service';
+import { EtapeAnalyse } from '../service/laboratoire.service';
+import { TicketService } from '../service/ticket.service';
+import { TablePagesComponent } from '../shared/table-pages.component';
+
+interface Jour { date: string; montant: number; }
+interface Indicateur {
+  titre: string;
+  route: string;
+  icone: string;
+  permission: Permission;
+  valeur?: number | null;
+  unite?: string;
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [ChartModule, MatIcon,CommonModule, MatTableModule],
+  imports: [CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent],
   templateUrl: './dashboard.component.html',
-  styleUrls: ['./dashboard.component.css'],
+  styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent implements OnInit {
-  userRole: string | null = null;
-  dataSource = new MatTableDataSource<Ticket>();
-  displayedColumns: string[] = ['numero', 'description', 'etat'];
-  tickets: Ticket[] = []; 
+  readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly ticketsApi = inject(TicketService);
+  private readonly analyses = inject(AnalyseService);
+  private readonly snackBar = inject(MatSnackBar);
+  readonly dateBamako = new Intl.DateTimeFormat('fr-ML', {dateStyle: 'long', timeZone: 'Africa/Bamako'}).format(new Date());
+  private readonly jourCourt = new Intl.DateTimeFormat('fr-ML', {day: 'numeric', month: 'short', timeZone: 'Africa/Bamako'});
 
-   // Propriétés pour les valeurs affichées dans les cartes
-
-   totalArgent: number = 0;
-   totalAnalyses: number = 0; 
-   totalTickets: number = 0;
-   totalPatients: number = 0; 
-   budget: number = 10000; // Donnée temporaire
-
-  // Données pour le graphique doughnut
-  public doughnutData: any;
-  public doughnutOptions: any;
-  
-  // Données pour le graphique linéaire
-  public lineData: any;
-  public lineOptions: any;
-  public lineChartData: number[] = []; // Représente les valeurs des tickets
-  public lineChartLabels: string[] = []; // Représente les dates
-  
-  constructor(private ticketService: TicketService, 
-    private router: Router,
-     readonly authService: AuthService,
-   private analyseService : AnalyseService,
-   private snackBar: MatSnackBar) {
-
-
-     // Configuration des options du graphique doughnut
-     this.doughnutOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-    };
-  
-
-    // Configuration des options du graphique linéaire
-    this.lineOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: {
-          title: {
-            display: true,
-            text: 'Jours',
-          },
-        },
-        y: {
-          title: {
-            display: true,
-            text: 'Nombre de Tickets',
-          },
-        },
-      },
-    };
-  }
-
+  readonly indicateurs: Indicateur[] = [
+    {titre: 'Patients', route: '/patient', icone: 'people_outline', permission: 'PATIENTS.READ'},
+    {titre: 'Tickets', route: '/tickets', icone: 'confirmation_number', permission: 'ACCUEIL.READ'},
+    {titre: 'Analyses', route: '/laboratoire', icone: 'biotech', permission: 'LABORATOIRE.READ'},
+    {titre: 'Total des encaissements', route: '/caisse', icone: 'payments', permission: 'CAISSE.READ', unite: 'FCFA'},
+  ];
+  readonly etapesLabo: {etape: EtapeAnalyse; libelle: string; couleur: string}[] = [
+    {etape: 'DEMANDEE', libelle: 'À prélever', couleur: '#328e82'},
+    {etape: 'PRELEVEE', libelle: 'Prélevées', couleur: '#3b6f91'},
+    {etape: 'A_VALIDER', libelle: 'À valider', couleur: '#ad711c'},
+    {etape: 'VALIDEE', libelle: 'Validées', couleur: '#15866a'},
+    {etape: 'ANNULEE', libelle: 'Annulées', couleur: '#819492'},
+  ];
+  readonly etatsTickets = [
+    {label: 'En attente', couleur: '#b67522'},
+    {label: 'En cours', couleur: '#3f748d'},
+    {label: 'Traités', couleur: '#0d806b'},
+  ];
+  private readonly sansLegende = {legend: {display: false}};
+  readonly optionsEtats: ChartOptions<'doughnut'> = {maintainAspectRatio: false, cutout: '72%', plugins: this.sansLegende};
+  readonly optionsTickets: ChartOptions<'line'> = {
+    maintainAspectRatio: false, plugins: this.sansLegende,
+    scales: {x: {grid: {display: false}}, y: {beginAtZero: true, ticks: {precision: 0}}},
+  };
+  readonly optionsCaisse: ChartOptions<'bar'> = {
+    maintainAspectRatio: false, plugins: this.sansLegende,
+    scales: {x: {grid: {display: false}}, y: {beginAtZero: true, title: {display: true, text: 'FCFA'}}},
+  };
+  demandes?: Record<EtapeAnalyse, number>;
+  joursCaisse?: Jour[];
+  joursTickets?: [string, number][];
+  totauxEtats?: number[];
+  caisseGraphique?: ChartData<'bar'>;
+  ticketsGraphique?: ChartData<'line'>;
+  etatsGraphique?: ChartData<'doughnut'>;
+  tickets?: Ticket[];
+  readonly erreurs = new Set<string>();
 
   ngOnInit(): void {
-    if (this.authService.hasPermission('ACCUEIL.READ')) {
-      this.loadTicketsByDate();
-      this.loadTicketStates();
-      this.loadTotalTickets();
-      this.loadTickets();
-    }
-    if (this.authService.hasPermission('PATIENTS.READ')) this.loadTotalPatients();
-    if (this.authService.hasPermission('LABORATOIRE.READ')) this.loadTotalAnalyse();
-    if (this.authService.hasPermission('CAISSE.READ')) this.loadTotalArgent();
-  }
-
-  get hasWidgets(): boolean {
-    return this.authService.hasPermission('ACCUEIL.READ') || this.authService.hasPermission('PATIENTS.READ')
-      || this.authService.hasPermission('LABORATOIRE.READ') || this.authService.hasPermission('CAISSE.READ');
-  }
-
-  // Charger les tickets par date et mettre à jour le graphique
-  loadTicketsByDate() {
-    this.ticketService.getTicketsByCreationDate().subscribe((data: any) => {
-      this.lineChartLabels = Object.keys(data); // Les dates
-      this.lineChartData = Object.values(data); // Le nombre de tickets par jour
-
-      // Mettre à jour les données du graphique linéaire
-      this.lineData = {
-        labels: this.lineChartLabels, // Les dates
-        datasets: [
-          {
-            label: 'Tickets par jour',
-            data: this.lineChartData, // Le nombre de tickets
-            fill: false,
-            borderColor: '#FFA726',
-            tension: 0.1,
-          },
-        ],
-      };
-    });
-  }
-
-
-   // Charger les états des tickets et mettre à jour le graphique doughnut
-   loadTicketStates() {
-    // On récupère les différents états des tickets (en attente, en cours, traités)
-    Promise.all([
-      this.ticketService.getTicketsEnAttente().toPromise(),
-      this.ticketService.getTicketsEnCours().toPromise(),
-      this.ticketService.getTicketsTraites().toPromise()
-    ]).then(([enAttente, enCours, traites]) => {
-      // Mettre à jour les données du graphique doughnut avec les valeurs récupérées
-      this.doughnutData = {
-        labels: ['En attente', 'En cours', 'Traités'],
-        datasets: [
-          {
-            data: [enAttente, enCours, traites],
-            backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56'],
-            hoverBackgroundColor: ['#FF6384', '#36A2EB', '#FFCE56'],
-          },
-        ],
-      };
-    }).catch(error => {
-      console.error("Erreur lors du chargement des états des tickets : ", error);
-    });
-  }
-
-
-   // Charger le total des tickets depuis l'API
-   loadTotalTickets() {
-    this.ticketService.getTotalTickets().subscribe((total: number) => {
-      this.totalTickets = total;
-    }, error => {
-      console.error("Erreur lors du chargement du total des tickets : ", error);
-    });
-  }
-
-     // Charger le total des Analyse depuis l'API
-     loadTotalAnalyse() {
-      this.analyseService.getTotalAnalyses().subscribe(
-        (total: number) => {
-          this.totalAnalyses = total;
-        },
-        error => {
-          console.error("Erreur lors du chargement du total des analyses :", error);
-        }
-      );
-    }
-    
-      // Charger le total des Analyse depuis l'API
-      loadTotalArgent() {
-        this.ticketService.getTotalArgent().subscribe(
-          (total: number) => {
-            this.totalArgent = total;
-          },
-          error => {
-            console.error("Erreur lors du chargement du total des argents :", error);
-          }
-        );
-      }
-    
-
-    // Charger le total des tickets depuis l'API
-    loadTotalPatients() {
-      this.ticketService.getTotalPatients().subscribe((total: number) => {
-        this.totalPatients = total;
-      }, error => {
-        console.error("Erreur lors du chargement du total des tickets : ", error);
+    const lectures: Record<string, () => Observable<number>> = {
+      'PATIENTS.READ': () => this.ticketsApi.getTotalPatients(),
+      'ACCUEIL.READ': () => this.ticketsApi.getTotalTickets(),
+      'LABORATOIRE.READ': () => this.analyses.getTotalAnalyses(),
+      'CAISSE.READ': () => this.ticketsApi.getTotalArgent(),
+    };
+    for (const indicateur of this.indicateursVisibles) {
+      lectures[indicateur.permission]().subscribe({
+        next: total => indicateur.valeur = total, error: () => indicateur.valeur = null,
       });
     }
-
-
-  // Charger la liste des tickets
-
-  loadTickets(): void {
-    this.ticketService.getAllTickets().subscribe(
-      (data) => {
-        this.tickets = data; // Vérifiez que 'data' contient les tickets attendus
-      },
-      (error) => {
-        console.error('Erreur lors de la récupération des tickets', error);
-      }
-    );
-  }
-
-  goToListeAnalyse() {
-    this.router.navigate(['/analyse']); // Remplacez '/liste-analyse' par le bon chemin de votre route
-  }
-
-   // Méthodes pour gérer les actions des tickets
-   prendreEnCharge(ticket: Ticket): void {
-    if (!this.authService.hasPermission('ACCUEIL.UPDATE')) return;
-    this.ticketService.prendreEnCharge(ticket.id).subscribe(
-      (updatedTicket: Ticket) => {
-        this.loadTickets();
-        this.updateTicketInList(updatedTicket);
-        this.snackBar.open("Ticket pris en charge avec succès", "Fermer", { duration: 3000 });
-      },
-      error => {
-        console.error("Erreur lors de la prise en charge du ticket :", error);
-        this.snackBar.open("Erreur lors de la prise en charge du ticket", "Fermer", { duration: 3000 });
-      }
-    );
-  }
-
-  traiter(ticket: Ticket): void {
-    if (!this.authService.hasPermission('ACCUEIL.UPDATE')) return;
-    this.ticketService.traiter(ticket.id).subscribe(
-      (updatedTicket: Ticket) => {
-        this.loadTickets();
-        this.updateTicketInList(updatedTicket);
-        this.snackBar.open("Ticket traité avec succès", "Fermer", { duration: 3000 });
-      },
-      error => {
-        console.error("Erreur lors du traitement du ticket :", error);
-        this.snackBar.open("Erreur lors du traitement du ticket", "Fermer", { duration: 3000 });
-      }
-    );
-  }
-
-  private updateTicketInList(updatedTicket: Ticket): void {
-    const index = this.tickets.findIndex(t => t.id === updatedTicket.id);
-    if (index !== -1) {
-      this.tickets[index] = updatedTicket;
+    if (this.auth.hasPermission('ACCUEIL.READ')) {
+      this.chargerTickets();
+      this.chargerEtats();
+      this.ticketsApi.getTicketsByCreationDate().subscribe({
+        next: data => {
+          const maintenant = Date.now();
+          this.joursTickets = Array.from({length: 14}, (_, index) => {
+            const date = new Date(maintenant - (13 - index) * 86_400_000).toISOString().slice(0, 10);
+            return [date, data[date] ?? 0];
+          });
+          this.ticketsGraphique = this.joursTickets.some(([, total]) => total > 0) ? {
+            labels: this.joursTickets.map(([date]) => this.jourCourt.format(new Date(date))),
+            datasets: [{label: 'Tickets', data: this.joursTickets.map(([, total]) => total),
+              borderColor: '#09665c', backgroundColor: '#09665c20', fill: true, tension: .25}],
+          } : undefined;
+        },
+        error: () => this.erreurs.add('activité'),
+      });
+    }
+    if (this.auth.hasPermission('LABORATOIRE.READ')) {
+      this.http.get<Record<EtapeAnalyse, number>>('/api/tableau-de-bord/laboratoire', this.optionsApi()).subscribe({
+        next: demandes => this.demandes = demandes, error: () => this.erreurs.add('laboratoire'),
+      });
+    }
+    if (this.auth.hasPermission('CAISSE.READ')) {
+      this.http.get<Jour[]>('/api/tableau-de-bord/caisse', this.optionsApi()).subscribe({
+        next: jours => {
+          this.joursCaisse = jours;
+          if (jours.some(jour => jour.montant !== 0)) {
+            this.caisseGraphique = {
+              labels: jours.map(jour => this.jourCourt.format(new Date(jour.date))),
+              datasets: [{label: 'FCFA encaissés', data: jours.map(jour => jour.montant),
+                backgroundColor: '#16846f', borderRadius: 5}],
+            };
+          }
+        },
+        error: () => this.erreurs.add('caisse'),
+      });
     }
   }
 
-  isAdmin(): boolean {
-    return this.authService.isUserAdmin();
-  }
-  
-  isMedecin(): boolean {
-    return this.authService.isUserMedecin();
+  get indicateursVisibles(): Indicateur[] {
+    return this.indicateurs.filter(indicateur => this.auth.hasPermission(indicateur.permission));
   }
 
-  isReceptionniste (): boolean{
-    return this.authService.isUserReceptionniste();
+  get maximumDemandes(): number {
+    return Math.max(1, ...Object.values(this.demandes ?? {}));
   }
 
-  isLaborantin   (): boolean {
-    return this.authService.isUserLaborantin();
+  private optionsApi() {
+    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
   }
 
-  
-  
+  private chargerTickets(): void {
+    this.ticketsApi.getAllTickets().subscribe({
+      next: tickets => {
+        this.erreurs.delete('tickets');
+        this.tickets = tickets.slice().sort((a, b) => b.id - a.id);
+      },
+      error: () => this.erreurs.add('tickets'),
+    });
+  }
+
+  private chargerEtats(): void {
+    forkJoin([this.ticketsApi.getTicketsEnAttente(), this.ticketsApi.getTicketsEnCours(), this.ticketsApi.getTicketsTraites()])
+      .subscribe({
+        next: totaux => {
+          this.totauxEtats = totaux;
+          this.etatsGraphique = totaux.some(total => total > 0) ? {
+            labels: this.etatsTickets.map(etat => etat.label),
+            datasets: [{data: totaux, backgroundColor: this.etatsTickets.map(etat => etat.couleur), borderWidth: 0}],
+          } : undefined;
+        },
+        error: () => this.erreurs.add('états'),
+      });
+  }
+
+  modifierTicket(ticket: Ticket, traiter = false): void {
+    if (!this.auth.hasPermission('ACCUEIL.UPDATE')) return;
+    const requete = traiter ? this.ticketsApi.traiter(ticket.id) : this.ticketsApi.prendreEnCharge(ticket.id);
+    requete.subscribe({
+      next: () => {
+        this.chargerTickets();
+        this.chargerEtats();
+        this.snackBar.open(traiter ? 'Ticket traité.' : 'Ticket pris en charge.', 'Fermer', {duration: 3000});
+      },
+      error: () => this.snackBar.open('Impossible de mettre à jour le ticket.', 'Fermer', {duration: 4000}),
+    });
+  }
 }

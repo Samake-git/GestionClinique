@@ -1,76 +1,47 @@
-<!-- utilisateurs.component.html -->
-<div class="button-container">
-  <button mat-raised-button color="accent" (click)="openDialog()">Ajouter un compte</button>
-  <button mat-raised-button color="accent" (click)="goToRoletype()">Gérer les rôles</button>
-</div>
-
-<h2 class="title">Comptes du personnel</h2>
-<p *ngIf="loadError" role="alert">
-  Impossible de charger les comptes.
-  <button mat-button type="button" (click)="loadUtilisateurs()">Réessayer</button>
-</p>
-<div class="table-container">
-  <table mat-table [dataSource]="utilisateurs" class="mat-elevation-z8">
-
-    <!-- Colonne Nom -->
-    <ng-container matColumnDef="nom">
-      <th mat-header-cell *matHeaderCellDef>Nom</th>
-      <td mat-cell *matCellDef="let utilisateur">{{ utilisateur.nom }}</td>
-    </ng-container>
-
-    <!-- Colonne Prénom -->
-    <ng-container matColumnDef="prenom">
-      <th mat-header-cell *matHeaderCellDef>Prénom</th>
-      <td mat-cell *matCellDef="let utilisateur">{{ utilisateur.prenom }}</td>
-    </ng-container>
-
-    <!-- Colonne Email -->
-    <ng-container matColumnDef="email">
-      <th mat-header-cell *matHeaderCellDef>Email</th>
-      <td mat-cell *matCellDef="let utilisateur">{{ utilisateur.email }}</td>
-    </ng-container>
-
-    <!-- Colonne Téléphone -->
-    <ng-container matColumnDef="phone">
-      <th mat-header-cell *matHeaderCellDef>Téléphone</th>
-      <td mat-cell *matCellDef="let utilisateur">{{ utilisateur.phone }}</td>
-    </ng-container>
-
-    <!-- Colonne Rôle -->
-    <ng-container matColumnDef="roleType">
-      <th mat-header-cell *matHeaderCellDef>Rôle</th>
-      <td mat-cell *matCellDef="let utilisateur">
-        {{ utilisateur.roleType ? utilisateur.roleType.nom : 'Non défini' }}
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="permissions">
-      <th mat-header-cell *matHeaderCellDef>Droits d’accès</th>
-      <td mat-cell *matCellDef="let utilisateur">
-        <ng-container *ngIf="utilisateur.roleType?.nom === 'ADMIN'; else employeePermissions">Tous les services</ng-container>
-        <ng-template #employeePermissions>
-          {{ utilisateur.permissionsPersonnalisees ? 'Personnalisés · ' + utilisateur.permissions.length : 'Droits du rôle' }}
-        </ng-template>
-      </td>
-    </ng-container>
-
-    <!-- Colonne Actions -->
-    <ng-container matColumnDef="actions">
-      <th mat-header-cell *matHeaderCellDef>Actions</th>
-      <td mat-cell *matCellDef="let utilisateur">
-        <button mat-icon-button color="primary" aria-label="Modifier le compte et ses droits" (click)="editUtilisateur(utilisateur)">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button mat-icon-button color="warn" aria-label="Supprimer le compte" (click)="deleteUtilisateur(utilisateur.id)">
-          <mat-icon>delete</mat-icon>
-        </button>
-      </td>
-    </ng-container>
-
-    <!-- Ligne d'en-tête -->
-    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-    
-    <!-- Ligne de données -->
-    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-  </table>
-</div>
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Comptes du personnel</h1><p>Créez les comptes et retrouvez les membres de votre équipe.</p></div>
+    <button class="ui-button primary" type="button" (click)="openDialog()">
+      <mat-icon aria-hidden="true">person_add</mat-icon> Créer un compte
+    </button>
+  </header>
+  <section class="ui-panel" aria-label="Annuaire du personnel">
+    <div class="ui-toolbar">
+      <label class="ui-field">Rechercher dans le personnel
+        <input type="search" [ngModel]="recherche" (ngModelChange)="filtrer($event)" placeholder="Nom, e-mail ou département">
+      </label>
+      <a class="ui-button" routerLink="/droits-acces">Droits d’accès</a>
+      <a class="ui-button" routerLink="/role">Gérer les rôles</a>
+    </div>
+    @if (chargement) { <p role="status">Chargement des comptes…</p> }
+    @if (erreur) {
+      <p role="alert">{{ erreur }}</p>
+      <button class="ui-button" type="button" (click)="charger()">Actualiser la liste</button>
+    }
+    @if (!chargement) {
+      <app-table-pages #pagination [items]="visibles" [filterKey]="recherche" label="Comptes du personnel">
+        <table>
+          <thead><tr><th scope="col">Personne</th><th scope="col">Rôle et département</th><th scope="col">Mode d’accès</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (profil of pagination.rows; track profil.id) {
+              <tr>
+                <td><span class="table-person">{{ profil.prenom }} {{ profil.nom }}</span><span class="table-secondary">{{ profil.email }}</span></td>
+                <td>{{ profil.roleType?.nom || 'Non défini' }}<span class="table-secondary">{{ profil.departement?.nom || '—' }}</span></td>
+                <td><span class="ui-tag">{{ profil.roleType?.nom === 'ADMIN' ? 'Tous les services' :
+                   profil.permissionsPersonnalisees ? 'Sur mesure' : 'Par rôle' }}</span></td>
+                <td>
+                  <div class="table-actions">
+                    <button class="ui-button" type="button" (click)="openDialog(profil)">Profil</button>
+                    <a class="ui-button" routerLink="/droits-acces" [queryParams]="{compte: profil.id}">Droits</a>
+                    <button class="ui-button danger" type="button" title="Supprimer le compte" [attr.aria-label]="'Supprimer le compte de ' + profil.prenom + ' ' + profil.nom"
+                            [disabled]="!!suppression" (click)="supprimer(profil)"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-pages>
+    }
+  </section>
+</main>

@@ -4,15 +4,20 @@ import { map } from 'rxjs';
 import { Permission } from './interfaces/permission.model';
 import { AuthService } from './service/auth.service';
 
-type StaffAccess = readonly Permission[] | 'ADMIN';
+type StaffAccess = readonly Permission[] | 'ADMIN' | 'PLATEFORME';
 
 export const staffNavigation = [
+  {path: 'plateforme', label: 'Structures et abonnements', icon: 'domain', access: 'PLATEFORME'},
+  {path: 'structure', label: 'Paramètres de la structure', icon: 'business', access: 'ADMIN'},
   {path: 'dashboard', label: 'Tableau de bord', icon: 'dashboard', access: []},
   {path: 'tickets', label: 'Accueil et tickets', icon: 'assignment', access: ['ACCUEIL.READ']},
+  {path: 'caisse', label: 'Facturation et caisse', icon: 'point_of_sale', access: ['CAISSE.READ']},
   {path: 'patient', label: 'Patients', icon: 'people', access: ['PATIENTS.READ']},
   {path: 'consultation', label: 'Consultations', icon: 'assignment_ind', access: ['CONSULTATIONS.READ']},
   {path: 'prescription', label: 'Prescriptions', icon: 'local_hospital', access: ['PRESCRIPTIONS.READ']},
   {path: 'analyse', label: 'Analyses', icon: 'science', access: ['LABORATOIRE.READ']},
+  {path: 'laboratoire', label: 'Demandes du laboratoire', icon: 'biotech', access: ['LABORATOIRE.READ']},
+  {path: 'pharmacie', label: 'Pharmacie et stock', icon: 'medication', access: ['PHARMACIE.READ']},
   {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: ['LABORATOIRE.READ']},
   {path: 'emplois', label: 'Rendez-vous et planning', icon: 'calendar_today', access: ['RENDEZ_VOUS.READ']},
   {path: 'motifconsultation', label: 'Motifs de consultation', icon: 'assignment', access: ['ACCUEIL.READ']},
@@ -20,9 +25,12 @@ export const staffNavigation = [
   {path: 'typeAnalyse', label: 'Types d’analyse', icon: 'local_laundry_service', access: ['LABORATOIRE.READ']},
   {path: 'departement', label: 'Départements', icon: 'account_balance', access: 'ADMIN'},
   {path: 'utilisateurs', label: 'Comptes du personnel', icon: 'supervisor_account', access: 'ADMIN'},
+  {path: 'droits-acces', label: 'Droits d’accès', icon: 'admin_panel_settings', access: 'ADMIN'},
 ] as const satisfies readonly {path: string; label: string; icon: string; access: StaffAccess}[];
 
 export function canAccess(auth: AuthService, access?: StaffAccess): boolean {
+  if (access === 'PLATEFORME') return auth.isPlatformAdmin();
+  if (auth.isPlatformAdmin()) return false;
   return access === 'ADMIN' ? auth.isUserAdmin() : (access ?? []).every(permission => auth.hasPermission(permission));
 }
 

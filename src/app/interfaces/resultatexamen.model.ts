@@ -10,6 +10,7 @@ export interface ResultatExamen {
     resultat: string;
     unite: string;
     norme: string;
+    contexteReference?: string;
     commentaire?: string;
     analyse: {
       "id": number;

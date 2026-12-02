@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 // tickets.component.ts
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -14,16 +15,17 @@ import { CommonModule } from '@angular/common';
 import { MotifConsultationService } from '../service/motifconsultation.service';
 import { TicketService } from '../service/ticket.service';
 import { MotifConsultation } from '../interfaces/motifconsultation.model';
-import { Ticket } from '../interfaces/ticket.model';
+import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
+import { finalize } from 'rxjs';
 import { MatNativeDateModule, MatOption } from '@angular/material/core';
 import { MatSelect } from '@angular/material/select';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [
+  imports: [TablePagesComponent,
     CommonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -37,6 +39,7 @@ import { Router } from '@angular/router';
     MatDialogContent,
     MatOption,
     ReactiveFormsModule,
+    RouterLink,
 
   ],
   templateUrl: './tickets.component.html',
@@ -48,8 +51,52 @@ export class TicketsComponent implements OnInit {
   motifConsultation: MotifConsultation[] = [];
   ticketForm: FormGroup;
   tickets: Ticket[] = [];
+  ticketsVisibles: Ticket[] = [];
+  filtreTickets = '';
+  formulaireOuvert = false;
+  chargementTickets = true;
+  erreurTickets = false;
   selectedTicket: Ticket | null = null;
   isEditMode = false;
+  patientChoisi: PatientAccueil | null = null;
+  patientsTrouves: PatientAccueil[] = [];
+  recherchePatient = '';
+  messageRecherche = '';
+  rechercheEnCours = false;
+  enregistrement = false;
+
+  chercherPatient(): void {
+    const recherche = this.recherchePatient.trim();
+    if (recherche.length < 2 || this.rechercheEnCours) return;
+    this.patientsTrouves = [];
+    this.messageRecherche = '';
+    this.rechercheEnCours = true;
+    this.ticketService.rechercherPatients(recherche)
+      .pipe(finalize(() => this.rechercheEnCours = false))
+      .subscribe({
+        next: patients => {
+          if (this.recherchePatient.trim() !== recherche || this.patientChoisi) return;
+          this.patientsTrouves = patients;
+          this.messageRecherche = patients.length ? '' : 'Aucun patient trouvé. Vérifiez le nom ou créez sa fiche.';
+        },
+        error: () => this.messageRecherche = 'La recherche a échoué. Réessayez.',
+      });
+  }
+
+  choisirPatient(patient: PatientAccueil): void {
+    this.patientChoisi = patient;
+    this.patientsTrouves = [];
+    this.messageRecherche = '';
+    if (patient.phone) this.ticketForm.patchValue({tel: patient.phone});
+  }
+
+  ouvrirConsultation(ticket: Ticket): void {
+    void this.router.navigate(['/consultation'], {queryParams: {ticket: ticket.id}});
+  }
+
+  ouvrirTriage(ticket: Ticket): void {
+    void this.router.navigate(['/triage', ticket.id]);
+  }
 
   constructor(
     private fb: FormBuilder,
@@ -92,19 +139,33 @@ export class TicketsComponent implements OnInit {
   }
 
   loadTickets(): void {
-    this.ticketService.getAllTickets().subscribe(
-      (data) => {
+    this.chargementTickets = true;
+    this.erreurTickets = false;
+    this.ticketService.getAllTickets().pipe(finalize(() => this.chargementTickets = false)).subscribe({
+      next: data => {
         this.tickets = data;
+        this.filtrerTickets(this.filtreTickets);
       },
-      (error) => {
-        console.error('Erreur lors de la récupération des tickets', error);
-      }
-    );
+      error: () => this.erreurTickets = true,
+    });
+  }
+
+  filtrerTickets(saisie: string): void {
+    this.filtreTickets = saisie;
+    const terme = saisie.trim().toLocaleLowerCase('fr');
+    this.ticketsVisibles = this.tickets.filter(ticket =>
+      [ticket.id, ticket.patientAccueil?.prenom, ticket.patientAccueil?.nom, ticket.tel, ticket.description]
+        .join(' ').toLocaleLowerCase('fr').includes(terme));
   }
 
   // Méthode pour ajouter ou modifier selon le mode
   onSubmitTicket(): void {
+    if (this.enregistrement) return;
     if (!this.auth.hasPermission(this.isEditMode ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
+    if (!this.isEditMode && !this.patientChoisi) {
+      this.snackBar.open('Sélectionnez un patient avant de créer le ticket.', 'Fermer', {duration: 3500});
+      return;
+    }
     if (this.ticketForm.valid) {
       if (this.isEditMode) {
         this.updateTicket();
@@ -123,6 +184,7 @@ export class TicketsComponent implements OnInit {
   
     const ticketData: Ticket = {
       id: 0,
+      patientId: this.patientChoisi?.id,
       description: this.ticketForm.value.description,
       tel: this.ticketForm.value.tel,
       motifConsultation: {
@@ -133,7 +195,8 @@ export class TicketsComponent implements OnInit {
       }
     };
   
-    this.ticketService.createTicket(ticketData).subscribe(
+    this.enregistrement = true;
+    this.ticketService.createTicket(ticketData).pipe(finalize(() => this.enregistrement = false)).subscribe(
       () => {
         this.snackBar.open('Ticket ajouté avec succès', 'Fermer', {
           duration: 3000,
@@ -142,7 +205,7 @@ export class TicketsComponent implements OnInit {
         this.resetForm();
       },
       (error) => {
-        this.snackBar.open(`Erreur lors de l'ajout: ${error.message || error}`, 'Fermer', {
+        this.snackBar.open(typeof error.error === 'string' ? error.error : 'Impossible de créer le ticket.', 'Fermer', {
           duration: 3000,
         });
       }
@@ -150,8 +213,11 @@ export class TicketsComponent implements OnInit {
   }
 
   editTicket(ticket: Ticket): void {
+    this.resetForm();
+    this.patientChoisi = ticket.patientAccueil ?? null;
     this.selectedTicket = ticket;
     this.isEditMode = true;  // Active bien le mode édition
+    this.formulaireOuvert = true;
 
     // Remplir le formulaire avec les données du ticket sélectionné
     this.ticketForm.patchValue({
@@ -168,6 +234,7 @@ export class TicketsComponent implements OnInit {
   
       const updatedTicket: Ticket = {
         id: this.selectedTicket.id,
+        patientId: this.patientChoisi?.id,
         description: this.ticketForm.value.description,
         tel: this.ticketForm.value.tel,
         etat: this.selectedTicket.etat || 'Attente',  // Garder l'état actuel
@@ -179,9 +246,8 @@ export class TicketsComponent implements OnInit {
         }
       };
   
-      console.log('Ticket à mettre à jour : ', updatedTicket);
-  
-      this.ticketService.updateTicket(updatedTicket).subscribe(
+      this.enregistrement = true;
+      this.ticketService.updateTicket(updatedTicket).pipe(finalize(() => this.enregistrement = false)).subscribe(
         () => {
           this.snackBar.open('Ticket modifié avec succès', 'Fermer', {
             duration: 3000,
@@ -191,7 +257,7 @@ export class TicketsComponent implements OnInit {
         },
         (error) => {
           console.error('Erreur lors de la modification du ticket : ', error);
-          this.snackBar.open(`Erreur lors de la modification: ${error}`, 'Fermer', {
+          this.snackBar.open(typeof error.error === 'string' ? error.error : 'Impossible de modifier le ticket.', 'Fermer', {
             duration: 3000,
           });
         }
@@ -219,7 +285,12 @@ export class TicketsComponent implements OnInit {
   }
 
   resetForm(): void {
+    this.patientChoisi = null;
+    this.patientsTrouves = [];
+    this.recherchePatient = '';
+    this.messageRecherche = '';
     this.isEditMode = false; // Sort du mode édition
+    this.formulaireOuvert = false;
     this.selectedTicket = null;
     this.ticketForm.reset(); // Réinitialise le formulaire
   }

@@ -1,0 +1,403 @@
+import { CommonModule } from '@angular/common';
+import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize, forkJoin, Observable, of } from 'rxjs';
+import { TypeAnalyse } from '../interfaces/type-analyse.model';
+import { AuthService } from '../service/auth.service';
+import {
+  ActionLabo, classements, DemandeAnalyse, EtapeAnalyse, LaboratoireService, libelleReference, libellesJournal,
+  MesureLaboratoire, ReferenceLaboratoire,
+} from '../service/laboratoire.service';
+import { TypeAnalyseService } from '../service/type-analyse.service';
+import { ServerPagesComponent } from '../shared/server-pages.component';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, ServerPagesComponent],
+  templateUrl: './laboratoire.component.html',
+  styleUrl: './laboratoire.component.css',
+})
+export class LaboratoireComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  private readonly labo = inject(LaboratoireService);
+  private readonly types = inject(TypeAnalyseService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly ficheElement = viewChild<ElementRef<HTMLElement>>('ficheElement');
+  private readonly catalogueElement = viewChild<ElementRef<HTMLDetailsElement>>('catalogueElement');
+  readonly etapes: Record<EtapeAnalyse, string> = {
+    DEMANDEE: 'À prélever', PRELEVEE: 'Prélevée', A_VALIDER: 'À valider',
+    VALIDEE: 'Publié', ANNULEE: 'Annulée',
+  };
+  readonly classements = classements;
+  readonly libelleReference = libelleReference;
+  readonly libellesJournal = libellesJournal;
+  consultation?: number;
+  etape: EtapeAnalyse | '' = '';
+  page = 0;
+  suite = false;
+  demandes: DemandeAnalyse[] = [];
+  catalogue: TypeAnalyse[] = [];
+  typeId: number | null = null;
+  typeReferenceId: number | null = null;
+  references: ReferenceLaboratoire[] = [];
+  apercuReferences: ReferenceLaboratoire[] = [];
+  nomFichierReferences = '';
+  mesures: MesureLaboratoire[] = [];
+  choixReferences = new Map<MesureLaboratoire, ReferenceLaboratoire[]>();
+  aChoisir = new Set<MesureLaboratoire>();
+  indicesReferences = new Map<MesureLaboratoire, string>();
+  codeEchantillon = '';
+  natureEchantillon = '';
+  communication = '';
+  conclusion = '';
+  relu = false;
+  private saisieExaminee?: string | null;
+  private versionExaminee?: number;
+  referencesOccupees = false;
+  referencesChargees = false;
+  messageReferences = '';
+  erreurReferences = '';
+  saisieEnChargement = false;
+  erreurSaisie = '';
+  erreurClassement = '';
+  classementEnCours = false;
+  classementSimule?: MesureLaboratoire[];
+  selection?: DemandeAnalyse;
+  action: 'saisir' | 'annuler' | 'prelever' | 'refuser' | 'retour' | 'valider' | 'rectifier' | null = null;
+  texte = '';
+  valeurLibre = '';
+  chargement = false;
+  suivisEnAttente = 0;
+  envoi = false;
+  erreur = '';
+  confirmation = '';
+
+  ngOnInit(): void {
+    const parametre = this.route.snapshot.paramMap.get('consultationId');
+    if (parametre !== null) {
+      const id = Number(parametre);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        this.erreur = 'Numéro de consultation invalide.';
+        return;
+      }
+      this.consultation = id;
+    }
+    if (this.consultation ? this.auth.hasPermission('LABORATOIRE.CREATE') : this.auth.hasPermission('LABORATOIRE.VALIDER')) {
+      this.types.getAllTypeAnalyses().subscribe({
+        next: catalogue => this.catalogue = catalogue,
+        error: () => this.erreur = 'Impossible de charger les types d’analyse.',
+      });
+    }
+    this.charger();
+    if (!this.consultation) this.chargerSuivis();
+    const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
+    if (demande > 0 && Number.isSafeInteger(demande)) {
+      this.labo.fiche(demande).subscribe({
+        next: fiche => this.ouvrirFiche(fiche),
+        error: () => this.erreur = 'Impossible de retrouver la demande.',
+      });
+    }
+  }
+
+  private chargerSuivis(): void {
+    this.labo.totalSuivisCritiques().subscribe({
+      next: total => this.suivisEnAttente = total,
+      error: () => this.suivisEnAttente = 0,
+    });
+  }
+
+  charger(page = this.page): void {
+    this.chargement = true;
+    this.erreur = '';
+    this.labo.lister(page, this.consultation, this.etape || undefined)
+      .pipe(finalize(() => this.chargement = false)).subscribe({
+        next: ({items, suite}) => {
+          this.page = page;
+          this.suite = suite;
+          this.demandes = items;
+          const actualisee = items.find(demande => demande.id === this.selection?.id);
+          if (actualisee) this.selection = actualisee;
+        },
+        error: () => this.erreur = 'Impossible de charger les demandes.',
+      });
+  }
+
+  demander(): void {
+    if (!this.consultation || !this.typeId || this.envoi) return;
+    this.enregistrer(this.labo.demander(this.consultation, this.typeId), 'Demande enregistrée.');
+  }
+
+  choisir(demande: DemandeAnalyse): void {
+    this.selection = demande;
+    this.action = null;
+    this.texte = '';
+    this.communication = '';
+    this.conclusion = '';
+    this.relu = false;
+    this.valeurLibre = '';
+    this.codeEchantillon = '';
+    this.natureEchantillon = '';
+    this.reinitialiserClassement();
+  }
+
+  ouvrirFiche(demande: DemandeAnalyse): void {
+    this.choisir(demande);
+    afterNextRender(() => this.ficheElement()?.nativeElement.focus(), {injector: this.injector});
+  }
+
+  executer(action: ActionLabo): void {
+    if (!this.selection || this.envoi) return;
+    const securiserPublication = action === 'valider' || action === 'rectifier';
+    if (securiserPublication && !this.relu) return;
+    if ((action === 'saisir' || action === 'rectifier') && !this.mesuresValides) return;
+    const options: Record<ActionLabo, object> = {
+      prelever: {code: this.codeEchantillon, nature: this.natureEchantillon},
+      reception: {accepte: this.action !== 'refuser', motif: this.texte},
+      saisir: {mesures: this.mesures},
+      annuler: {texte: this.texte},
+      retour: {motif: this.texte, saisiLe: this.saisieExaminee},
+      valider: {saisiLe: this.saisieExaminee, communication: this.communication, conclusion: this.conclusion},
+      rectifier: {revision: this.versionExaminee, mesures: this.mesures, texte: this.valeurLibre,
+        motif: this.texte, communication: this.communication, conclusion: this.conclusion},
+    };
+    this.enregistrer(this.labo.enregistrer(this.selection.id, action, options[action]),
+      securiserPublication ? 'Compte rendu publié.' : 'Demande mise à jour.');
+  }
+
+  ouvrirSaisie(fiche: DemandeAnalyse, action: 'saisir' | 'rectifier' = 'saisir'): void {
+    this.action = action;
+    this.versionExaminee = fiche.versionRapport;
+    this.texte = '';
+    this.communication = '';
+    this.conclusion = '';
+    this.relu = false;
+    this.valeurLibre = fiche.resultat ?? '';
+    this.mesures = [];
+    this.reinitialiserClassement();
+    this.choixReferences.clear();
+    this.aChoisir.clear();
+    this.indicesReferences.clear();
+    this.erreurSaisie = '';
+    this.saisieEnChargement = true;
+    forkJoin({
+      references: this.labo.references(fiche.typeId),
+      publication: action === 'rectifier' && fiche.versionRapport ? this.labo.rapport(fiche.id, fiche.versionRapport) : of(null),
+    }).pipe(finalize(() => this.saisieEnChargement = false)).subscribe({
+      next: ({references, publication}) => {
+        if (this.selection?.id !== fiche.id || this.action !== action) return;
+        this.conclusion = publication?.rapport.conclusion ?? '';
+        const groupes = new Map<string, ReferenceLaboratoire[]>();
+        for (const reference of references) {
+          const cle = this.cle(reference);
+          groupes.set(cle, [...(groupes.get(cle) ?? []), reference]);
+        }
+        for (const mesure of fiche.mesures ?? []) {
+          const cle = this.cle(mesure.reference);
+          const choix = groupes.get(cle) ?? [];
+          const copie = {...mesure, reference: {...mesure.reference}};
+          this.mesures.push(copie);
+          this.choixReferences.set(copie, [copie.reference, ...choix.filter(r => JSON.stringify(r) !== JSON.stringify(mesure.reference))]);
+          groupes.delete(cle);
+        }
+        if (action === 'saisir') {
+          for (const choix of groupes.values()) {
+            const mesure = {reference: {...choix[0]}, valeur: '', commentaire: ''};
+            this.mesures.push(mesure);
+            this.choixReferences.set(mesure, choix);
+            if (choix.length > 1) this.aChoisir.add(mesure);
+          }
+        }
+        if (!this.mesures.length && (action !== 'rectifier' || !fiche.resultat)) this.ajouterMesure();
+      },
+      error: () => {
+        if (this.selection?.id === fiche.id && this.action === action) {
+          this.erreurSaisie = 'Impossible de charger les références de cet examen.';
+        }
+      },
+    });
+  }
+
+  get mesuresValides(): boolean {
+    return !this.saisieEnChargement && !this.erreurSaisie && (this.mesures.length > 0
+      ? this.mesures.every(mesure => mesure.reference.parametre.trim() && mesure.valeur.trim() && !this.aChoisir.has(mesure))
+      : this.action === 'rectifier' && !!this.valeurLibre.trim());
+  }
+
+  appliquerReference(mesure: MesureLaboratoire, indice: string): void {
+    const reference = this.choixReferences.get(mesure)?.[Number(indice)];
+    if (indice === '' || !reference) {
+      this.aChoisir.add(mesure);
+      this.indicesReferences.delete(mesure);
+      return;
+    }
+    mesure.reference = {...reference};
+    this.indicesReferences.set(mesure, indice);
+    this.aChoisir.delete(mesure);
+  }
+
+  critique(fiche: DemandeAnalyse): boolean {
+    return fiche.mesures?.some(m => m.classement === 'CRITIQUE_BAS' || m.classement === 'CRITIQUE_HAUT');
+  }
+
+  ouvrirAction(action: typeof this.action): void {
+    this.action = action;
+    this.saisieExaminee = this.selection?.saisiLe;
+    this.texte = '';
+    this.relu = false;
+    this.communication = '';
+    this.conclusion = '';
+  }
+
+  private cle(reference: ReferenceLaboratoire): string {
+    return reference.parametre.trim().toLocaleLowerCase('fr');
+  }
+
+  ajouterMesure(): void {
+    this.mesures.push({reference: this.referenceVide(), valeur: '', commentaire: ''});
+    this.reinitialiserClassement();
+  }
+
+  reinitialiserClassement(): void {
+    this.classementSimule = undefined;
+    this.erreurClassement = '';
+  }
+
+  verifierClassement(fiche: DemandeAnalyse): void {
+    if (!this.mesuresValides || this.classementEnCours || this.envoi) return;
+    this.reinitialiserClassement();
+    this.classementEnCours = true;
+    const action = this.action;
+    this.labo.classer(fiche.id, this.mesures, action === 'rectifier' ? this.versionExaminee : undefined)
+      .pipe(finalize(() => this.classementEnCours = false)).subscribe({
+        next: mesures => {
+          if (this.selection?.id === fiche.id && this.action === action) this.classementSimule = mesures;
+        },
+        error: erreur => this.erreurClassement = erreur.error?.detail || 'Impossible de vérifier le classement.',
+      });
+  }
+
+  chargerReferences(id: number | null): void {
+    this.references = [];
+    this.annulerImport();
+    this.referencesChargees = false;
+    this.messageReferences = '';
+    this.erreurReferences = '';
+    if (id === null) return;
+    this.referencesOccupees = true;
+    this.labo.references(id).pipe(finalize(() => this.referencesOccupees = false)).subscribe({
+      next: references => {
+        this.references = references;
+        this.referencesChargees = true;
+      },
+      error: () => this.erreurReferences = 'Impossible de charger les références. Réessayez.',
+    });
+  }
+
+  ouvrirCatalogue(): void {
+    const catalogue = this.catalogueElement()?.nativeElement;
+    if (!catalogue) return;
+    catalogue.open = true;
+    catalogue.querySelector('summary')?.focus();
+  }
+
+  telechargerModele(): void {
+    if (!this.typeReferenceId || this.referencesOccupees) return;
+    this.labo.modeleReferences(this.typeReferenceId).subscribe({
+      next: modele => {
+        const url = URL.createObjectURL(modele);
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = 'references-laboratoire.csv';
+        lien.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.erreurReferences = 'Impossible de télécharger le modèle.',
+    });
+  }
+
+  lireFichierReferences(event: Event): void {
+    const champ = event.target as HTMLInputElement;
+    const fichier = champ.files?.[0];
+    champ.value = '';
+    if (!fichier || !this.typeReferenceId || this.referencesOccupees) return;
+    this.annulerImport();
+    this.erreurReferences = '';
+    this.messageReferences = '';
+    if (!/\.csv$/i.test(fichier.name) || fichier.size > 65536) {
+      this.erreurReferences = 'Sélectionnez un CSV UTF-8 de 64 Kio maximum.';
+      return;
+    }
+    this.referencesOccupees = true;
+    this.labo.importerReferences(this.typeReferenceId, fichier)
+      .pipe(finalize(() => this.referencesOccupees = false)).subscribe({
+        next: lignes => {
+          this.apercuReferences = lignes;
+          this.nomFichierReferences = fichier.name;
+        },
+        error: erreur => this.erreurReferences = erreur.error?.detail || 'Le fichier n’a pas pu être lu.',
+      });
+  }
+
+  ajouterImport(): void {
+    const cle = (r: ReferenceLaboratoire) => JSON.stringify([this.cle(r), (r.contexte ?? '').trim().toLocaleLowerCase('fr')]);
+    const deja = new Set(this.references.map(cle));
+    if (this.references.length + this.apercuReferences.length > 50 || this.apercuReferences.some(r => deja.has(cle(r)))) {
+      this.erreurReferences = 'Vérifiez les doublons par paramètre et contexte, et la limite de 50 références par examen.';
+      return;
+    }
+    this.references = [...this.references, ...this.apercuReferences];
+    this.annulerImport();
+    this.erreurReferences = '';
+    this.messageReferences = 'Lignes ajoutées au brouillon. Vérifiez-les puis enregistrez les références.';
+  }
+
+  annulerImport(): void {
+    this.apercuReferences = [];
+    this.nomFichierReferences = '';
+  }
+
+  ajouterReference(): void {
+    this.references.push(this.referenceVide());
+  }
+
+  get referencesValides(): boolean {
+    return this.references.every(reference => reference.parametre.trim());
+  }
+
+  enregistrerReferences(): void {
+    if (!this.typeReferenceId || this.referencesOccupees || !this.referencesChargees || !this.referencesValides) return;
+    this.referencesOccupees = true;
+    this.messageReferences = '';
+    this.erreurReferences = '';
+    this.labo.enregistrerReferences(this.typeReferenceId, this.references)
+      .pipe(finalize(() => this.referencesOccupees = false)).subscribe({
+        next: references => {
+          this.references = references;
+          this.messageReferences = 'Références enregistrées pour cet examen.';
+        },
+        error: erreur => this.erreurReferences = erreur.error?.detail || 'Impossible d’enregistrer les références.',
+      });
+  }
+
+  private referenceVide(): ReferenceLaboratoire {
+    return {parametre: '', unite: '', norme: '', contexte: '', typeReference: null};
+  }
+
+  private enregistrer(requete: Observable<DemandeAnalyse>, confirmation: string): void {
+    this.envoi = true;
+    this.erreur = '';
+    this.confirmation = '';
+    requete.pipe(finalize(() => this.envoi = false)).subscribe({
+      next: demande => {
+        this.choisir(demande);
+        this.confirmation = confirmation;
+        this.charger();
+        if (!this.consultation) this.chargerSuivis();
+      },
+      error: erreur => this.erreur = erreur.error?.detail ||
+        'Impossible d’enregistrer. Vérifiez les informations et vos droits.',
+    });
+  }
+}

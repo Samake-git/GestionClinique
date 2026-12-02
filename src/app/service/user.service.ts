@@ -44,6 +44,11 @@ export class UserService {
     return this.http.get<Permission[]>('/api/admin/permissions', { headers: this.getAuthHeaders() });
   }
 
+  updatePermissions(id: number, permissions: Permission[] | null) {
+    return this.http.put<Pick<Utilisateurs, 'permissions' | 'permissionsPersonnalisees'>>(
+      `/api/admin/permissions/comptes/${id}`, {permissions}, {headers: this.getAuthHeaders()});
+  }
+
   ajouterUtilisateur(utilisateur: Utilisateur, file?: File): Observable<Utilisateurs> {
     return this.http.post<Utilisateurs>(`${this.baseUrl}/ajouter`, this.userFormData(utilisateur, file), {
       headers: this.getAuthHeaders(),

@@ -1,0 +1,107 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject, Input, OnInit } from '@angular/core';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { AuthService } from '../service/auth.service';
+import { FicheTriage, PrioriteTriage, RevisionTriage, TriageService } from '../service/triage.service';
+
+@Component({
+  standalone: true,
+  selector: 'app-triage',
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  templateUrl: './triage.component.html',
+  styleUrl: './triage.component.css',
+})
+export class TriageComponent implements OnInit {
+  @Input() ticketId?: number;
+  @Input() lectureSeule = false;
+
+  private readonly triages = inject(TriageService);
+  private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly fb = inject(FormBuilder);
+  readonly priorites: Record<PrioriteTriage, string> = {ROUTINE: 'Routine', PRIORITAIRE: 'Prioritaire', URGENTE: 'Urgente'};
+  readonly form = this.fb.nonNullable.group({
+    priorite: this.fb.nonNullable.control<PrioriteTriage | ''>('', Validators.required),
+    temperature: new FormControl<number | null>(null),
+    systolique: new FormControl<number | null>(null),
+    diastolique: new FormControl<number | null>(null),
+    pouls: new FormControl<number | null>(null),
+    saturation: new FormControl<number | null>(null, [Validators.min(0), Validators.max(100)]),
+    observations: ['', Validators.maxLength(2000)],
+    soins: ['', Validators.maxLength(2000)],
+    motifCorrection: ['', Validators.maxLength(500)],
+  });
+  fiche?: FicheTriage;
+  chargement = false;
+  edition = false;
+  sauvegarde = false;
+  erreur = '';
+  confirmation = '';
+  private numero = 0;
+
+  get derniere(): RevisionTriage | undefined {
+    return this.fiche?.revisions[0];
+  }
+
+  get peutEcrire(): boolean {
+    return !this.lectureSeule && !!this.fiche && !this.fiche.cloture
+      && this.auth.hasPermission(this.derniere ? 'TRIAGE.UPDATE' : 'TRIAGE.CREATE');
+  }
+
+  ngOnInit(): void {
+    this.numero = this.ticketId ?? Number(this.route.snapshot.paramMap.get('ticketId'));
+    if (Number.isSafeInteger(this.numero) && this.numero > 0) this.charger();
+    else this.erreur = 'Ticket introuvable.';
+  }
+
+  charger(): void {
+    this.chargement = true;
+    this.erreur = '';
+    this.triages.consulter(this.numero).pipe(finalize(() => this.chargement = false)).subscribe({
+      next: fiche => {
+        this.fiche = fiche;
+        this.edition = !this.derniere && this.peutEcrire;
+      },
+      error: () => this.erreur = 'Impossible de charger le triage de ce ticket.',
+    });
+  }
+
+  modifier(): void {
+    const revision = this.derniere;
+    if (!revision || !this.peutEcrire) return;
+    this.form.patchValue({...revision, observations: revision.observations ?? '', soins: revision.soins ?? '', motifCorrection: ''});
+    this.edition = true;
+    this.erreur = '';
+    this.confirmation = '';
+  }
+
+  enregistrer(): void {
+    if (!this.peutEcrire || !this.edition || this.sauvegarde || !this.fiche || this.form.invalid) return;
+    this.erreur = '';
+    this.confirmation = '';
+    const {priorite, ...valeurs} = this.form.getRawValue();
+    if (!priorite) return;
+    if ((valeurs.systolique === null) !== (valeurs.diastolique === null)) {
+      this.erreur = 'Renseignez les deux valeurs de tension ou laissez-les vides.';
+      return;
+    }
+    if (this.derniere && !valeurs.motifCorrection.trim()) {
+      this.erreur = 'Indiquez le motif de la correction.';
+      return;
+    }
+    this.sauvegarde = true;
+    this.triages.enregistrer(this.numero, {...valeurs, priorite}, this.derniere?.revision)
+      .pipe(finalize(() => this.sauvegarde = false)).subscribe({
+        next: revision => {
+          this.fiche?.revisions.unshift(revision);
+          this.edition = false;
+          this.confirmation = 'Triage enregistré.';
+        },
+        error: error => this.erreur = error.status === 409
+          ? 'Le ticket ou la fiche a changé. Rechargez la fiche avant de poursuivre.'
+          : 'Impossible d’enregistrer le triage. Vérifiez les mesures et réessayez.',
+      });
+  }
+}

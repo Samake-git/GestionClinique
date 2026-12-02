@@ -1,0 +1,68 @@
+<main class="ui-page report-page">
+  <p *ngIf="chargement" role="status">Chargement du compte rendu…</p>
+  <p *ngIf="erreur" role="alert">Compte rendu indisponible. Revenez à la demande pour vérifier la version.</p>
+  <a *ngIf="erreur" class="ui-button" routerLink="/laboratoire">Retour au laboratoire</a>
+  <ng-container *ngIf="rapport as document">
+    <nav class="report-actions" aria-label="Actions du compte rendu">
+      <a class="ui-button" routerLink="/laboratoire" [queryParams]="{demande: document.analyseId}">Retour à la demande</a>
+      <a *ngIf="document.revision > 1" class="ui-button"
+         [routerLink]="['/laboratoire', document.analyseId, 'rapports', document.revision - 1]">Version précédente</a>
+      <a *ngIf="document.revision !== versionActive" class="ui-button"
+         [routerLink]="['/laboratoire', document.analyseId, 'rapports', versionActive]">Version en vigueur</a>
+      <button class="ui-button primary" type="button" [disabled]="!structure" (click)="imprimer()">Imprimer le compte rendu</button>
+    </nav>
+    <article class="ui-panel report-paper">
+      <header class="report-heading">
+        <img *ngIf="logoUrl" [src]="logoUrl" alt="Logo de la structure" class="report-logo">
+        <div><p>{{ structure?.nom }} · Laboratoire</p><h1>Compte rendu d’analyse</h1>
+          <p>{{ structure?.adresse }} · {{ structure?.telephone }} · {{ structure?.email }}</p>
+          <p *ngIf="structure?.agrement">Agrément {{ structure?.agrement }}</p></div>
+        <strong class="report-id">LAB-{{ document.analyseId }} · V{{ document.revision }}</strong>
+      </header>
+      <p class="version-note" [class.obsolete]="document.revision !== versionActive">
+        {{ document.revision !== versionActive ? 'Version remplacée · consulter la version V' + versionActive :
+           document.revision > 1 ? 'Rectificatif définitif' : 'Compte rendu définitif' }}
+      </p>
+      <dl class="report-meta">
+        <div><dt>Patient</dt><dd>{{ document.patient }} · Dossier nº {{ document.patientId }}</dd></div>
+        <div><dt>Examen</dt><dd>{{ document.examen }}</dd></div>
+        <div *ngIf="document.codeEchantillon"><dt>Échantillon</dt><dd>{{ document.codeEchantillon }} · {{ document.natureEchantillon }}</dd></div>
+        <div *ngIf="document.preleveLe"><dt>Prélèvement</dt><dd>{{ document.preleveLe | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC</dd></div>
+        <div *ngIf="document.recuLe"><dt>Réception</dt><dd>{{ document.recuLe | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC</dd></div>
+        <div><dt>Publié le</dt><dd>{{ document.publieLe | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC</dd></div>
+      </dl>
+      <p *ngIf="document.motifRectification"><strong>Motif du rectificatif</strong> · {{ document.motifRectification }}</p>
+      <p *ngIf="document.texte" class="report-text">{{ document.texte }}</p>
+      <div *ngIf="document.mesures.length" class="data-table-scroll report-table" tabindex="0" role="region" aria-label="Résultats publiés">
+        <table>
+          <thead><tr><th scope="col">Paramètre</th><th scope="col">Résultat</th><th scope="col">Référence</th><th scope="col">Classement</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let mesure of document.mesures">
+              <th scope="row">{{ mesure.reference.parametre }}</th>
+              <td><strong>{{ mesure.valeur }} {{ mesure.reference.unite }}</strong>
+                <small *ngIf="mesure.commentaire">{{ mesure.commentaire }}</small></td>
+              <td>{{ libelleReference(mesure.reference) }}
+                <small *ngIf="mesure.reference.contexte">{{ mesure.reference.contexte }}</small>
+                <small *ngIf="mesure.reference.source">{{ mesure.reference.source }}</small>
+                <small *ngIf="mesure.reference.critiqueBasse">Seuil critique bas ≤ {{ mesure.reference.critiqueBasse }}</small>
+                <small *ngIf="mesure.reference.critiqueHaute">Seuil critique haut ≥ {{ mesure.reference.critiqueHaute }}</small>
+              </td>
+              <td>{{ classements[mesure.classement || 'NON_CLASSE'] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <section *ngIf="document.conclusion"><h2>Conclusion du validateur</h2><p class="report-text">{{ document.conclusion }}</p></section>
+      <footer class="report-footer">
+        <img *ngIf="cachetUrl" [src]="cachetUrl" alt="Cachet de la structure" class="report-cachet">
+        <p *ngIf="structure?.piedDePage">{{ structure?.piedDePage }}</p>
+        <p>Validé par <strong>{{ document.validateur || 'Compte nº ' + document.validateurId }}</strong></p>
+        <p>Le classement compare le résultat à la référence indiquée. L’interprétation clinique tient compte du dossier du patient.</p>
+      </footer>
+    </article>
+    <aside *ngIf="document.communicationCritique" class="ui-panel report-internal">
+      <h2>Note de communication à la publication</h2><p>{{ document.communicationCritique }}</p>
+      <a class="ui-button" routerLink="/laboratoire/suivis-critiques">Ouvrir les suivis critiques</a>
+    </aside>
+  </ng-container>
+</main>

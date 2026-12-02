@@ -21,7 +21,8 @@
   
     <h2>Liste des Rôles</h2>
   
-    <table mat-table [dataSource]="roleTypes" class="mat-elevation-z8">
+    <app-table-pages #pagination [items]="roleTypes" label="Rôles">
+    <table mat-table [dataSource]="pagination.rows">
       <div class="table-container ">
       <ng-container matColumnDef="id">
         <th mat-header-cell *matHeaderCellDef>ID</th>
@@ -49,5 +50,6 @@
       <tr mat-row *matRowDef="let row; columns: ['id', 'nom', 'actions']"></tr>
     </div>
     </table>
+    </app-table-pages>
     
   </div>

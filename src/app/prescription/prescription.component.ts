@@ -1,3 +1,4 @@
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -11,7 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
 import { OrdonnanceDialogComponent } from '../ordonnance-dialog/ordonnance-dialog.component';
 import { MatDialog } from '@angular/material/dialog';
@@ -19,7 +20,8 @@ import { MatDialog } from '@angular/material/dialog';
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [ CommonModule,
+  imports: [TablePagesComponent,  CommonModule,
+    RouterLink,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -122,11 +124,6 @@ submitForm() {
 
 
   // Méthodes pour modifier et supprimer les prescriptions
-  editPrescription(id: number) {
-    // Logique pour modifier la prescription (par exemple, ouvrir un formulaire de modification)
-    console.log(`Modifier la prescription avec ID: ${id}`);
-  }
-
 deletePrescription(id: number) {
   // Logique pour supprimer la prescription
   this.prescriptionService.deletePrescription(id).subscribe(

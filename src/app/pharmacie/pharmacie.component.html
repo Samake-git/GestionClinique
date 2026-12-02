@@ -1,0 +1,100 @@
+<main class="pharmacie ui-page">
+  <header class="ui-heading"><div><h1>Pharmacie et stock</h1><p>Ouvrez une ordonnance, enregistrez une délivrance ou recherchez un lot.</p></div></header>
+  <nav aria-label="Espace pharmacie">
+    <button type="button" [attr.aria-pressed]="onglet === 'delivrance'" [disabled]="occupe" (click)="changerOnglet('delivrance')">Délivrance</button>
+    <button type="button" [attr.aria-pressed]="onglet === 'stock'" [disabled]="occupe" (click)="changerOnglet('stock')">Stock des lots</button>
+  </nav>
+  <p *ngIf="occupe" role="status">Traitement en cours…</p>
+  <p *ngIf="erreur" role="alert">{{ erreur }}</p>
+  <p *ngIf="confirmation" role="status">{{ confirmation }}</p>
+
+  <ng-container *ngIf="onglet === 'delivrance'">
+    <form class="champs" (ngSubmit)="rechercherOrdonnance()">
+      <label>Numéro d’ordonnance <input name="numero" type="number" [(ngModel)]="numero" min="1" required></label>
+      <button type="submit" [disabled]="occupe || !numero">Ouvrir l’ordonnance</button>
+    </form>
+    <section *ngIf="ordonnance as dossier">
+      <h2>Ordonnance nº {{ dossier.id }}</h2>
+      <p>{{ dossier.patient || 'Patient absent de cette ordonnance' }}</p>
+      <p *ngIf="!dossier.lignes.length">Cette ordonnance ne contient aucun médicament.</p>
+      <article *ngFor="let item of dossier.lignes">
+        <h3>{{ item.produit || 'Médicament non renseigné' }}</h3>
+        <p *ngIf="item.dosage || item.frequence || item.duree">
+          <span *ngIf="item.dosage">Dosage · {{ item.dosage }} </span>
+          <span *ngIf="item.frequence">Fréquence · {{ item.frequence }} </span>
+          <span *ngIf="item.duree">Durée · {{ item.duree }}</span>
+        </p>
+        <p class="note" *ngIf="item.instructions">{{ item.instructions }}</p>
+        <p>Remis · {{ item.remise }}<ng-container *ngIf="item.autorisee !== null"> sur {{ item.autorisee }} · Reste {{ item.autorisee - item.remise }}</ng-container></p>
+        <button *ngIf="item.produit && dossier.patient && auth.hasPermission('PHARMACIE.CREATE') && (item.autorisee === null || item.remise < item.autorisee)"
+                type="button" [disabled]="occupe" (click)="preparer(item)">Préparer la délivrance</button>
+        <details *ngIf="item.mouvements.length">
+          <summary>Historique des délivrances</summary>
+          <ul>
+            <li *ngFor="let entree of item.mouvements">
+              {{ entree.quantite }} · {{ entree.presentation }} · Lot {{ entree.lot }} · {{ entree.horodatage | date:'short' }} · Compte nº {{ entree.auteur }}
+              <span *ngIf="entree.annuleLe"> · Annulé le {{ entree.annuleLe | date:'short' }} par le compte nº {{ entree.annulePar }} · {{ entree.motifAnnulation }}</span>
+              <button *ngIf="!entree.annuleLe && auth.hasPermission('PHARMACIE.UPDATE')" type="button" [disabled]="occupe"
+                      (click)="choisirAnnulation(entree)">Corriger une erreur de saisie</button>
+            </li>
+          </ul>
+        </details>
+      </article>
+      <section *ngIf="ligne as selection">
+        <h3>Délivrer · {{ selection.produit }}</h3>
+        <p *ngIf="!lots.length && !occupe">Aucun lot utilisable sur cette page.</p>
+        <button *ngIf="pageLots > 0" type="button" [disabled]="occupe" (click)="chargerLotsPourRemise(pageLots - 1)">Lots précédents</button>
+        <button *ngIf="suiteLots" type="button" [disabled]="occupe" (click)="chargerLotsPourRemise(pageLots + 1)">Lots suivants</button>
+        <form class="champs" (ngSubmit)="delivrer()" #remiseForm="ngForm">
+          <label>Lot et présentation
+            <select name="lot" [(ngModel)]="lotId" required>
+              <option [ngValue]="null">Sélectionner un lot</option>
+              <option *ngFor="let lot of lots" [ngValue]="lot.id">{{ lot.presentation }} · {{ lot.numeroLot }} · stock {{ lot.disponible }} · expire le {{ lot.peremption | date }}</option>
+            </select>
+          </label>
+          <label>Quantité totale à délivrer selon l’ordonnance
+            <input name="autorisee" type="number" [(ngModel)]="autorisee" [readonly]="selection.autorisee !== null" min="1" max="100000" required>
+          </label>
+          <label>Quantité remise de ce lot <input name="remise" type="number" [(ngModel)]="quantite" min="1" max="100000" required></label>
+          <button type="submit" [disabled]="occupe || remiseForm.invalid">Enregistrer la délivrance</button>
+          <button type="button" [disabled]="occupe" (click)="fermerFormulaires()">Retour</button>
+        </form>
+      </section>
+      <form *ngIf="mouvement as selection" class="champs" (ngSubmit)="annuler()">
+        <label>Motif de correction du lot {{ selection.lot }} <input name="motif" [(ngModel)]="motif" maxlength="300" required></label>
+        <button type="submit" [disabled]="occupe || !motif.trim()">Annuler l’écriture et corriger le stock</button>
+        <button type="button" [disabled]="occupe" (click)="fermerFormulaires()">Retour</button>
+      </form>
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="onglet === 'stock'">
+    <form *ngIf="auth.hasPermission('PHARMACIE.STOCK')" class="champs" (ngSubmit)="recevoir()" #stockForm="ngForm">
+      <label>Nom du produit <input name="produit" [(ngModel)]="reception.produit" maxlength="120" required></label>
+      <label>Présentation <input name="presentation" [(ngModel)]="reception.presentation" maxlength="120" required></label>
+      <label>Numéro de lot <input name="lot" [(ngModel)]="reception.numeroLot" maxlength="60" required></label>
+      <label>Date de péremption <input name="peremption" type="date" [(ngModel)]="reception.peremption" required></label>
+      <label>Quantité reçue <input name="quantite" type="number" [(ngModel)]="reception.quantite" min="1" max="100000" required></label>
+      <button type="submit" [disabled]="occupe || stockForm.invalid">Réceptionner le lot</button>
+    </form>
+    <form class="champs" (ngSubmit)="rechercherLots(0, recherche)">
+      <label>Recherche par produit <input name="recherche" [(ngModel)]="recherche" maxlength="120"></label>
+      <button type="submit" [disabled]="occupe">Rechercher dans le stock</button>
+    </form>
+    <p *ngIf="!lots.length && !occupe">Aucun lot trouvé.</p>
+    <div class="data-table-scroll" *ngIf="lots.length" tabindex="0" role="region" aria-label="Lots en stock">
+      <table *ngIf="lots.length">
+        <thead><tr><th>Produit</th><th>Présentation</th><th>Lot</th><th>Péremption</th><th>Quantité en stock</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let lot of lots">
+            <td>{{ lot.produit }}</td><td>{{ lot.presentation }}</td><td>{{ lot.numeroLot }}</td>
+            <td>{{ lot.peremption | date }} <strong *ngIf="lot.expire">Expiré</strong></td>
+            <td>{{ lot.disponible }} sur {{ lot.quantiteInitiale }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-server-pages *ngIf="lots.length || page > 0" [page]="page" [count]="lots.length" [hasNext]="suiteStock"
+                      [busy]="occupe" label="Lots en stock" (navigate)="rechercherLots($event)" />
+  </ng-container>
+</main>

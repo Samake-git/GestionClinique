@@ -3,14 +3,14 @@
   <form *ngIf="canCreatePrescription" [formGroup]="prescriptionForm" (ngSubmit)="submitForm()" class="form-container">
     <div class="form-group">
       <label for="patient">Sélectionner un Patient:</label>
-      <select formControlName="patientId" required>
+      <select id="patient" formControlName="patientId" required>
         <option *ngFor="let patient of patients" [value]="patient.id">{{ patient.nom }} {{ patient.prenom }}</option>
       </select>
     </div>
 
     <div formGroupName="prescription" class="form-group">
       <label for="commentaire">Commentaire:</label>
-      <input formControlName="commentaire" placeholder="Commentaire" required />
+      <input id="commentaire" formControlName="commentaire" placeholder="Commentaire" required />
     </div>
 
     <button type="submit" [disabled]="prescriptionForm.invalid">Créer Prescription</button>
@@ -18,7 +18,8 @@
 
   <h2>Liste des Prescriptions</h2>
   <div class="table-container">
-    <table mat-table [dataSource]="prescriptions" class="mat-elevation-z8">
+    <app-table-pages #pagination [items]="prescriptions" label="Prescriptions">
+    <table mat-table [dataSource]="pagination.rows">
       <ng-container matColumnDef="id">
         <th mat-header-cell *matHeaderCellDef>ID</th>
         <td mat-cell *matCellDef="let prescription">{{ prescription.id }}</td>
@@ -37,9 +38,8 @@
       <ng-container matColumnDef="action">
         <th mat-header-cell *matHeaderCellDef>Action</th>
         <td mat-cell *matCellDef="let prescription">
-          <button *ngIf="auth.hasPermission('PRESCRIPTIONS.UPDATE')" mat-icon-button color="primary" (click)="editPrescription(prescription.id)" aria-label="Modifier la prescription">
-            <mat-icon>edit</mat-icon>
-          </button>
+          <a *ngIf="auth.hasPermission('PHARMACIE.READ')" mat-button routerLink="/pharmacie"
+             [queryParams]="{ordonnance: prescription.id}">Ouvrir en pharmacie</a>
           <button *ngIf="auth.hasPermission('PRESCRIPTIONS.DELETE')" mat-icon-button color="warn" (click)="deletePrescription(prescription.id)" aria-label="Supprimer la prescription">
             <mat-icon>delete</mat-icon>
           </button>
@@ -55,5 +55,6 @@
       <tr mat-header-row *matHeaderRowDef="['id', 'patient', 'commentaire', 'action']"></tr>
       <tr mat-row *matRowDef="let row; columns: ['id', 'patient', 'commentaire', 'action'];"></tr>
     </table>
+    </app-table-pages>
   </div>
 </div>

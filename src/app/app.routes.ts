@@ -3,15 +3,21 @@ import { LoginComponent } from './login/login.component';
 import { AccessUnavailableComponent, onlyWhenSignedOut, requireStaffAccess, staffNavigation } from './staff-access';
 
 const menuComponents = {
+  plateforme: () => import('./structure/plateforme.component').then(module => module.PlateformeComponent),
+  structure: () => import('./structure/structure.component').then(module => module.StructureComponent),
   dashboard: () => import('./dashboard/dashboard.component').then(module => module.DashboardComponent),
   departement: () => import('./departement/departement.component').then(module => module.DepartementComponent),
   utilisateurs: () => import('./utilisateurs/utilisateurs.component').then(module => module.UtilisateursComponent),
+  'droits-acces': () => import('./droits-acces/droits-acces.component').then(module => module.DroitsAccesComponent),
   tickets: () => import('./tickets/tickets.component').then(module => module.TicketsComponent),
+  caisse: () => import('./caisse/caisse.component').then(module => module.CaisseComponent),
   motifconsultation: () => import('./motifconsultation/motifconsultation.component').then(module => module.MotifconsultationComponent),
   consultation: () => import('./consultation/consultation.component').then(module => module.ConsultationComponent),
   prescription: () => import('./prescription/prescription.component').then(module => module.PrescriptionComponent),
   typeAnalyse: () => import('./type-analyse/type-analyse.component').then(module => module.TypeAnalyseComponent),
   analyse: () => import('./analyse/analyse.component').then(module => module.AnalyseComponent),
+  laboratoire: () => import('./laboratoire/laboratoire.component').then(module => module.LaboratoireComponent),
+  pharmacie: () => import('./pharmacie/pharmacie.component').then(module => module.PharmacieComponent),
   categorie: () => import('./categorie-analyse/categorie-analyse.component').then(module => module.CategorieAnalyseComponent),
   resultatExamen: () => import('./resultat-examen/resultat-examen.component').then(module => module.ResultatExamenComponent),
   emplois: () => import('./emplois-du-temps/emplois-du-temps.component').then(module => module.EmploisDuTempsComponent),
@@ -20,6 +26,13 @@ const menuComponents = {
 
 const staffRoutes: Routes = [
   ...staffNavigation.map(({path, access}) => ({path, loadComponent: menuComponents[path], data: {access}})),
+  {path: 'caisse/:ticketId', loadComponent: menuComponents.caisse, data: {access: ['CAISSE.READ']}},
+  {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
+  {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')
+    .then(module => module.SuivisCritiquesComponent), data: {access: ['LABORATOIRE.READ']}},
+  {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
+    .then(module => module.RapportLaboratoireComponent), data: {access: ['LABORATOIRE.READ']}},
+  {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
   {path: 'role', loadComponent: () => import('./roles/roles.component').then(module => module.RolesComponent), data: {access: 'ADMIN'}},
   {path: 'prescription-detail/:id', loadComponent: () => import('./prescription-detail/prescription-detail.component').then(module => module.PrescriptionDetailComponent), data: {access: ['PRESCRIPTIONS.READ']}},
   {path: 'payer-ticket/:id', loadComponent: () => import('./ticketpayement/ticketpayement.component').then(module => module.TicketpayementComponent), data: {access: ['ACCUEIL.READ', 'CAISSE.READ']}},
@@ -30,6 +43,7 @@ const staffRoutes: Routes = [
 ];
 
 export const routes: Routes = [
+  {path: 'inscription', loadComponent: () => import('./structure/inscription.component').then(module => module.InscriptionComponent), canActivate: [onlyWhenSignedOut]},
   {path: 'login', component: LoginComponent, canActivate: [onlyWhenSignedOut]},
   {path: 'acces-indisponible', component: AccessUnavailableComponent},
   ...staffRoutes.map(route => ({...route, canActivate: [requireStaffAccess]})),
