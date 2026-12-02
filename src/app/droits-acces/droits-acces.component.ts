@@ -117,6 +117,11 @@ export class DroitsAccesComponent implements OnInit {
     return `${profil.prenom?.trim().charAt(0) ?? ''}${profil.nom?.trim().charAt(0) ?? ''}`.toLocaleUpperCase('fr');
   }
 
+  /** Même règle que le serveur : un réceptionniste n'annule jamais un encaissement. */
+  interditesPour(role?: string | null): Permission[] {
+    return role === 'RECEPTIONNISTE' ? ['CAISSE.UPDATE'] : [];
+  }
+
   get modifiable(): boolean {
     const role = this.compte?.roleType?.nom;
     return !!role && role !== 'ADMIN' && role !== 'PATIENT';

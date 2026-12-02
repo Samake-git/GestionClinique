@@ -79,7 +79,7 @@
           </label>
 
           <ng-container *ngIf="utilisateurForm.controls.permissionsPersonnalisees.value; else inheritedPermissions">
-            <app-permission-picker [catalog]="permissionCatalog" [selected]="selectedPermissions" />
+            <app-permission-picker [catalog]="permissionCatalog" [selected]="selectedPermissions" [interdites]="interdites" />
             <p *ngIf="!isLoading && !loadError && selectedPermissions.size === 0" class="hint">Aucune action autorisée pour ce compte.</p>
           </ng-container>
 

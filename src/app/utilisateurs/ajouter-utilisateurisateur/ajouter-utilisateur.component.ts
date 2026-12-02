@@ -60,6 +60,12 @@ export class AjouterUtilisateurComponent implements OnInit {
     return this.roles.some(role => role.id === roleId && role.nom === 'ADMIN');
   }
 
+  /** Un réceptionniste ne peut pas recevoir le droit d'annuler un encaissement. */
+  get interdites(): Permission[] {
+    const roleId = Number(this.utilisateurForm.controls.roleType.value);
+    return this.roles.some(role => role.id === roleId && role.nom === 'RECEPTIONNISTE') ? ['CAISSE.UPDATE'] : [];
+  }
+
   ngOnInit(): void {
     this.loadOptions();
   }

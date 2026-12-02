@@ -78,7 +78,8 @@
                 </div>
               </fieldset>
               @if (personnaliser || !profil.permissionsPersonnalisees) {
-                <app-permission-picker [catalog]="catalogue" [selected]="droits" [disabled]="envoi || !personnaliser" />
+                <app-permission-picker [catalog]="catalogue" [selected]="droits" [disabled]="envoi || !personnaliser"
+                  [interdites]="interditesPour(profil.roleType?.nom)" />
               } @else {
                 <p class="muted mode-note">Enregistrez pour rétablir les droits du rôle.</p>
               }

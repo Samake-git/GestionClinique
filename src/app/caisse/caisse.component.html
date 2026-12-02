@@ -123,9 +123,10 @@
           <div class="actions-actes" *ngIf="auth.hasPermission('CAISSE.FACTURER')">
             <button *ngIf="!facture.paiements.length" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="ouvrirActe()">
               <mat-icon aria-hidden="true">add</mat-icon> Ajouter un acte</button>
-            <button *ngIf="laboratoire" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="modaleAnalyses = true">
+            <button *ngIf="laboratoire && !facture.paiements.length" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="modaleAnalyses = true">
               <mat-icon aria-hidden="true">biotech</mat-icon> Ajouter une analyse
               <span *ngIf="analysesAAjouter.length" class="ui-tag warning">{{ analysesAAjouter.length }}</span></button>
+            <p *ngIf="facture.paiements.length" class="muted">Facture figée depuis le premier encaissement : aucun acte ni analyse ne peut plus y être ajouté.</p>
           </div>
         </section>
 

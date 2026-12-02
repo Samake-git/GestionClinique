@@ -23,8 +23,11 @@ import { Permission, permissionActionLabels, permissionServiceLabels } from '../
         <fieldset class="permission-card" [disabled]="disabled" [class.has-permission]="actives(group.actions) > 0">
           <legend>{{ group.label }} <span class="permission-count">{{ actives(group.actions) }}/{{ group.actions.length }}</span></legend>
           @for (action of group.actions; track action.code) {
-            <label><input type="checkbox" [checked]="selected.has(action.code)" (change)="toggle(action.code, $event)">
+            <label [class.interdite]="interdites.includes(action.code)">
+              <input type="checkbox" [checked]="selected.has(action.code) && !interdites.includes(action.code)"
+                     [disabled]="interdites.includes(action.code)" (change)="toggle(action.code, $event)">
               {{ action.label }}
+              @if (interdites.includes(action.code)) { <small>Non autorisé pour ce rôle</small> }
             </label>
           }
         </fieldset>
@@ -42,12 +45,21 @@ import { Permission, permissionActionLabels, permissionServiceLabels } from '../
     .permission-card { border-radius: 11px; background: var(--surface-muted); }
     .permission-card.has-permission { background: #f0faf6; border-color: #a0c9be; }
     .permission-card label { padding: .15rem .25rem; line-height: 1.3; }
+    .interdite { opacity: .6; }
+    .interdite small { display: block; margin-left: 1.6rem; font-size: .75rem; color: var(--muted); }
     .permission-card:not(:disabled) label:hover { background: var(--accent-soft); border-radius: 6px; }
   `],
 })
 export class PermissionPickerComponent {
   @Input({required: true}) selected!: Set<Permission>;
   @Input() disabled = false;
+  /** Droits que le rôle du compte ne peut pas recevoir (ex. annuler un encaissement pour un réceptionniste). */
+  @Input() set interdites(codes: Permission[]) {
+    this._interdites = codes;
+    codes.forEach(code => this.selected?.delete(code));
+  }
+  get interdites(): Permission[] { return this._interdites; }
+  private _interdites: Permission[] = [];
   service = '';
   groups: {label: string; actions: {code: Permission; label: string}[]}[] = [];
 
