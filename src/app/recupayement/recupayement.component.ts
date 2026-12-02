@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Ticket } from '../interfaces/ticket.model';
 import { TicketService } from '../service/ticket.service';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
@@ -15,7 +16,7 @@ import { StructureOfficielle, StructureService } from '../service/structure.serv
 @Component({
   selector: 'app-recupayement',
   standalone: true,
-  imports: [ 
+  imports: [RouterLink,  
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

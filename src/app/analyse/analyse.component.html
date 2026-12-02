@@ -40,7 +40,7 @@
                 </td>
                 <td><div class="table-actions">
                   @if (authService.hasPermission('CAISSE.READ') && authService.hasPermission('CAISSE.CREATE') && !a.estPaye) {
-                    <button class="ui-button" type="button" (click)="payementAnalyse(a.id)"><mat-icon aria-hidden="true">payments</mat-icon> Encaisser</button>
+                    <button class="ui-button" type="button" (click)="payementAnalyse(a)" [disabled]="!!encaissement"><mat-icon aria-hidden="true">payments</mat-icon> Encaisser</button>
                   }
                   @if (authService.hasPermission('CAISSE.READ') && a.estPaye) {
                     <button class="ui-button ui-icone" type="button" title="Imprimer le reçu" (click)="imprimerRecu(a)"

@@ -130,6 +130,21 @@ export class TicketsComponent implements OnInit {
 
   ouvrirConsultation(ticket: Ticket): void { void this.router.navigate(['/consultation'], {queryParams: {ticket: ticket.id}}); }
   ouvrirTriage(ticket: Ticket): void { void this.router.navigate(['/triage', ticket.id]); }
-  payerTicket(ticketId: number): void { void this.router.navigate(['/payer-ticket', ticketId]); }
+  /** Ticket sans visite patient (ancien circuit) : encaissement direct après confirmation du montant. */
+  payerTicket(ticket: Ticket): void {
+    if (this.encaissement) return;
+    const prix = ticket.motifConsultation?.prix ?? 0;
+    this.confirmations.confirmer({titre: `Encaisser le ticket nº ${ticket.id} ?`, bouton: 'Encaisser', icone: 'payments',
+      texte: `${prix.toLocaleString('fr-FR')} FCFA · ${ticket.motifConsultation?.nom ?? 'Consultation'}. Le ticket sera marqué comme payé.`})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.encaissement = ticket.id;
+        this.ticketService.payerTicket(ticket.id).pipe(finalize(() => this.encaissement = undefined)).subscribe({
+          next: () => { this.snackBar.open('Ticket encaissé.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+          error: () => this.snackBar.open('Encaissement impossible. Réessayez.', 'Fermer', {duration: 5000}),
+        });
+      });
+  }
+  encaissement?: number;
   imprimerRecu(ticket: Ticket): void { void this.router.navigate(['/recu', ticket.id]); }
 }

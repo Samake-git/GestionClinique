@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Analyse } from '../interfaces/analyse.model';
 import { AnalyseService } from '../service/analyse.service';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,7 +15,7 @@ import { StructureOfficielle, StructureService } from '../service/structure.serv
 @Component({
   selector: 'app-recu-analyse',
   standalone: true,
-  imports: [CommonModule,
+  imports: [RouterLink, CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

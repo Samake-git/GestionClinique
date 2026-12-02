@@ -1,14 +1,33 @@
-<div id="recu-content" class="recu-container" *ngIf="ticket">
-    <h2>Reçu de Paiement</h2>
-    
-    <div *ngIf="ticket.estPaye; else notPaid">
-        <p><strong>Numéro de ticket :</strong> {{ ticket.id }}</p>
-        <p><strong>Description :</strong> {{ ticket.description }}</p>
-        <p><strong>Montant Payé :</strong> {{ ticket.motifConsultation.prix }} FCFA</p>
-        <button (click)="imprimerRecu()" [disabled]="!structure" class="btn btn-primary">Imprimer le reçu</button>
-    </div>
-    
-    <ng-template #notPaid>
-        <p>Le reçu n'est pas encore payé.</p>
-    </ng-template>
-</div>
+<main class="ui-page recu">
+  <a class="retour" routerLink="/tickets"><mat-icon aria-hidden="true">arrow_back</mat-icon> Tickets</a>
+  @if (ticket) {
+    <article class="ui-panel carte">
+      <header class="entete">
+        @if (logoUrl) { <img [src]="logoUrl" alt=""> }
+        <div><strong>{{ structure?.nom || 'Structure de santé' }}</strong>
+          @if (structure?.adresse || structure?.telephone) { <small>{{ structure?.adresse }}{{ structure?.adresse && structure?.telephone ? ' · ' : '' }}{{ structure?.telephone }}</small> }</div>
+      </header>
+      <div class="corps">
+        <div class="titre"><h1>Reçu du ticket nº {{ ticket.id }}</h1>
+          <span class="ui-tag" [class.warning]="!ticket.estPaye">{{ ticket.estPaye ? 'Payé' : 'Non payé' }}</span></div>
+        <dl>
+          <div><dt>Motif</dt><dd>{{ ticket.motifConsultation.nom }}</dd></div>
+          @if (ticket.description) { <div><dt>Description</dt><dd>{{ ticket.description }}</dd></div> }
+          @if (ticket.tel) { <div><dt>Téléphone</dt><dd>{{ ticket.tel }}</dd></div> }
+          @if (ticket.dateCreation) { <div><dt>Date</dt><dd>{{ ticket.dateCreation | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
+        </dl>
+        <div class="total"><span>{{ ticket.estPaye ? 'Montant payé' : 'Montant à payer' }}</span>
+          <strong>{{ ticket.motifConsultation.prix | number:'1.0-0' }} FCFA</strong></div>
+      </div>
+      @if (ticket.estPaye) {
+        <div class="pied">
+          @if (!structure) { <small class="aide">Renseignez les coordonnées officielles dans Paramètres de la structure pour imprimer.</small> }
+          <button class="ui-button primary" type="button" [disabled]="!structure" (click)="imprimerRecu()">
+            <mat-icon aria-hidden="true">print</mat-icon> Imprimer le reçu</button>
+        </div>
+      }
+    </article>
+  } @else {
+    <p class="ui-panel vide">Aucun reçu trouvé.</p>
+  }
+</main>

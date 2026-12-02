@@ -1,21 +1,33 @@
-<div id="recu-content" *ngIf="analyse" class="recu-container">
-  <h2 class="recu-title">Reçu de Paiement</h2>
-  
-  <div *ngIf="analyse.estPaye; else notPaid" class="recu-details">
-      <p><strong>Numéro de Ticket :</strong> {{ analyse.id }}</p>
-      <p><strong>Appareil Utilisé :</strong> {{ analyse.appareilUtilise }}</p>
-      <p><strong>Type d'Analyse :</strong> {{ analyse.typeAnalyse.nom }}</p>
-      <p><strong>Patient :</strong> {{ analyse.patient.nom }} {{ analyse.patient.prenom }}</p>
-      <p><strong>Montant Payé :</strong> {{ analyse.typeAnalyse.prix }} FCFA</p>
-  </div>
-
-  <ng-template #notPaid>
-      <p>Le reçu n'est pas encore payé.</p>
-  </ng-template>
-  
-  <button *ngIf="analyse.estPaye" class="print-button" [disabled]="!structure" (click)="imprimerRecu()">Imprimer le reçu</button>
-</div>
-
-<div *ngIf="!analyse" class="no-receipt">
-  <p>Aucun reçu trouvé.</p>
-</div>
+<main class="ui-page recu">
+  <a class="retour" routerLink="/analyse"><mat-icon aria-hidden="true">arrow_back</mat-icon> Analyses</a>
+  @if (analyse) {
+    <article class="ui-panel carte">
+      <header class="entete">
+        @if (logoUrl) { <img [src]="logoUrl" alt=""> }
+        <div><strong>{{ structure?.nom || 'Structure de santé' }}</strong>
+          @if (structure?.adresse || structure?.telephone) { <small>{{ structure?.adresse }}{{ structure?.adresse && structure?.telephone ? ' · ' : '' }}{{ structure?.telephone }}</small> }</div>
+      </header>
+      <div class="corps">
+        <div class="titre"><h1>Reçu d’analyse nº {{ analyse.id }}</h1>
+          <span class="ui-tag" [class.warning]="!analyse.estPaye">{{ analyse.estPaye ? 'Payée' : 'Non payée' }}</span></div>
+        <dl>
+          <div><dt>Patient</dt><dd>{{ analyse.patient.prenom }} {{ analyse.patient.nom }}</dd></div>
+          <div><dt>Analyse</dt><dd>{{ analyse.typeAnalyse.nom }}</dd></div>
+          @if (analyse.appareilUtilise) { <div><dt>Appareil</dt><dd>{{ analyse.appareilUtilise }}</dd></div> }
+          @if (analyse.dateAnalyse) { <div><dt>Date</dt><dd>{{ analyse.dateAnalyse | date:'dd/MM/yyyy' }}</dd></div> }
+        </dl>
+        <div class="total"><span>{{ analyse.estPaye ? 'Montant payé' : 'Montant à payer' }}</span>
+          <strong>{{ analyse.typeAnalyse.prix | number:'1.0-0' }} FCFA</strong></div>
+      </div>
+      @if (analyse.estPaye) {
+        <div class="pied">
+          @if (!structure) { <small class="aide">Renseignez les coordonnées officielles dans Paramètres de la structure pour imprimer.</small> }
+          <button class="ui-button primary" type="button" [disabled]="!structure" (click)="imprimerRecu()">
+            <mat-icon aria-hidden="true">print</mat-icon> Imprimer le reçu</button>
+        </div>
+      }
+    </article>
+  } @else {
+    <p class="ui-panel vide">Aucun reçu trouvé.</p>
+  }
+</main>

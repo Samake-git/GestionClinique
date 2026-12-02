@@ -124,5 +124,19 @@ export class AnalyseComponent implements OnInit {
   }
 
   imprimerRecu(analyse: Analyse): void { void this.router.navigate(['/recuAnalyse', analyse.id]); }
-  payementAnalyse(analyseId: number): void { void this.router.navigate(['/payer-analyse', analyseId]); }
+  /** Encaissement direct d'une analyse saisie hors visite, après confirmation du montant. */
+  payementAnalyse(analyse: Analyse): void {
+    if (this.encaissement) return;
+    this.confirmations.confirmer({titre: `Encaisser l’analyse nº ${analyse.id} ?`, bouton: 'Encaisser', icone: 'payments',
+      texte: `${(analyse.typeAnalyse?.prix ?? 0).toLocaleString('fr-FR')} FCFA · ${analyse.typeAnalyse?.nom ?? 'Analyse'} de ${analyse.patient?.prenom ?? ''} ${analyse.patient?.nom ?? ''}.`})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.encaissement = analyse.id;
+        this.analyses.payerAnalyse(analyse.id).pipe(finalize(() => this.encaissement = undefined)).subscribe({
+          next: () => { this.snackBar.open('Analyse encaissée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+          error: () => this.snackBar.open('Encaissement impossible. Réessayez.', 'Fermer', {duration: 5000}),
+        });
+      });
+  }
+  encaissement?: number;
 }

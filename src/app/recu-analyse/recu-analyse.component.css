@@ -1,50 +1,19 @@
-.recu-container {
-    max-width: 600px; /* Limite la largeur pour un meilleur focus */
-    margin: 20px auto; /* Centrer le contenu */
-    padding: 20px; /* Espacement interne */
-    border: 1px solid #e0e0e0; /* Bordure légère */
-    border-radius: 8px; /* Coins arrondis */
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); /* Ombre douce */
-    background-color: #ffffff; /* Couleur de fond */
-}
-
-.recu-title {
-    text-align: center; /* Centrer le titre */
-    color: #3f51b5; /* Couleur du titre */
-    margin-bottom: 20px; /* Espace en bas du titre */
-    font-size: 24px; /* Taille de police */
-}
-
-.recu-details {
-    margin-bottom: 20px; /* Espace en bas des détails */
-    font-size: 16px; /* Taille de police pour les détails */
-    line-height: 1.5; /* Espacement entre les lignes */
-}
-
-.recu-details strong {
-    color: #3f51b5; /* Couleur pour les étiquettes en gras */
-}
-
-.print-button {
-    display: block; /* Affichage en bloc pour centrer le bouton */
-    width: 100%; /* Prendre toute la largeur */
-    padding: 10px; /* Espacement interne */
-    background-color: #3f51b5; /* Couleur du bouton */
-    color: white; /* Couleur du texte */
-    border: none; /* Pas de bordure */
-    border-radius: 5px; /* Coins arrondis */
-    cursor: pointer; /* Curseur pointer */
-    font-size: 16px; /* Taille de police du bouton */
-    transition: background-color 0.3s ease; /* Transition pour l'effet hover */
-}
-
-.print-button:hover {
-    background-color: #303f9f; /* Couleur plus foncée au survol */
-}
-
-.no-receipt {
-    text-align: center; /* Centrer le message d'absence de reçu */
-    margin-top: 20px; /* Espacement au-dessus */
-    font-size: 18px; /* Taille de police du message */
-    color: #ff5722; /* Couleur d'alerte */
-}
+.recu { max-width: 34rem; margin: 0 auto; }
+.retour { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .8rem; color: var(--accent); font-weight: 600; text-decoration: none; }
+.carte { overflow: hidden; padding: 0; }
+.entete { display: flex; align-items: center; gap: .9rem; padding: 1.2rem 1.4rem; background: linear-gradient(135deg, var(--accent-soft), #fff); border-bottom: 1px dashed var(--line); }
+.entete img { width: 3rem; height: 3rem; object-fit: contain; border-radius: 10px; background: #fff; }
+.entete strong { display: block; font-size: 1.05rem; }
+.entete small { color: var(--muted); }
+.corps { padding: 1.2rem 1.4rem; display: grid; gap: 1rem; }
+.titre { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.titre h1 { margin: 0; font-size: 1.2rem; }
+dl { margin: 0; display: grid; gap: .55rem; }
+dl > div { display: flex; justify-content: space-between; gap: 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 600; text-align: right; }
+.total { display: flex; justify-content: space-between; align-items: baseline; padding-top: .9rem; border-top: 1px solid var(--line); }
+.total strong { font-size: 1.5rem; color: var(--accent); }
+.pied { display: flex; justify-content: flex-end; align-items: center; gap: .8rem; padding: 0 1.4rem 1.3rem; }
+.aide { color: var(--muted); }
+.vide { text-align: center; color: var(--muted); }

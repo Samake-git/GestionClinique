@@ -50,7 +50,7 @@
                       <a class="ui-button" [routerLink]="['/caisse', t.id]">Caisse</a>
                     }
                     @if (auth.hasPermission('CAISSE.READ') && auth.hasPermission('CAISSE.CREATE') && !t.patientAccueil && !t.estPaye) {
-                      <button class="ui-button ui-icone" type="button" (click)="payerTicket(t.id)" title="Encaisser"
+                      <button class="ui-button ui-icone" type="button" (click)="payerTicket(t)" [disabled]="!!encaissement" title="Encaisser"
                               [attr.aria-label]="'Encaisser le ticket nº ' + t.id"><mat-icon aria-hidden="true">payments</mat-icon></button>
                     }
                     @if (auth.hasPermission('CAISSE.READ') && t.estPaye) {
