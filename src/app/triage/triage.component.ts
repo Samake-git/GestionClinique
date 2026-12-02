@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, Input, OnInit } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ModaleComponent } from '../shared/modale.component';
 import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { FicheTriage, PrioriteTriage, RevisionTriage, TriageService } from '../service/triage.service';
@@ -9,7 +11,7 @@ import { FicheTriage, PrioriteTriage, RevisionTriage, TriageService } from '../s
 @Component({
   standalone: true,
   selector: 'app-triage',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent],
   templateUrl: './triage.component.html',
   styleUrl: './triage.component.css',
 })
@@ -22,6 +24,7 @@ export class TriageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   readonly priorites: Record<PrioriteTriage, string> = {ROUTINE: 'Routine', PRIORITAIRE: 'Prioritaire', URGENTE: 'Urgente'};
+  readonly ordrePriorites: PrioriteTriage[] = ['ROUTINE', 'PRIORITAIRE', 'URGENTE'];
   readonly form = this.fb.nonNullable.group({
     priorite: this.fb.nonNullable.control<PrioriteTriage | ''>('', Validators.required),
     temperature: new FormControl<number | null>(null),
@@ -62,23 +65,41 @@ export class TriageComponent implements OnInit {
     this.triages.consulter(this.numero).pipe(finalize(() => this.chargement = false)).subscribe({
       next: fiche => {
         this.fiche = fiche;
-        this.edition = !this.derniere && this.peutEcrire;
+        this.edition = false;
       },
       error: () => this.erreur = 'Impossible de charger le triage de ce ticket.',
     });
   }
 
+  /** Ouvre la saisie : première fiche, ou correction de la dernière version. */
   modifier(): void {
+    if (!this.peutEcrire) return;
     const revision = this.derniere;
-    if (!revision || !this.peutEcrire) return;
-    this.form.patchValue({...revision, observations: revision.observations ?? '', soins: revision.soins ?? '', motifCorrection: ''});
+    this.form.reset();
+    if (revision) {
+      this.form.patchValue({...revision, observations: revision.observations ?? '', soins: revision.soins ?? '', motifCorrection: ''});
+    }
+    this.form.controls.motifCorrection.setValidators(revision ? [Validators.required, Validators.maxLength(500)] : Validators.maxLength(500));
+    this.form.controls.motifCorrection.updateValueAndValidity();
     this.edition = true;
     this.erreur = '';
     this.confirmation = '';
   }
 
+  fermer(): void {
+    if (this.sauvegarde) return;
+    this.edition = false;
+    this.erreur = '';
+  }
+
   enregistrer(): void {
-    if (!this.peutEcrire || !this.edition || this.sauvegarde || !this.fiche || this.form.invalid) return;
+    if (!this.peutEcrire || !this.edition || this.sauvegarde || !this.fiche) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreur = this.form.controls.priorite.invalid ? 'Choisissez la priorité.'
+        : this.form.controls.motifCorrection.invalid ? 'Indiquez le motif de la correction.' : 'Vérifiez les mesures saisies.';
+      return;
+    }
     this.erreur = '';
     this.confirmation = '';
     const {priorite, ...valeurs} = this.form.getRawValue();
