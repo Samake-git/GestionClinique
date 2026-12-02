@@ -8,6 +8,8 @@ type StaffAccess = readonly Permission[] | 'ADMIN' | 'PLATEFORME';
 
 export const staffNavigation = [
   {path: 'plateforme', label: 'Structures et abonnements', icon: 'domain', access: 'PLATEFORME'},
+  {path: 'plateforme/facturation', label: 'Facturation des abonnements', icon: 'receipt_long', access: 'PLATEFORME'},
+  {path: 'abonnement', label: 'Mon abonnement', icon: 'workspace_premium', access: 'ADMIN'},
   {path: 'structure', label: 'Paramètres de la structure', icon: 'business', access: 'ADMIN'},
   {path: 'dashboard', label: 'Tableau de bord', icon: 'dashboard', access: []},
   {path: 'tickets', label: 'Accueil et tickets', icon: 'assignment', access: ['ACCUEIL.READ']},

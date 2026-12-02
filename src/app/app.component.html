@@ -28,7 +28,7 @@
               <h2>{{ group.label }}</h2>
               @for (item of group.items; track item.path) {
                 @if (canOpen(item)) {
-                  <a mat-list-item [routerLink]="['/', item.path]" routerLinkActive="active" ariaCurrentWhenActive="page"
+                  <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: item.path === 'plateforme'}" ariaCurrentWhenActive="page"
                      (click)="compact() && drawer.close()">
                     <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
                     <span matListItemTitle>{{ item.label }}</span>

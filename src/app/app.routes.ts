@@ -5,6 +5,8 @@ import { AccessUnavailableComponent, onlyWhenSignedOut, requireStaffAccess, staf
 const menuComponents = {
   plateforme: () => import('./structure/plateforme.component').then(module => module.PlateformeComponent),
   structure: () => import('./structure/structure.component').then(module => module.StructureComponent),
+  abonnement: () => import('./abonnement/abonnement.component').then(module => module.AbonnementComponent),
+  'plateforme/facturation': () => import('./abonnement/plateforme-facturation.component').then(module => module.PlateformeFacturationComponent),
   dashboard: () => import('./dashboard/dashboard.component').then(module => module.DashboardComponent),
   departement: () => import('./departement/departement.component').then(module => module.DepartementComponent),
   utilisateurs: () => import('./utilisateurs/utilisateurs.component').then(module => module.UtilisateursComponent),
@@ -24,8 +26,13 @@ const menuComponents = {
   patient: () => import('./patient/patient.component').then(module => module.PatientComponent),
 };
 
+const documentAbonnement = () => import('./abonnement/document-abonnement.component').then(module => module.DocumentAbonnementComponent);
+
 const staffRoutes: Routes = [
   ...staffNavigation.map(({path, access}) => ({path, loadComponent: menuComponents[path], data: {access}})),
+  {path: 'abonnement/factures/:id', loadComponent: documentAbonnement, data: {access: 'ADMIN', document: 'facture'}},
+  {path: 'abonnement/recus/:id', loadComponent: documentAbonnement, data: {access: 'ADMIN', document: 'recu'}},
+  {path: 'plateforme/facturation/:id', loadComponent: documentAbonnement, data: {access: 'PLATEFORME', source: 'plateforme', document: 'facture'}},
   {path: 'caisse/:ticketId', loadComponent: menuComponents.caisse, data: {access: ['CAISSE.READ']}},
   {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
   {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')

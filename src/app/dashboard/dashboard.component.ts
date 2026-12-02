@@ -1,3 +1,4 @@
+import { BandeauAbonnementComponent } from '../abonnement/bandeau-abonnement.component';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit } from '@angular/core';
@@ -28,7 +29,7 @@ interface Indicateur {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent],
+  imports: [CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent, BandeauAbonnementComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

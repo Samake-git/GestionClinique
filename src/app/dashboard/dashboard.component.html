@@ -10,6 +10,8 @@
     }
   </header>
 
+  <app-bandeau-abonnement />
+
   @if (indicateursVisibles.length) {
     <section class="metrics" aria-label="Indicateurs d’activité">
       @for (indicateur of indicateursVisibles; track indicateur.route) {
