@@ -1,90 +1,93 @@
 <main class="ui-page">
-  <header class="ui-heading"><div><h1>Consultations</h1><p>Consignez la visite du patient et accédez aux analyses demandées.</p></div></header>
-  <p *ngIf="ticketEnCours" role="status">Chargement du ticket…</p>
-  <p *ngIf="message" role="alert">{{ message }}</p>
-  <app-triage *ngIf="ticket && auth.hasPermission('TRIAGE.READ')" [ticketId]="ticket.id" [lectureSeule]="true" />
-  <h2 *ngIf="canEditConsultations">{{ selectedConsultation ? 'Modifier la consultation' : 'Ajouter une consultation' }}</h2>
+  <header class="ui-heading">
+    <div><h1>Consultations</h1><p>Consignez la visite du patient et accédez aux analyses demandées.</p></div>
+    @if (peutCreer) {
+      <button class="ui-button primary" type="button" (click)="nouvelle()" [disabled]="ticketEnCours">
+        <mat-icon aria-hidden="true">add</mat-icon> Nouvelle consultation</button>
+    }
+  </header>
 
-  <div class="form-container ui-panel" *ngIf="canEditConsultations">
-      <form [formGroup]="consultationForm" (ngSubmit)="onSubmit()">
-          <!-- Antécédent Field -->
-          <div class="form-group">
-              <label for="description">Antécédents</label>
-              <textarea id="description" formControlName="description" required></textarea>
-              <div *ngIf="consultationForm.get('description')?.invalid && consultationForm.get('description')?.touched">
-                  <small class="error">La description est requise.</small>
-              </div>
-          </div>
+  @if (ticketEnCours) { <p class="ui-info" role="status">Ouverture du ticket…</p> }
+  @if (message) { <p class="ui-alerte" role="alert">{{ message }}</p> }
 
-          <!-- Note Field -->
-          <div class="form-group">
-              <label for="note">Note de consultation</label>
-              <textarea id="note" formControlName="note" required></textarea>
-              <div *ngIf="consultationForm.get('note')?.invalid && consultationForm.get('note')?.touched">
-                  <small class="error">La note est requise.</small>
-              </div>
-          </div>
-
-          <!-- Patient Selection -->
-          <div class="form-group" *ngIf="!ticket && !selectedConsultation">
-              <label for="patientId">Patient</label>
-              <select id="patientId" formControlName="patientId" required>
-                  <option value="" disabled>Sélectionner un patient</option>
-                  <option *ngFor="let patient of patients" [value]="patient.id">{{ patient.nom }} {{ patient.prenom }}</option>
-              </select>
-              <div *ngIf="consultationForm.get('patientId')?.invalid && consultationForm.get('patientId')?.touched">
-                  <small class="error">Vous devez sélectionner un patient.</small>
-              </div>
-          </div>
-          <p *ngIf="ticket?.patientAccueil as patient">
-            Ticket nº {{ ticket?.id }} · {{ patient.prenom }} {{ patient.nom }}
-          </p>
-
-          <!-- Submit Button -->
-          <button class="ui-button primary" type="submit" [disabled]="consultationForm.invalid || enregistrement || ticketEnCours">
-              {{ selectedConsultation ? 'Modifier Consultation' : 'Ajouter Consultation' }}
-          </button>
-          <button class="ui-button" *ngIf="selectedConsultation || ticket" type="button" (click)="resetForm()">Annuler</button>
-      </form>
-  </div>
-
-  <h2>Liste des Consultations</h2>
-
-  <div class="table-container">
-      <app-table-pages #pagination [items]="consultations" label="Consultations">
-      <table mat-table [dataSource]="pagination.rows">
-          <!-- Description Column -->
-          <ng-container matColumnDef="description">
-              <th mat-header-cell *matHeaderCellDef>Description</th>
-              <td mat-cell *matCellDef="let consultation">{{ consultation.description }}</td>
-          </ng-container>
-
-          <!-- Note Column -->
-          <ng-container matColumnDef="note">
-              <th mat-header-cell *matHeaderCellDef>Note</th>
-              <td mat-cell *matCellDef="let consultation">{{ consultation.note }}</td>
-          </ng-container>
-
-          <!-- Actions Column -->
-          <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef>Actions</th>
-              <td mat-cell *matCellDef="let consultation">
-                  <a *ngIf="consultation.ticketId && auth.hasPermission('TRIAGE.READ')" mat-button [routerLink]="['/triage', consultation.ticketId]">Voir le triage</a>
-                  <a *ngIf="consultation.ticketId && auth.hasPermission('LABORATOIRE.READ')" mat-button
-                     [routerLink]="['/laboratoire/consultation', consultation.id]">Analyses de la visite</a>
-                  <button *ngIf="auth.hasPermission('CONSULTATIONS.UPDATE') && auth.hasPermission('PATIENTS.READ')" mat-icon-button color="primary" (click)="editConsultation(consultation)" aria-label="Modifier la consultation">
-                      <mat-icon>edit</mat-icon>
-                  </button>
-                  <button *ngIf="auth.hasPermission('CONSULTATIONS.DELETE')" mat-icon-button color="warn" (click)="deleteConsultation(consultation.id)" aria-label="Supprimer la consultation">
-                      <mat-icon>delete</mat-icon>
-                  </button>
-              </td>
-          </ng-container>
-
-          <!-- Table Rows -->
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-      </table>
+  <section class="ui-panel" aria-label="Liste des consultations">
+    <div class="ui-toolbar">
+      <label class="ui-field">Rechercher une consultation
+        <input class="ui-input" type="search" #filtre (input)="liste.filtrer(filtre.value)"
+               placeholder="Patient, antécédents, note ou nº">
+      </label>
+    </div>
+    @if (liste.premierChargement) { <p role="status">Chargement des consultations…</p> }
+    @if (liste.erreur) {
+      <p class="ui-alerte" role="alert">Impossible de charger les consultations.
+        <button class="ui-button" type="button" (click)="liste.charger()">Réessayer</button></p>
+    }
+    @if (!liste.premierChargement) {
+      <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
+        [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
+        label="Consultations"
+        [emptyLabel]="liste.recherche ? 'Aucune consultation ne correspond à « ' + liste.recherche + ' ».' : 'Aucune consultation enregistrée.'">
+        <table>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Date</th><th scope="col">Antécédents et note</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (c of pagination.rows; track c.id) {
+              <tr>
+                <td><span class="table-person">{{ c.patient.prenom }} {{ c.patient.nom }}</span>
+                  <span class="table-secondary">Consultation nº {{ c.id }}{{ c.ticketId ? ' · ticket nº ' + c.ticketId : '' }}</span></td>
+                <td>{{ c.dateCreation | date:'dd/MM/yyyy HH:mm' }}
+                  @if (c.medecin) { <span class="table-secondary">Dr {{ c.medecin.prenom }} {{ c.medecin.nom }}</span> }</td>
+                <td class="resume"><span class="ligne">{{ c.description }}</span><span class="table-secondary ligne">{{ c.note }}</span></td>
+                <td>
+                  <div class="table-actions">
+                    @if (c.ticketId && auth.hasPermission('TRIAGE.READ')) {
+                      <a class="ui-button" [routerLink]="['/triage', c.ticketId]">Triage</a>
+                    }
+                    @if (c.ticketId && auth.hasPermission('LABORATOIRE.READ')) {
+                      <a class="ui-button" [routerLink]="['/laboratoire/consultation', c.id]">Analyses</a>
+                    }
+                    @if (peutModifier) {
+                      <button class="ui-button ui-icone" type="button" (click)="modifier(c)" title="Modifier"
+                              [attr.aria-label]="'Modifier la consultation nº ' + c.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                    }
+                    @if (auth.hasPermission('CONSULTATIONS.DELETE')) {
+                      <button class="ui-button ui-icone danger" type="button" (click)="supprimer(c)" title="Supprimer"
+                              [disabled]="!!suppression" [attr.aria-label]="'Supprimer la consultation nº ' + c.id">
+                        <mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </app-table-pages>
-  </div>
+    }
+  </section>
 </main>
+
+<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier la consultation' : 'Nouvelle consultation'"
+  [sousTitre]="ticket ? 'Ticket nº ' + ticket.id + ' · visite en cours' : ''" icone="medical_services" largeur="44rem"
+  [occupee]="enregistrement" (fermee)="fermer()">
+  @if (ticket && auth.hasPermission('TRIAGE.READ')) {
+    <details class="triage"><summary>Constantes et triage du ticket</summary>
+      <app-triage [ticketId]="ticket.id" [lectureSeule]="true" /></details>
+  }
+  <form id="form-consultation" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+    <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection || !!ticket"
+                       (patientChange)="patient = $event" />
+    <label class="ui-field large">Antécédents
+      <textarea formControlName="description" maxlength="4000" placeholder="Antécédents médicaux, allergies, traitements en cours…"></textarea>
+      @if (form.controls.description.invalid && form.controls.description.touched) { <small class="erreur">Les antécédents sont requis.</small> }
+    </label>
+    <label class="ui-field large">Note de consultation
+      <textarea formControlName="note" maxlength="4000" placeholder="Motif, examen clinique, conclusion…"></textarea>
+      @if (form.controls.note.invalid && form.controls.note.touched) { <small class="erreur">La note est requise.</small> }
+    </label>
+  </form>
+  @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-consultation" [disabled]="enregistrement">
+      {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Enregistrer la consultation' }}</button>
+  </ng-container>
+</app-modale>

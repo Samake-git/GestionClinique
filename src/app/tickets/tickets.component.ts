@@ -1,318 +1,135 @@
-import { ConfirmationService } from '../shared/confirmation.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
-// tickets.component.ts
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { AuthService } from '../service/auth.service';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialogActions, MatDialogContent } from '@angular/material/dialog';
-import { MatFormField, MatFormFieldModule } from '@angular/material/form-field';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { finalize, map } from 'rxjs';
+import { MotifConsultation } from '../interfaces/motifconsultation.model';
+import { Ticket } from '../interfaces/ticket.model';
+import { AuthService } from '../service/auth.service';
 import { MotifConsultationService } from '../service/motifconsultation.service';
 import { TicketService } from '../service/ticket.service';
-import { MotifConsultation } from '../interfaces/motifconsultation.model';
-import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
-import { finalize } from 'rxjs';
-import { MatNativeDateModule, MatOption } from '@angular/material/core';
-import { MatSelect } from '@angular/material/select';
-import { Router, RouterLink } from '@angular/router';
-
+import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ListePaginee } from '../shared/liste-paginee';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
 
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [TablePagesComponent,
-    CommonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatSelect,
-    MatDialogActions,
-    MatDialogContent,
-    MatOption,
-    ReactiveFormsModule,
-    RouterLink,
-
-  ],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './tickets.component.html',
-  styleUrls: ['./tickets.component.css']
+  styleUrls: ['./tickets.component.css'],
 })
 export class TicketsComponent implements OnInit {
-  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
-  motifConsultationForm: FormGroup;
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly ticketService = inject(TicketService);
+  private readonly motifs = inject(MotifConsultationService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+
+  readonly liste = new ListePaginee<Ticket>((q, page, taille) => this.ticketService.getTicketsPage(q, page, taille), inject(DestroyRef));
+  /** Recherche de patient de l'accueil (droits ACCUEIL, sans l'annuaire complet des patients). */
+  readonly sourcePatients = (terme: string) => this.ticketService.rechercherPatients(terme).pipe(map(p => p.slice(0, 8)));
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    description: ['', [Validators.required, Validators.maxLength(255)]],
+    tel: ['', [Validators.required, Validators.maxLength(30)]],
+    motifConsultationId: [0, Validators.min(1)],
+  });
+
   motifConsultation: MotifConsultation[] = [];
-  ticketForm: FormGroup;
-  tickets: Ticket[] = [];
-  ticketsVisibles: Ticket[] = [];
-  filtreTickets = '';
-  formulaireOuvert = false;
-  chargementTickets = true;
-  erreurTickets = false;
-  selectedTicket: Ticket | null = null;
-  isEditMode = false;
-  patientChoisi: PatientAccueil | null = null;
-  patientsTrouves: PatientAccueil[] = [];
-  recherchePatient = '';
-  messageRecherche = '';
-  rechercheEnCours = false;
+  modaleOuverte = false;
+  selection: Ticket | null = null;
+  patient: PatientChoisi | null = null;
   enregistrement = false;
-
-  chercherPatient(): void {
-    const recherche = this.recherchePatient.trim();
-    if (recherche.length < 2 || this.rechercheEnCours) return;
-    this.patientsTrouves = [];
-    this.messageRecherche = '';
-    this.rechercheEnCours = true;
-    this.ticketService.rechercherPatients(recherche)
-      .pipe(finalize(() => this.rechercheEnCours = false))
-      .subscribe({
-        next: patients => {
-          if (this.recherchePatient.trim() !== recherche || this.patientChoisi) return;
-          this.patientsTrouves = patients;
-          this.messageRecherche = patients.length ? '' : 'Aucun patient trouvé. Vérifiez le nom ou créez sa fiche.';
-        },
-        error: () => this.messageRecherche = 'La recherche a échoué. Réessayez.',
-      });
-  }
-
-  choisirPatient(patient: PatientAccueil): void {
-    this.patientChoisi = patient;
-    this.patientsTrouves = [];
-    this.messageRecherche = '';
-    if (patient.phone) this.ticketForm.patchValue({tel: patient.phone});
-  }
-
-  ouvrirConsultation(ticket: Ticket): void {
-    void this.router.navigate(['/consultation'], {queryParams: {ticket: ticket.id}});
-  }
-
-  ouvrirTriage(ticket: Ticket): void {
-    void this.router.navigate(['/triage', ticket.id]);
-  }
-
-  constructor(
-    private fb: FormBuilder,
-    private motifConsultationService: MotifConsultationService,
-    private ticketService: TicketService,
-    private snackBar: MatSnackBar,
-    private cdr: ChangeDetectorRef,
-    private router: Router
-  ) {
-    // Initialisation des formulaires
-    this.motifConsultationForm = this.fb.group({
-      nom: ['', Validators.required],
-      description: [''],
-      prix: ['', [Validators.required, Validators.min(0)]],
-    });
-      this.ticketForm = this.fb.group({
-      description: ['', Validators.required],
-      tel: ['', Validators.required],
-      motifConsultationId: [null, Validators.required],
-      });
-  }
+  suppression?: number;
+  erreurFormulaire = '';
 
   ngOnInit(): void {
     if (this.auth.hasPermission('ACCUEIL.CREATE') || this.auth.hasPermission('ACCUEIL.UPDATE')) {
-      this.loadMotifConsultations();
+      this.motifs.getAllmotifconsultations().subscribe({next: data => this.motifConsultation = data});
     }
-    this.loadTickets();
+    this.liste.charger();
   }
 
-
-  loadMotifConsultations(): void {
-    this.motifConsultationService.getAllmotifconsultations().subscribe(
-      (data) => {
-        this.motifConsultation = data;
-      },
-      (error) => {
-        console.error('Erreur lors de la récupération des motifs de consultation', error);
-      }
-    );
+  nouveau(): void {
+    this.selection = null;
+    this.patient = null;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    this.modaleOuverte = true;
   }
 
-  loadTickets(): void {
-    this.chargementTickets = true;
-    this.erreurTickets = false;
-    this.ticketService.getAllTickets().pipe(finalize(() => this.chargementTickets = false)).subscribe({
-      next: data => {
-        this.tickets = data;
-        this.filtrerTickets(this.filtreTickets);
-      },
-      error: () => this.erreurTickets = true,
-    });
+  modifier(ticket: Ticket): void {
+    this.nouveau();
+    this.selection = ticket;
+    this.patient = ticket.patientAccueil ?? null;
+    this.form.setValue({description: ticket.description ?? '', tel: ticket.tel ?? '', motifConsultationId: ticket.motifConsultation?.id ?? 0});
   }
 
-  filtrerTickets(saisie: string): void {
-    this.filtreTickets = saisie;
-    const terme = saisie.trim().toLocaleLowerCase('fr');
-    this.ticketsVisibles = this.tickets.filter(ticket =>
-      [ticket.id, ticket.patientAccueil?.prenom, ticket.patientAccueil?.nom, ticket.tel, ticket.description]
-        .join(' ').toLocaleLowerCase('fr').includes(terme));
+  choisirPatient(patient: PatientChoisi | null): void {
+    this.patient = patient;
+    if (patient?.phone && !this.form.controls.tel.value) this.form.patchValue({tel: patient.phone});
   }
 
-  // Méthode pour ajouter ou modifier selon le mode
-  onSubmitTicket(): void {
+  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
+
+  enregistrer(): void {
     if (this.enregistrement) return;
-    if (!this.auth.hasPermission(this.isEditMode ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
-    if (!this.isEditMode && !this.patientChoisi) {
-      this.snackBar.open('Sélectionnez un patient avant de créer le ticket.', 'Fermer', {duration: 3500});
+    if (!this.auth.hasPermission(this.selection ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
+    if (!this.selection && !this.patient) { this.erreurFormulaire = 'Choisissez le patient avant de créer le ticket.'; return; }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = 'Renseignez la description, le téléphone et le motif.';
       return;
     }
-    if (this.ticketForm.valid) {
-      if (this.isEditMode) {
-        this.updateTicket();
-      } else {
-        this.createTicket();
-      }
-    } else {
-      this.snackBar.open('Veuillez remplir tous les champs requis.', 'Fermer', {
-        duration: 3000,
-      });
-    }
-  }
-
-  createTicket(): void {
-    const selectedMotif = this.motifConsultation.find(m => m.id === this.ticketForm.value.motifConsultationId);
-  
-    const ticketData: Ticket = {
-      id: 0,
-      patientId: this.patientChoisi?.id,
-      description: this.ticketForm.value.description,
-      tel: this.ticketForm.value.tel,
-      motifConsultation: {
-        id: selectedMotif?.id || 0, // Assurez-vous d'utiliser l'ID valide
-        prix: selectedMotif?.prix || 0, // Assurez-vous d'utiliser le prix valide
-        description: selectedMotif?.description || '', // Assurez-vous d'utiliser la description valide
-        nom: selectedMotif?.nom || '' // Assurez-vous d'utiliser le nom valide
-      }
+    const valeurs = this.form.getRawValue();
+    const motif = this.motifConsultation.find(m => m.id === Number(valeurs.motifConsultationId));
+    const corps: Ticket = {
+      id: this.selection?.id ?? 0,
+      patientId: this.patient?.id,
+      description: valeurs.description,
+      tel: valeurs.tel,
+      etat: this.selection ? this.selection.etat || 'Attente' : undefined,
+      motifConsultation: {id: motif?.id ?? 0, prix: motif?.prix ?? 0, description: motif?.description ?? '', nom: motif?.nom ?? ''},
     };
-  
+    const modification = !!this.selection;
+    this.erreurFormulaire = '';
     this.enregistrement = true;
-    this.ticketService.createTicket(ticketData).pipe(finalize(() => this.enregistrement = false)).subscribe(
-      () => {
-        this.snackBar.open('Ticket ajouté avec succès', 'Fermer', {
-          duration: 3000,
-        });
-        this.loadTickets();
-        this.resetForm();
-      },
-      (error) => {
-        this.snackBar.open(typeof error.error === 'string' ? error.error : 'Impossible de créer le ticket.', 'Fermer', {
-          duration: 3000,
-        });
-      }
-    );
+    (modification ? this.ticketService.updateTicket(corps) : this.ticketService.createTicket(corps))
+      .pipe(finalize(() => this.enregistrement = false)).subscribe({
+        next: () => {
+          this.modaleOuverte = false;
+          this.snackBar.open(modification ? 'Ticket modifié.' : 'Ticket créé.', 'Fermer', {duration: 3000});
+          this.liste.charger();
+        },
+        error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error
+          ? erreur.error : modification ? 'Impossible de modifier le ticket.' : 'Impossible de créer le ticket.',
+      });
   }
 
-  editTicket(ticket: Ticket): void {
-    this.resetForm();
-    this.patientChoisi = ticket.patientAccueil ?? null;
-    this.selectedTicket = ticket;
-    this.isEditMode = true;  // Active bien le mode édition
-    this.formulaireOuvert = true;
-
-    // Remplir le formulaire avec les données du ticket sélectionné
-    this.ticketForm.patchValue({
-      description: ticket.description,
-      tel: ticket.tel,
-      motifConsultationId: ticket.motifConsultation.id
+  supprimer(ticket: Ticket): void {
+    if (this.suppression) return;
+    this.confirmations.confirmer({titre: `Supprimer le ticket nº ${ticket.id} ?`, bouton: 'Supprimer', danger: true,
+      texte: 'Le ticket sera retiré de la file d’accueil définitivement.'}).subscribe(ok => {
+      if (!ok) return;
+      this.suppression = ticket.id;
+      this.ticketService.deleteTicket(ticket.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+        next: () => { this.snackBar.open('Ticket supprimé.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+        error: erreur => this.snackBar.open(typeof erreur.error === 'string' && erreur.error ? erreur.error
+          : 'Impossible de supprimer ce ticket.', 'Fermer', {duration: 5000}),
+      });
     });
   }
 
+  etat(ticket: Ticket): string { return ticket.etat === 'Traiter' ? 'Traité' : ticket.etat || 'En attente'; }
 
-  updateTicket(): void {
-    if (this.selectedTicket) {
-      const selectedMotif = this.motifConsultation.find(m => m.id === this.ticketForm.value.motifConsultationId);
-  
-      const updatedTicket: Ticket = {
-        id: this.selectedTicket.id,
-        patientId: this.patientChoisi?.id,
-        description: this.ticketForm.value.description,
-        tel: this.ticketForm.value.tel,
-        etat: this.selectedTicket.etat || 'Attente',  // Garder l'état actuel
-        motifConsultation: {
-          id: selectedMotif?.id || 0, // Assurez-vous d'utiliser l'ID valide
-          prix: selectedMotif?.prix || 0, // Assurez-vous d'utiliser le prix valide
-          description: selectedMotif?.description || '', // Assurez-vous d'utiliser la description valide
-          nom: selectedMotif?.nom || '' // Assurez-vous d'utiliser le nom valide
-        }
-      };
-  
-      this.enregistrement = true;
-      this.ticketService.updateTicket(updatedTicket).pipe(finalize(() => this.enregistrement = false)).subscribe(
-        () => {
-          this.snackBar.open('Ticket modifié avec succès', 'Fermer', {
-            duration: 3000,
-          });
-          this.loadTickets();  // Recharger la liste des tickets
-          this.resetForm();  // Réinitialiser le formulaire après soumission
-        },
-        (error) => {
-          console.error('Erreur lors de la modification du ticket : ', error);
-          this.snackBar.open(typeof error.error === 'string' ? error.error : 'Impossible de modifier le ticket.', 'Fermer', {
-            duration: 3000,
-          });
-        }
-      );
-    }
-  }
-
-
-
-  deleteTicket(id: number): void {
-    this.confirmations.confirmer({titre: 'Supprimer ce ticket ?', texte: 'Le ticket sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
-      .subscribe(ok => {
-        if (!ok) return;
-        this.ticketService.deleteTicket(id).subscribe(
-        () => {
-          this.snackBar.open('Ticket supprimé avec succès', 'Fermer', {
-            duration: 3000,
-          });
-          this.loadTickets();
-          this.cdr.detectChanges(); // Force la détection des changements ici
-        },
-        (error) => {
-          this.snackBar.open(`Erreur lors de la suppression: ${error.message || error}`, 'Fermer', {
-            duration: 3000,
-          });
-        }
-      );
-      });
-  }
-
-  resetForm(): void {
-    this.patientChoisi = null;
-    this.patientsTrouves = [];
-    this.recherchePatient = '';
-    this.messageRecherche = '';
-    this.isEditMode = false; // Sort du mode édition
-    this.formulaireOuvert = false;
-    this.selectedTicket = null;
-    this.ticketForm.reset(); // Réinitialise le formulaire
-  }
-
-  onMotifConsultationChange(event: any): void {
-    this.ticketForm.get('motifConsultationId')?.setValue(event.value);
-  }
-
-  payerTicket(ticketId: number): void {
-    // Rediriger vers le composant de paiement avec l'ID du ticket
-    this.router.navigate(['/payer-ticket', ticketId]);
-  }
-
-  imprimerRecu(ticket: any) {
-    // Remplacez 'recu' par le chemin vers votre route de reçu
-    this.router.navigate(['/recu', ticket.id]); // Redirige vers le reçu du ticket
-  }
-
+  ouvrirConsultation(ticket: Ticket): void { void this.router.navigate(['/consultation'], {queryParams: {ticket: ticket.id}}); }
+  ouvrirTriage(ticket: Ticket): void { void this.router.navigate(['/triage', ticket.id]); }
+  payerTicket(ticketId: number): void { void this.router.navigate(['/payer-ticket', ticketId]); }
+  imprimerRecu(ticket: Ticket): void { void this.router.navigate(['/recu', ticket.id]); }
 }

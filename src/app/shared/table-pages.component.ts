@@ -47,6 +47,8 @@ export class TablePagesComponent<T> implements OnChanges {
   /** Nombre total de lignes côté serveur ; active le mode serveur. */
   @Input() total: number | null = null;
   @Input() size = 10;
+  /** Mode serveur : page affichée, quand l'écran la change lui-même (recherche, suppression de la dernière ligne). */
+  @Input() numeroPage: number | null = null;
   @Output() pageChange = new EventEmitter<DemandePage>();
   page = 0;
   rows: T[] = [];
@@ -57,7 +59,11 @@ export class TablePagesComponent<T> implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['filterKey'] && !changes['filterKey'].firstChange) this.page = 0;
-    if (this.serveur) { this.rows = [...this.items]; return; }
+    if (this.serveur) {
+      if (this.numeroPage !== null) this.page = this.numeroPage;
+      this.rows = [...this.items];
+      return;
+    }
     this.go(Math.min(this.page, Math.max(0, Math.ceil(this.items.length / this.size) - 1)));
   }
 

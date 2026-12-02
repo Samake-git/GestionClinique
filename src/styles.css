@@ -20,10 +20,10 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 .workspace-content :where(.main-container, .table-container) { max-width: 100%; min-width: 0; }
 .app-nav .mat-drawer-inner-container { scrollbar-width: thin; scrollbar-color: #617d76 var(--nav); }
 .workspace-content { scrollbar-width: thin; scrollbar-color: #8ba39f var(--canvas); }
-.workspace-content :where(a:not(.ui-button)) { text-underline-offset: .2em; }
-.workspace-content :where(h1, h2, h3) { color: var(--ink); }
-.workspace-content :where(form label) { color: var(--ink); }
-.workspace-content :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea),
+:is(.workspace-content, app-modale) :where(a:not(.ui-button)) { text-underline-offset: .2em; }
+:is(.workspace-content, app-modale) :where(h1, h2, h3) { color: var(--ink); }
+:is(.workspace-content, app-modale) :where(form label) { color: var(--ink); }
+:is(.workspace-content, app-modale) :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea),
 .ui-input, .page-controls select {
   padding: .65rem .8rem; border: 1px solid var(--control-line); border-radius: 9px; min-height: 44px; max-width: 100%;
   background: #fff; color: var(--ink); font: inherit;
@@ -53,7 +53,7 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 app-table-pages { display: block; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .data-table-scroll table { border-collapse: collapse; width: 100%; min-width: 100%; color: var(--ink); text-align: left; }
 .data-table-scroll :where(th, td), .data-table-scroll table :is(.mat-mdc-header-cell, .mat-mdc-cell) {
-  padding: .75rem .9rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere;
+  padding: .75rem .9rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: break-word;
 }
 .data-table-scroll table :is(th, .mat-mdc-header-cell) { background: #eef4f2; color: #36524e; font-size: .82rem; font-weight: 700; }
 .data-table-scroll table :is(tbody tr, .mat-mdc-row):nth-child(even) { background: #f8fbfa; }
@@ -66,7 +66,7 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .page-controls label, .page-buttons { display: flex; align-items: center; gap: .4rem; }
 .page-controls select { min-height: 40px; padding: .4rem; }
 .page-buttons button { padding: .35rem; min-width: 42px; }
-.ui-tag { display: inline-block; border-radius: 100px; padding: .28rem .65rem; background: var(--accent-soft); color: #14564e; font-size: .8rem; font-weight: 700; }
+.ui-tag { display: inline-block; white-space: nowrap; border-radius: 100px; padding: .28rem .65rem; background: var(--accent-soft); color: #14564e; font-size: .8rem; font-weight: 700; }
 .ui-tag.neutral { background: #ebefee; color: #425c58; }
 .ui-tag.warning { background: #fff0d5; color: #754800; }
 .permission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
@@ -90,3 +90,15 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 /* Fenêtres de confirmation (ConfirmationService) */
 .keneyaso-confirmation .mat-mdc-dialog-surface { border-radius: 20px; box-shadow: 0 28px 70px #0b2b2950; }
 .keneyaso-voile { background: #0b2422a0 !important; backdrop-filter: blur(3px); }
+
+/* Formulaires en fenêtre modale et listes paginées */
+.ui-field textarea { width: 100%; min-height: 6.5rem; resize: vertical; }
+.ui-field small.erreur, .ui-erreur-champ { color: #9b2836; font-weight: 500; }
+.ui-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .9rem 1rem; }
+.ui-grille > .large { grid-column: 1 / -1; }
+.ui-alerte { margin: 0; padding: .7rem .95rem; border-radius: 11px; border: 1px solid #f1c4cb; background: #fdeef0; color: #8f2131; }
+.ui-info { margin: 0; padding: .7rem .95rem; border-radius: 11px; border: 1px solid #c7e6dc; background: var(--accent-soft); color: #0d4c44; }
+.ui-icone { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border-radius: 10px; }
+.ui-icone.danger:not(:disabled):hover { background: #fdeef0; }
+app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
+.data-table-scroll table thead th { white-space: nowrap; }

@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
 import { Patient } from '../interfaces/patient.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root'
@@ -36,6 +37,11 @@ export class PrescriptionService {
   // Créer une prescription
   createPrescription(prescription: any): Observable<Prescription> {
     return this.http.post<Prescription>(`${this.apiUrl}/ajouter`, prescription, { headers: this.getAuthHeaders() });
+  }
+
+  /** Une page de prescriptions, filtrée côté serveur. */
+  getPrescriptionsPage(q: string, page: number, taille: number): Observable<PageResultat<Prescription>> {
+    return this.http.get<PageResultat<Prescription>>(`${this.apiUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   // Récupérer toutes les prescriptions

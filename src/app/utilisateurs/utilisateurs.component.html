@@ -8,18 +8,21 @@
   <section class="ui-panel" aria-label="Annuaire du personnel">
     <div class="ui-toolbar">
       <label class="ui-field">Rechercher dans le personnel
-        <input type="search" [ngModel]="recherche" (ngModelChange)="filtrer($event)" placeholder="Nom, e-mail ou département">
+        <input class="ui-input" type="search" #filtre (input)="liste.filtrer(filtre.value)" placeholder="Nom, e-mail, rôle ou département">
       </label>
       <a class="ui-button" routerLink="/droits-acces">Droits d’accès</a>
       <a class="ui-button" routerLink="/role">Gérer les rôles</a>
     </div>
-    @if (chargement) { <p role="status">Chargement des comptes…</p> }
-    @if (erreur) {
-      <p role="alert">{{ erreur }}</p>
-      <button class="ui-button" type="button" (click)="charger()">Actualiser la liste</button>
+    @if (liste.premierChargement) { <p role="status">Chargement des comptes…</p> }
+    @if (erreur || liste.erreur) {
+      <p class="ui-alerte" role="alert">{{ erreur || 'Impossible de charger les comptes.' }}
+        <button class="ui-button" type="button" (click)="liste.charger()">Actualiser la liste</button></p>
     }
-    @if (!chargement) {
-      <app-table-pages #pagination [items]="visibles" [filterKey]="recherche" label="Comptes du personnel">
+    @if (!liste.premierChargement) {
+      <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
+        [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
+        label="Comptes du personnel"
+        [emptyLabel]="liste.recherche ? 'Aucun compte ne correspond à « ' + liste.recherche + ' ».' : 'Aucun compte du personnel.'">
         <table>
           <thead><tr><th scope="col">Personne</th><th scope="col">Rôle et département</th><th scope="col">Mode d’accès</th><th scope="col">Actions</th></tr></thead>
           <tbody>

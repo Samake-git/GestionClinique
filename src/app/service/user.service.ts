@@ -6,6 +6,7 @@ import { RoleType } from '../interfaces/user';
 import { Utilisateur } from '../interfaces/Utilisateur';
 import { Utilisateurs } from '../interfaces/personnels.model';
 import { Permission } from '../interfaces/permission.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root',
@@ -53,6 +54,11 @@ export class UserService {
     return this.http.post<Utilisateurs>(`${this.baseUrl}/ajouter`, this.userFormData(utilisateur, file), {
       headers: this.getAuthHeaders(),
     });
+  }
+
+  /** Une page de l'annuaire du personnel, filtrée côté serveur. */
+  getUsersPage(q: string, page: number, taille: number): Observable<PageResultat<Utilisateurs>> {
+    return this.http.get<PageResultat<Utilisateurs>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   getUsers(): Observable<Utilisateurs[]> {

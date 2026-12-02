@@ -1,78 +1,64 @@
-import { ConfirmationService } from '../shared/confirmation.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
-import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { AuthService } from '../service/auth.service';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
 import { Consultation } from '../interfaces/consultation.model';
-import { ConsultationService } from '../service/consultation.service';
-import { Patient } from '../interfaces/patient.model';
 import { Ticket } from '../interfaces/ticket.model';
+import { AuthService } from '../service/auth.service';
+import { ConsultationService } from '../service/consultation.service';
 import { TicketService } from '../service/ticket.service';
+import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ListePaginee } from '../shared/liste-paginee';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
 import { TriageComponent } from '../triage/triage.component';
-
-
-
 
 @Component({
   selector: 'app-consultation',
   standalone: true,
-  imports: [TablePagesComponent, CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    RouterLink,
-    TriageComponent,
-   ],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent,
+    ChoixPatientComponent, TriageComponent],
   templateUrl: './consultation.component.html',
-  styleUrl: './consultation.component.css'
+  styleUrl: './consultation.component.css',
 })
-export class ConsultationComponent {
-  private readonly confirmations = inject(ConfirmationService);
+export class ConsultationComponent implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly consultations = inject(ConsultationService);
+  private readonly tickets = inject(TicketService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly tickets = inject(TicketService);
+  private readonly snackBar = inject(MatSnackBar);
+
+  readonly liste = new ListePaginee<Consultation>(
+    (q, page, taille) => this.consultations.getConsultationsPage(q, page, taille), inject(DestroyRef));
+
+  readonly form = inject(FormBuilder).nonNullable.group({
+    description: ['', [Validators.required, Validators.maxLength(4000)]],
+    note: ['', [Validators.required, Validators.maxLength(4000)]],
+  });
+
+  modaleOuverte = false;
+  selection: Consultation | null = null;
+  patient: PatientChoisi | null = null;
   ticket: Ticket | null = null;
   ticketEnCours = false;
   enregistrement = false;
+  suppression?: number;
+  erreurFormulaire = '';
   message = '';
 
-  consultationForm: FormGroup;
-  patients: Patient[] = []; 
-  consultations: Consultation[] = []; 
-  displayedColumns: string[] = ['description', 'note', 'actions'];
-  selectedConsultation: Consultation | null = null; 
-
-  get canEditConsultations(): boolean {
-    if (this.selectedConsultation) return this.auth.hasPermission('CONSULTATIONS.UPDATE');
-    return (this.ticket?.patientAccueil != null || this.auth.hasPermission('PATIENTS.READ'))
-      && this.auth.hasPermission('CONSULTATIONS.CREATE');
+  get peutCreer(): boolean {
+    return this.auth.hasPermission('CONSULTATIONS.CREATE') && this.auth.hasPermission('PATIENTS.READ');
   }
+  get peutModifier(): boolean { return this.auth.hasPermission('CONSULTATIONS.UPDATE'); }
 
-  constructor(
-    private fb: FormBuilder,
-    private consultationService: ConsultationService,
-
-  ) {
-    this.consultationForm = this.fb.group({
-      description: ['', Validators.required],
-      note: ['', Validators.required],
-      patientId: ['', Validators.required]
-    });
-  }
-
-  ngOnInit() {
+  ngOnInit(): void {
+    this.liste.charger();
     const ticketId = Number(this.route.snapshot.queryParamMap.get('ticket'));
     if (Number.isSafeInteger(ticketId) && ticketId > 0
       && this.auth.hasPermission('ACCUEIL.READ') && this.auth.hasPermission('CONSULTATIONS.CREATE')) {
@@ -83,129 +69,88 @@ export class ConsultationComponent {
             this.message = 'Ce ticket doit être associé à un patient et encore ouvert.';
             return;
           }
+          this.nouvelle();
           this.ticket = ticket;
-          this.consultationForm.patchValue({patientId: ticket.patientAccueil.id});
+          this.patient = ticket.patientAccueil;
         },
         error: () => this.message = 'Impossible d’ouvrir ce ticket.',
       });
     }
-    if (this.auth.hasPermission('PATIENTS.READ')
-      && (this.auth.hasPermission('CONSULTATIONS.CREATE') || this.auth.hasPermission('CONSULTATIONS.UPDATE'))) {
-      this.loadPatients();
-    }
-    this.loadConsultations();
-    
   }
 
-  loadPatients() {
-    this.consultationService.getAllPatients().subscribe({
-      next: (data) => {
-        this.patients = data;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des patients:', error);
-      }
-    });
-  }
-
-
-  loadConsultations() {
-    this.consultationService.getAllConsultations().subscribe({
-      next: (data) => {
-        this.consultations = data;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des consultations:', error);
-      }
-    });
-  }
-
-
-
-onSubmit() {
-  if (!this.enregistrement && !this.ticketEnCours && this.canEditConsultations && this.consultationForm.valid) {
-      this.message = '';
-      this.enregistrement = true;
-      const consultationRequest: Consultation = {
-          id: this.selectedConsultation ? this.selectedConsultation.id : 0, // Utilisez l'ID de la sélection
-          ticketId: this.ticket?.id,
-          patient: { id: this.consultationForm.value.patientId, nom: '', prenom: '' }, // Remplacez par les valeurs appropriées
-          description: this.consultationForm.value.description,
-          note: this.consultationForm.value.note,
-          dateCreation: new Date().toISOString() // ou toute autre valeur par défaut
-          // Assurez-vous d'ajouter d'autres propriétés requises ici
-      };
-
-      if (this.selectedConsultation) {
-          this.consultationService
-              .modifierConsultation(this.selectedConsultation.id, consultationRequest)
-              .pipe(finalize(() => this.enregistrement = false))
-              .subscribe({
-                  next: () => {
-                      alert('Consultation modifiée avec succès!');
-                      this.resetForm();
-                      this.loadConsultations();
-                  },
-                  error: () => {
-                      alert('Erreur lors de la modification de la consultation.');
-                  }
-              });
-      } else {
-          this.consultationService
-              .ajouterConsultation(consultationRequest)
-              .pipe(finalize(() => this.enregistrement = false))
-              .subscribe({
-                  next: () => {
-                      alert('Consultation ajoutée avec succès!');
-                      this.resetForm();
-                      this.loadConsultations();
-                  },
-                  error: error => {
-                      this.message = error.status === 409
-                        ? 'Le ticket a changé ou a déjà été traité. Vérifiez la file d’accueil.'
-                        : 'Impossible d’enregistrer la consultation.';
-                  }
-              });
-      }
-  }
-}
-
-resetForm() {
-  this.consultationForm.reset();
-  if (this.ticket || this.route.snapshot.queryParamMap.has('ticket')) {
+  nouvelle(): void {
+    this.selection = null;
     this.ticket = null;
-    void this.router.navigate([], {queryParams: {ticket: null}, queryParamsHandling: 'merge', replaceUrl: true});
+    this.patient = null;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    this.modaleOuverte = true;
   }
-  this.selectedConsultation = null; // Réinitialiser l'ID
-}
 
+  modifier(consultation: Consultation): void {
+    this.nouvelle();
+    this.selection = consultation;
+    this.patient = consultation.patient;
+    this.form.setValue({description: consultation.description ?? '', note: consultation.note ?? ''});
+  }
 
-editConsultation(consultation: Consultation) {
-  this.resetForm();
-  this.selectedConsultation = consultation; 
-  this.consultationForm.patchValue({
-      description: consultation.description,
-      note: consultation.note,
-      patientId: consultation.patient?.id ?? 0
-  });
-}
+  fermer(): void {
+    if (this.enregistrement) return;
+    this.modaleOuverte = false;
+    if (this.route.snapshot.queryParamMap.has('ticket')) {
+      void this.router.navigate([], {queryParams: {ticket: null}, queryParamsHandling: 'merge', replaceUrl: true});
+    }
+    this.ticket = null;
+  }
 
-deleteConsultation(id: number) {
-  console.log('Suppression de la consultation avec ID:', id);
-  this.confirmations.confirmer({titre: 'Supprimer cette consultation ?', texte: 'La consultation et ses informations seront supprimées définitivement.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (this.form.invalid || !this.patient) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = this.patient ? 'Renseignez les antécédents et la note.' : 'Choisissez le patient.';
+      return;
+    }
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    const {description, note} = this.form.getRawValue();
+    const corps: Consultation = {
+      id: this.selection?.id ?? 0,
+      ticketId: this.ticket?.id,
+      patient: {id: this.patient.id, nom: this.patient.nom, prenom: this.patient.prenom},
+      description, note,
+      dateCreation: this.selection?.dateCreation ?? new Date().toISOString(),
+    };
+    const requete = this.selection
+      ? this.consultations.modifierConsultation(this.selection.id, corps)
+      : this.consultations.ajouterConsultation(corps);
+    const modification = !!this.selection;
+    requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: () => {
+        this.enregistrement = false;
+        this.fermer();
+        this.snackBar.open(modification ? 'Consultation modifiée.' : 'Consultation enregistrée.', 'Fermer', {duration: 3000});
+        this.liste.charger();
+      },
+      error: erreur => this.erreurFormulaire = erreur.status === 409
+        ? 'Le ticket a changé ou a déjà été traité. Vérifiez la file d’accueil.'
+        : 'Impossible d’enregistrer la consultation. Réessayez.',
+    });
+  }
+
+  supprimer(consultation: Consultation): void {
+    if (this.suppression) return;
+    this.confirmations.confirmer({
+      titre: 'Supprimer cette consultation ?', bouton: 'Supprimer', danger: true,
+      texte: `La consultation de ${consultation.patient?.prenom ?? ''} ${consultation.patient?.nom ?? ''} sera supprimée définitivement.`,
+    }).subscribe(ok => {
       if (!ok) return;
-      this.consultationService.supprimerConsultation(id).subscribe({
-          next: () => {
-              // Mettre à jour la liste localement
-              this.loadConsultations();
-          },
-          error: (error) => {
-              console.error('Erreur lors de la suppression de la consultation:', error);
-              alert('Erreur lors de la suppression de la consultation.');
-          }
+      this.suppression = consultation.id;
+      this.consultations.supprimerConsultation(consultation.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+        next: () => { this.snackBar.open('Consultation supprimée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+        error: erreur => this.snackBar.open(erreur.status === 409
+          ? 'Cette consultation contient des demandes d’analyse : elle ne peut pas être supprimée.'
+          : 'Impossible de supprimer la consultation.', 'Fermer', {duration: 5000}),
       });
-  });
-}
-
-
+    });
+  }
 }

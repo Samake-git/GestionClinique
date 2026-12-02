@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root',
@@ -25,6 +26,11 @@ export class TicketService {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${token}`,
     });
+  }
+
+  /** Une page de la file d'accueil, filtrée côté serveur. */
+  getTicketsPage(q: string, page: number, taille: number): Observable<PageResultat<Ticket>> {
+    return this.http.get<PageResultat<Ticket>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   getAllTickets(): Observable<Ticket[]> {
