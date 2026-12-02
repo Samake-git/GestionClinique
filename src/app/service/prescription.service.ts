@@ -68,8 +68,8 @@ export class PrescriptionService {
   }
 
   // Créer un détail de prescription
-  createPrescriptionDetail(detailData: PrescriptionDetail): Observable<PrescriptionDetail> {
-    return this.http.post<PrescriptionDetail>(`${this.detailUrl}/ajouter`, detailData, { headers: this.getAuthHeaders() });
+  createPrescriptionDetail(detailData: PrescriptionDetail, prescriptionId: number): Observable<PrescriptionDetail> {
+    return this.http.post<PrescriptionDetail>(`${this.detailUrl}/ajouter`, detailData, { headers: this.getAuthHeaders(), params: {prescriptionId} });
   }
 
   // Récupérer tous les détails de prescription

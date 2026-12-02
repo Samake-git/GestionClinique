@@ -1,79 +1,58 @@
-<div *ngIf="confirmationMessage" class="alert alert-success">
-  {{ confirmationMessage }}
-</div>
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Emplois du temps</h1><p>Publiez vos créneaux de disponibilité et suivez les rendez-vous qui s’y rattachent.</p></div>
+    @if (auth.hasPermission('RENDEZ_VOUS.CREATE')) {
+      <button class="ui-button primary" type="button" (click)="ouvrir(null)">
+        <mat-icon aria-hidden="true">add</mat-icon> Nouveau créneau</button>
+    }
+  </header>
 
-<!-- Section pour les Emplois du Temps -->
-<div class="ticket-container">
-  <h2>{{ isEditing ? 'Modifier Emploi du Temps' : 'Ajouter Emploi du Temps' }}</h2>
-  <div class="form-container" *ngIf="auth.hasPermission(isEditing ? 'RENDEZ_VOUS.UPDATE' : 'RENDEZ_VOUS.CREATE')">
-    <form [formGroup]="emploiForm" (ngSubmit)="onSubmit()">
-      <div class="row">
-        <mat-form-field class="flex-item">
-          <mat-label>Jour</mat-label>
-          <input matInput formControlName="jour" placeholder="Jour" type="date" required />
-          <mat-error *ngIf="emploiForm.get('jour')?.hasError('required')">
-            Le jour est requis.
-          </mat-error>
-        </mat-form-field>
+  <section class="ui-panel" aria-label="Créneaux de disponibilité">
+    @if (chargement) { <p role="status">Chargement des créneaux…</p> }
+    @if (erreur) {
+      <p class="ui-alerte" role="alert">Impossible de charger les créneaux.
+        <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p>
+    }
+    @if (!chargement && !erreur) {
+      <app-table-pages #pagination [items]="creneaux" [size]="25" label="Créneaux" emptyLabel="Aucun créneau publié pour le moment.">
+        <table>
+          <thead><tr><th scope="col">Jour</th><th scope="col">Horaire</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (c of pagination.rows; track c.id) {
+              <tr>
+                <td><span class="table-person jour">{{ libelleJour(c.jour) }}</span></td>
+                <td><span class="horaire">{{ heure(c.heureDebut) }} – {{ heure(c.heureFin) }}</span></td>
+                <td><div class="table-actions">
+                  <a class="ui-button" [routerLink]="['/rendezvous', c.id]"><mat-icon aria-hidden="true">event</mat-icon> Rendez-vous</a>
+                  @if (auth.hasPermission('RENDEZ_VOUS.UPDATE')) {
+                    <button class="ui-button ui-icone" type="button" title="Modifier" (click)="ouvrir(c)"
+                            aria-label="Modifier le créneau"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                  }
+                  @if (auth.hasPermission('RENDEZ_VOUS.DELETE')) {
+                    <button class="ui-button ui-icone danger" type="button" title="Supprimer" (click)="supprimer(c)" [disabled]="!!suppression"
+                            aria-label="Supprimer le créneau"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                  }
+                </div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-pages>
+    }
+  </section>
+</main>
 
-        <mat-form-field class="flex-item">
-          <mat-label>Heure de Début</mat-label>
-          <input matInput formControlName="heureDebut" placeholder="Heure de Début" type="time" required />
-          <mat-error *ngIf="emploiForm.get('heureDebut')?.hasError('required')">
-            L'heure de début est requise.
-          </mat-error>
-        </mat-form-field>
-
-        <mat-form-field class="flex-item">
-          <mat-label>Heure de Fin</mat-label>
-          <input matInput formControlName="heureFin" placeholder="Heure de Fin" type="time" required />
-          <mat-error *ngIf="emploiForm.get('heureFin')?.hasError('required')">
-            L'heure de fin est requise.
-          </mat-error>
-        </mat-form-field>
-
-        <button mat-raised-button color="primary" type="submit">{{ isEditing ? 'Modifier' : 'Ajouter' }}</button>
-      </div>
-    </form>
-  </div>
-
-  <h2>Liste des Emplois du Temps</h2>
-  <div class="table-container">
-    <app-table-pages #pagination [items]="emploisDuTemps" label="Planning">
-    <table mat-table [dataSource]="pagination.rows">
-      <ng-container matColumnDef="jour">
-        <th mat-header-cell *matHeaderCellDef> Jour </th>
-        <td mat-cell *matCellDef="let emploi"> {{ emploi.jour }} </td>
-      </ng-container>
-
-      <ng-container matColumnDef="heureDebut">
-        <th mat-header-cell *matHeaderCellDef> Heure de Début </th>
-        <td mat-cell *matCellDef="let emploi"> {{ emploi.heureDebut }} </td>
-      </ng-container>
-
-      <ng-container matColumnDef="heureFin">
-        <th mat-header-cell *matHeaderCellDef> Heure de Fin </th>
-        <td mat-cell *matCellDef="let emploi"> {{ emploi.heureFin }} </td>
-      </ng-container>
-
-      <ng-container matColumnDef="action">
-        <th mat-header-cell *matHeaderCellDef> Action </th>
-        <td mat-cell *matCellDef="let emploi">
-          <button *ngIf="auth.hasPermission('RENDEZ_VOUS.UPDATE')" mat-icon-button color="primary" (click)="openEdit(emploi)" aria-label="Modifier la disponibilité">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button *ngIf="auth.hasPermission('RENDEZ_VOUS.DELETE')" mat-icon-button color="warn" (click)="deleteEmploiDuTemps(emploi.id!)" aria-label="Supprimer la disponibilité">
-            <mat-icon>delete</mat-icon>
-          </button>
-        <button mat-icon-button color="accent" (click)="viewRendezVous(emploi.id)">
-          <mat-icon>event</mat-icon> 
-      </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="['jour', 'heureDebut', 'heureFin', 'action']"></tr>
-      <tr mat-row *matRowDef="let row; columns: ['jour', 'heureDebut', 'heureFin', 'action'];"></tr>
-    </table>
-    </app-table-pages>
-  </div>
-</div>
+<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le créneau' : 'Nouveau créneau'" icone="calendar_month"
+  largeur="34rem" [occupee]="enregistrement" (fermee)="fermer()">
+  <form id="form-creneau" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+    <label class="ui-field large">Jour <input type="date" formControlName="jour"></label>
+    <label class="ui-field">Début <input type="time" formControlName="heureDebut"></label>
+    <label class="ui-field">Fin <input type="time" formControlName="heureFin"></label>
+  </form>
+  @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-creneau" [disabled]="enregistrement">
+      {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Publier le créneau' }}</button>
+  </ng-container>
+</app-modale>

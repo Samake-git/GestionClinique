@@ -1,131 +1,123 @@
-import { ConfirmationService } from '../shared/confirmation.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, inject } from '@angular/core';
-import { AuthService } from '../service/auth.service';
-import { CommonModule } from '@angular/common';
-import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatNativeDateModule, MatOption } from '@angular/material/core';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatDialogActions, MatDialogContent } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { Component, inject, OnInit } from '@angular/core';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelect } from '@angular/material/select';
-import { MatTableModule } from '@angular/material/table';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { EmploiDuTemps } from '../interfaces/emploi-du-temps.model';
+import { AuthService } from '../service/auth.service';
 import { EmploiDuTempsService } from '../service/emploi-du-temps.service';
-import { Router } from '@angular/router';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
+
+/** L'API échange les jours au format jj/mm/aaaa ; le champ date du navigateur attend aaaa-mm-jj. */
+const versSaisie = (jour: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(jour) ? jour.split('/').reverse().join('-') : jour;
+const versApi = (jour: string) => /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour.split('-').reverse().join('/') : jour;
+const heure = (h: string | null | undefined) => (h ?? '').slice(0, 5);
+
+function finApresDebut(groupe: AbstractControl): ValidationErrors | null {
+  const {heureDebut, heureFin} = groupe.value as {heureDebut: string; heureFin: string};
+  return heureDebut && heureFin && heureFin <= heureDebut ? {ordre: true} : null;
+}
 
 @Component({
   selector: 'app-emplois-du-temps',
   standalone: true,
-  imports: [TablePagesComponent,   CommonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatSelect,
-    MatDialogActions,
-    MatDialogContent,
-    MatOption,
-    ReactiveFormsModule,],
+  imports: [ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './emplois-du-temps.component.html',
-  styleUrls: ['./emplois-du-temps.component.css'] // Correction ici
+  styleUrls: ['./emplois-du-temps.component.css'],
 })
-export class EmploisDuTempsComponent {
-  private readonly confirmations = inject(ConfirmationService);
+export class EmploisDuTempsComponent implements OnInit {
   readonly auth = inject(AuthService);
-  emploisDuTemps: EmploiDuTemps[] = [];
-  emploiForm: FormGroup;
-  isEditing = false;
-  confirmationMessage: string | null = null; // Pour stocker le message de confirmation
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly service = inject(EmploiDuTempsService);
+  private readonly snackBar = inject(MatSnackBar);
+  readonly heure = heure;
 
-  constructor(private emploiDuTempsService: EmploiDuTempsService, private fb: FormBuilder, private router: Router) {
-    this.emploiForm = this.fb.group({
-      id: [null],
-      jour: ['', Validators.required],
-      heureDebut: ['', Validators.required],
-      heureFin: ['', Validators.required]
+  readonly form = inject(FormBuilder).nonNullable.group({
+    jour: ['', Validators.required],
+    heureDebut: ['', Validators.required],
+    heureFin: ['', Validators.required],
+  }, {validators: finApresDebut});
+
+  creneaux: EmploiDuTemps[] = [];
+  chargement = true;
+  erreur = false;
+  modaleOuverte = false;
+  selection: EmploiDuTemps | null = null;
+  enregistrement = false;
+  suppression?: number;
+  erreurFormulaire = '';
+
+  ngOnInit(): void { this.charger(); }
+
+  charger(): void {
+    this.chargement = true;
+    this.erreur = false;
+    this.service.afficherDisponibilitesMedecin().pipe(finalize(() => this.chargement = false)).subscribe({
+      next: data => this.creneaux = [...data].sort((a, b) =>
+        (versSaisie(b.jour) + heure(b.heureDebut)).localeCompare(versSaisie(a.jour) + heure(a.heureDebut))),
+      error: () => this.erreur = true,
     });
   }
 
-  ngOnInit(): void {
-    this.loadEmploisDuTemps();
+  libelleJour(jour: string): string {
+    const d = new Date(versSaisie(jour) + 'T00:00:00');
+    return isNaN(d.getTime()) ? jour : d.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
   }
 
-  loadEmploisDuTemps(): void {
-    this.emploiDuTempsService.afficherDisponibilitesMedecin().subscribe(data => {
-      this.emploisDuTemps = data;
+  ouvrir(creneau: EmploiDuTemps | null): void {
+    this.selection = creneau;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    if (creneau) {
+      this.form.setValue({jour: versSaisie(creneau.jour), heureDebut: heure(creneau.heureDebut), heureFin: heure(creneau.heureFin)});
+    }
+    this.modaleOuverte = true;
+  }
+
+  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
+
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = this.form.hasError('ordre')
+        ? 'L’heure de fin doit être après l’heure de début.' : 'Indiquez le jour et les heures du créneau.';
+      return;
+    }
+    const v = this.form.getRawValue();
+    const corps: EmploiDuTemps = {...(this.selection ?? {}), jour: versApi(v.jour), heureDebut: v.heureDebut, heureFin: v.heureFin};
+    const selection = this.selection;
+    const requete = selection?.id
+      ? this.service.modifierDisponibilite(selection.id, corps)
+      : this.service.ajouterDisponibilite(corps);
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: () => {
+        this.modaleOuverte = false;
+        this.snackBar.open(selection ? 'Créneau modifié.' : 'Créneau ajouté.', 'Fermer', {duration: 3000});
+        this.charger();
+      },
+      error: e => this.erreurFormulaire = e?.error?.message || (typeof e?.error === 'string' && e.error)
+        || 'Enregistrement impossible. Vérifiez qu’il ne chevauche pas un autre créneau.',
     });
   }
 
-  openEdit(emploiDuTemps: EmploiDuTemps): void {
-    this.isEditing = true;
-    const formattedDate = this.formatDateToDDMMYYYY(emploiDuTemps.jour);
-    emploiDuTemps.jour = formattedDate; // Met à jour la date
-    this.emploiForm.patchValue(emploiDuTemps);
-  }
-
-// Méthode pour formater la date au format dd/MM/yyyy
-private formatDateToDDMMYYYY(date: string): string {
-  const [year, month, day] = date.split('-');
-  return `${day}/${month}/${year}`; // Convertit yyyy-MM-dd en dd/MM/yyyy
-}
-
-onSubmit(): void {
-  if (this.emploiForm.valid) {
-      const emploiDuTemps: EmploiDuTemps = {
-          ...this.emploiForm.value,
-          jour: this.formatDateToDDMMYYYY(this.emploiForm.value.jour) // Conversion au format attendu
-      };
-
-      const request = this.isEditing && emploiDuTemps.id
-          ? this.emploiDuTempsService.modifierDisponibilite(emploiDuTemps.id, emploiDuTemps)
-          : this.emploiDuTempsService.ajouterDisponibilite(emploiDuTemps);
-
-      request.subscribe({
-          next: () => {
-              this.loadEmploisDuTemps();
-              this.resetForm();
-              this.confirmationMessage = this.isEditing ? 'Emploi du temps modifié avec succès!' : 'Emploi du temps ajouté avec succès!';
-          },
-          error: (err) => {
-              this.confirmationMessage = err.error.message || 'Une erreur est survenue. Veuillez réessayer.';
-          }
-      });
-    }
-
-      setTimeout(() => {
-        this.confirmationMessage = null;
-      }, 3000);
-    }
-  
-
-  resetForm(): void {
-    this.isEditing = false;
-    this.emploiForm.reset();
-  }
-
-  deleteEmploiDuTemps(id: number): void {
-    this.confirmations.confirmer({titre: 'Supprimer cette disponibilité ?', texte: 'Le créneau ne sera plus proposé.', bouton: 'Supprimer', danger: true})
+  supprimer(creneau: EmploiDuTemps): void {
+    if (!creneau.id || this.suppression) return;
+    const id = creneau.id;
+    this.confirmations.confirmer({titre: 'Supprimer ce créneau ?', bouton: 'Supprimer', danger: true,
+      texte: `${this.libelleJour(creneau.jour)}, ${heure(creneau.heureDebut)} – ${heure(creneau.heureFin)} ne sera plus proposé.`})
       .subscribe(ok => {
         if (!ok) return;
-        this.emploiDuTempsService.supprimerDisponibilite(id).subscribe(() => {
-        this.loadEmploisDuTemps();
-        this.confirmationMessage = 'Emploi du temps supprimé avec succès!';
-        setTimeout(() => {
-          this.confirmationMessage = null;
-        }, 3000);
-      });
+        this.suppression = id;
+        this.service.supprimerDisponibilite(id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+          next: () => { this.snackBar.open('Créneau supprimé.', 'Fermer', {duration: 3000}); this.charger(); },
+          error: () => this.snackBar.open('Suppression impossible : des rendez-vous y sont peut-être rattachés.', 'Fermer', {duration: 5000}),
+        });
       });
   }
-
-  viewRendezVous(emploiId: number) {
-    this.router.navigate(['/rendezvous', emploiId]); // Assurez-vous que la route est correcte
-}
-
 }

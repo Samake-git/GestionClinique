@@ -2,34 +2,18 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RendezVous } from '../interfaces/rendez-vous.model';
 import { RendezVousService } from '../service/rendez-vous.service';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatOption } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
 import { MatSnackBar } from '@angular/material/snack-bar'; // Importer MatSnackBar
 
 @Component({
   selector: 'app-rendez-vous',
   standalone: true,
-  imports: [TablePagesComponent,
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatOption,
-  ],
+  imports: [TablePagesComponent, MatIconModule, RouterLink],
   templateUrl: './rendez-vous.component.html',
-  styleUrls: ['./rendez-vous.component.css'] // Corriger `styleUrl` en `styleUrls`
+  styleUrls: ['./rendez-vous.component.css'],
 })
 export class RendezVousComponent {
   private readonly confirmations = inject(ConfirmationService);

@@ -1,151 +1,129 @@
-import { ConfirmationService } from '../shared/confirmation.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
-// prescription-detail.component.ts
-import { Component, OnInit, inject } from '@angular/core';
-import { AuthService } from '../service/auth.service';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { PrescriptionService } from '../service/prescription.service';
-import { PrescriptionDetail } from '../interfaces/prescription.model';
-import { CommonModule } from '@angular/common';
-import { MatButtonModule } from '@angular/material/button';
-import { MatOption } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { DatePipe } from '@angular/common';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { AuthService } from '../service/auth.service';
+import { PrescriptionService } from '../service/prescription.service';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
 
+/** Médicaments d'une ordonnance : ajout et modification en fenêtre modale. */
 @Component({
   selector: 'app-prescription-detail',
   standalone: true,
-  imports: [TablePagesComponent,  CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatOption,],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './prescription-detail.component.html',
-  styleUrls: ['./prescription-detail.component.css']
+  styleUrls: ['./prescription-detail.component.css'],
 })
 export class PrescriptionDetailComponent implements OnInit {
-  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
-  detailForm: FormGroup;
-  prescriptionId?: number;
-  prescriptionDetails: PrescriptionDetail[] = [];
-  isEditing: boolean = false; // État d'édition
-  currentDetailId?: number; // ID du détail en cours d'édition
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly prescriptions = inject(PrescriptionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly snackBar = inject(MatSnackBar);
 
-  constructor(
-    private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private prescriptionService: PrescriptionService
-  ) {
-    this.detailForm = this.fb.group({
-      nomMedicament: ['', Validators.required],
-      dosage: ['', Validators.required],
-      frequence: ['', Validators.required],
-      duree: ['', Validators.required],
-      instructions: ['', Validators.required],
-      datePremierDose: ['', Validators.required],
-      heurePremierDose: ['', Validators.required],
-    });
-  }
+  readonly form = inject(FormBuilder).nonNullable.group({
+    nomMedicament: ['', [Validators.required, Validators.maxLength(150)]],
+    dosage: ['', [Validators.required, Validators.maxLength(80)]],
+    frequence: ['', [Validators.required, Validators.maxLength(80)]],
+    duree: ['', [Validators.required, Validators.maxLength(80)]],
+    instructions: ['', Validators.maxLength(500)],
+    datePremierDose: [''],
+    heurePremierDose: [''],
+  });
+
+  prescriptionId = 0;
+  prescription?: Prescription;
+  lignes: PrescriptionDetail[] = [];
+  chargement = true;
+  erreur = false;
+  modaleOuverte = false;
+  selection: PrescriptionDetail | null = null;
+  enregistrement = false;
+  suppression?: number;
+  erreurFormulaire = '';
 
   ngOnInit(): void {
-    this.prescriptionId = +this.route.snapshot.paramMap.get('id')!;
-    this.loadPrescriptionDetails();
+    this.prescriptionId = Number(this.route.snapshot.paramMap.get('id'));
+    this.prescriptions.getPrescriptionById(this.prescriptionId).subscribe({next: p => this.prescription = p});
+    this.charger();
   }
 
+  charger(): void {
+    this.chargement = true;
+    this.erreur = false;
+    this.prescriptions.getPrescriptionDetails(this.prescriptionId).pipe(finalize(() => this.chargement = false)).subscribe({
+      next: lignes => this.lignes = Array.isArray(lignes) ? lignes : [lignes],
+      error: () => this.erreur = true,
+    });
+  }
 
-  loadPrescriptionDetails() {
-    if (this.prescriptionId) {
-        this.prescriptionService.getPrescriptionDetails(this.prescriptionId).subscribe(
-            details => {
-                // Si details est un objet unique, le transformer en tableau
-                if (!Array.isArray(details)) {
-                    this.prescriptionDetails = [details]; // Envelopper dans un tableau
-                } else {
-                    this.prescriptionDetails = details; // Assigner directement si c'est déjà un tableau
-                }
+  /** « 08:00:00 » → « 08:00 ». */
+  heure(valeur: unknown): string {
+    return typeof valeur === 'string' ? valeur.slice(0, 5) : '';
+  }
 
-                // Convertir heurePremierDose en objet Date
-                this.prescriptionDetails = this.prescriptionDetails.map(detail => ({
-                    ...detail,
-                    heurePremierDose: new Date(`1970-01-01T${detail.heurePremierDose}`) // Créer un objet Date
-                }));
-
-                console.log('Détails de prescription chargés:', this.prescriptionDetails);
-            },
-            error => console.error('Erreur lors du chargement des détails de prescription', error)
-        );
-    }
-}
-
-  editDetail(id: number) {
-    // Trouver le détail à modifier
-    const detail = this.prescriptionDetails.find(d => d.id === id);
-    if (detail) {
-      this.currentDetailId = id; // Stocker l'ID du détail en cours d'édition
-      this.isEditing = true; // Passer en mode édition
-      this.detailForm.patchValue({
-        nomMedicament: detail.nomMedicament,
-        dosage: detail.dosage,
-        frequence: detail.frequence,
-        duree: detail.duree,
-        instructions: detail.instructions,
-        datePremierDose: detail.datePremierDose,
-        heurePremierDose: detail.heurePremierDose,
+  ouvrir(ligne: PrescriptionDetail | null): void {
+    this.selection = ligne;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    if (ligne) {
+      this.form.setValue({
+        nomMedicament: ligne.nomMedicament ?? '', dosage: ligne.dosage ?? '', frequence: ligne.frequence ?? '',
+        duree: ligne.duree ?? '', instructions: ligne.instructions ?? '',
+        datePremierDose: (ligne.datePremierDose ?? '').slice(0, 10), heurePremierDose: this.heure(ligne.heurePremierDose),
       });
     }
+    this.modaleOuverte = true;
   }
 
+  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
 
- submitDetail() {
-    if (this.isEditing && this.currentDetailId) {
-        // Mettre à jour le détail existant
-        const updatedDetail: PrescriptionDetail = {
-            id: this.currentDetailId,
-            ...this.detailForm.value
-        };
-        this.prescriptionService.updatePrescriptionDetail(this.currentDetailId, updatedDetail).subscribe(() => {
-            this.loadPrescriptionDetails(); // Recharger les détails
-            this.resetForm(); // Réinitialiser le formulaire
-        });
-    } else {
-        // Logique pour créer un nouveau détail
-        this.prescriptionService.createPrescriptionDetail(this.detailForm.value).subscribe(() => {
-            this.loadPrescriptionDetails(); // Recharger les détails
-            this.resetForm(); // Réinitialiser le formulaire
-        });
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = 'Renseignez le médicament, le dosage, la fréquence et la durée.';
+      return;
     }
-}
-
-
- 
-
-  deleteDetail(id: number) {
-    this.confirmations.confirmer({titre: 'Supprimer cette ligne de prescription ?', texte: 'La ligne sera supprimée définitivement de la prescription.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
-      if (!ok) return;
-      this.prescriptionService.deletePrescriptionDetail(id).subscribe(
-        () => {
-          console.log(`Détail avec ID ${id} supprimé`);
-          this.loadPrescriptionDetails(); // Recharger les détails après suppression
-        },
-        error => console.error('Erreur lors de la suppression du détail de prescription', error)
-      );
+    const v = this.form.getRawValue();
+    const corps = {
+      ...v,
+      datePremierDose: v.datePremierDose || undefined,
+      heurePremierDose: (v.heurePremierDose || undefined) as unknown as Date | undefined,
+    } as PrescriptionDetail;
+    const selection = this.selection;
+    const requete = selection?.id
+      ? this.prescriptions.updatePrescriptionDetail(selection.id, {...corps, id: selection.id})
+      : this.prescriptions.createPrescriptionDetail(corps, this.prescriptionId);
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: () => {
+        this.modaleOuverte = false;
+        this.snackBar.open(selection ? 'Médicament modifié.' : 'Médicament ajouté.', 'Fermer', {duration: 3000});
+        this.charger();
+      },
+      error: () => this.erreurFormulaire = 'Enregistrement impossible : l’ordonnance a peut-être déjà été délivrée en pharmacie.',
     });
-
   }
 
-
-  resetForm() {
-    this.detailForm.reset();
-    this.isEditing = false; // Revenir à l'état normal
-    this.currentDetailId = undefined; // Réinitialiser l'ID
+  supprimer(ligne: PrescriptionDetail): void {
+    if (!ligne.id || this.suppression) return;
+    const id = ligne.id;
+    this.confirmations.confirmer({titre: `Retirer ${ligne.nomMedicament || 'ce médicament'} ?`, bouton: 'Retirer', danger: true,
+      texte: 'La ligne sera retirée de l’ordonnance.'}).subscribe(ok => {
+      if (!ok) return;
+      this.suppression = id;
+      this.prescriptions.deletePrescriptionDetail(id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+        next: () => { this.snackBar.open('Médicament retiré.', 'Fermer', {duration: 3000}); this.charger(); },
+        error: () => this.snackBar.open('Impossible de retirer cette ligne (déjà délivrée ?).', 'Fermer', {duration: 5000}),
+      });
+    });
   }
-
-
 }
