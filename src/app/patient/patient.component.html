@@ -12,9 +12,11 @@
                placeholder="Nom, téléphone ou nº de dossier">
       </label>
     </div>
-    <p *ngIf="chargement" role="status">Chargement des patients…</p>
+    <p *ngIf="premierChargement" role="status">Chargement des patients…</p>
     <p *ngIf="erreur" role="alert">{{ erreur }} <button class="ui-button" type="button" (click)="loadPatients()">Réessayer</button></p>
-    <app-table-pages *ngIf="!chargement && !erreur" #pagination [items]="visibles" [filterKey]="recherche" label="Patients">
+    <app-table-pages *ngIf="!premierChargement && !erreur" #pagination [items]="visibles" [filterKey]="recherche" label="Patients"
+      [total]="total" [size]="page.taille" (pageChange)="changerPage($event)" [class.rafraichissement]="chargement"
+      [emptyLabel]="recherche ? 'Aucun patient ne correspond à « ' + recherche + ' ».' : 'Aucun patient enregistré.'">
     <table mat-table [dataSource]="pagination.rows">
         
         <!-- Définissez ici les colonnes pour les patients -->

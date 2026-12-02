@@ -74,3 +74,4 @@
 button {
     margin-right: 5px; /* Espace entre les boutons d'action */
 }
+app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }

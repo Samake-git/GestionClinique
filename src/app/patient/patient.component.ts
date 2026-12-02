@@ -1,5 +1,6 @@
-import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, inject } from '@angular/core';
+import { DemandePage, TablePagesComponent } from '../shared/table-pages.component';
+import { Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../service/auth.service';
 import { MatDialog, MatDialogActions, MatDialogContent } from '@angular/material/dialog';
 import { Patient } from '../interfaces/patient.model';
@@ -15,7 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
-import { finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-patient',
@@ -38,35 +39,45 @@ import { finalize } from 'rxjs';
 })
 export class PatientComponent {
   readonly auth = inject(AuthService);
-  patients: Patient[] = []; 
+  private readonly destroy = inject(DestroyRef);
+  private readonly saisies = new Subject<string>();
+  private requete?: Subscription;
+  /** Page courante seulement : la recherche et la pagination sont faites par le serveur. */
   visibles: Patient[] = [];
+  total = 0;
   recherche = '';
+  page: DemandePage = {page: 0, taille: 25};
+  premierChargement = true;
   chargement = true;
   erreur = '';
 
   constructor(private dialog: MatDialog, private patientService: PatientService) {}
 
   ngOnInit(): void {
+    this.saisies.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroy)).subscribe(terme => {
+      this.recherche = terme;
+      this.page = {...this.page, page: 0};
+      this.loadPatients();
+    });
     this.loadPatients();
   }
 
   loadPatients(): void {
     this.chargement = true;
     this.erreur = '';
-    this.patientService.getPatients().pipe(finalize(() => this.chargement = false)).subscribe({
-      next: data => {
-        this.patients = data;
-        this.filtrer(this.recherche);
-      },
-      error: () => this.erreur = 'Impossible de charger les patients.',
-    });
+    this.requete?.unsubscribe();
+    this.requete = this.patientService.getPatientsPage(this.recherche.trim(), this.page.page, this.page.taille)
+      .pipe(finalize(() => { this.chargement = false; this.premierChargement = false; })).subscribe({
+        next: resultat => { this.visibles = resultat.contenu; this.total = resultat.total; },
+        error: () => this.erreur = 'Impossible de charger les patients.',
+      });
   }
 
-  filtrer(recherche: string): void {
-    this.recherche = recherche;
-    const terme = recherche.trim().toLocaleLowerCase('fr');
-    this.visibles = this.patients.filter(patient => [patient.id, patient.prenom, patient.nom, patient.phone, patient.email]
-      .join(' ').toLocaleLowerCase('fr').includes(terme));
+  filtrer(recherche: string): void { this.saisies.next(recherche); }
+
+  changerPage(demande: DemandePage): void {
+    this.page = demande;
+    this.loadPatients();
   }
 
   openDialog(patient?: Patient): void {

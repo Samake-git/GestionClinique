@@ -2,6 +2,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResultat } from '../shared/table-pages.component';
 import { Patient } from '../interfaces/patient.model'; // Assurez-vous d'avoir le bon chemin vers votre modèle Patient
 
 @Injectable({
@@ -48,6 +49,13 @@ export class PatientService {
     }
 
     return this.http.post<Patient>(`${this.baseUrl}/ajouter`, formData, { headers: this.getAuthHeaders() });
+  }
+
+  /** Une page de patients, filtrée côté serveur (nom, téléphone, e-mail, nº de dossier). */
+  getPatientsPage(q: string, page: number, taille: number): Observable<PageResultat<Patient>> {
+    return this.http.get<PageResultat<Patient>>(`${this.baseUrl}/page`, {
+      headers: this.getAuthHeaders(), params: {q, page, taille},
+    });
   }
 
   // Récupérer tous les patients
