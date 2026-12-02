@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ModaleComponent } from '../shared/modale.component';
 import { finalize, forkJoin, Observable, of } from 'rxjs';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
@@ -14,7 +16,7 @@ import { ServerPagesComponent } from '../shared/server-pages.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ServerPagesComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent],
   templateUrl: './laboratoire.component.html',
   styleUrl: './laboratoire.component.css',
 })
@@ -25,7 +27,6 @@ export class LaboratoireComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly ficheElement = viewChild<ElementRef<HTMLElement>>('ficheElement');
-  private readonly catalogueElement = viewChild<ElementRef<HTMLDetailsElement>>('catalogueElement');
   readonly etapes: Record<EtapeAnalyse, string> = {
     DEMANDEE: 'À prélever', PRELEVEE: 'Prélevée', A_VALIDER: 'À valider',
     VALIDEE: 'Publié', ANNULEE: 'Annulée',
@@ -295,11 +296,37 @@ export class LaboratoireComponent implements OnInit {
     });
   }
 
-  ouvrirCatalogue(): void {
-    const catalogue = this.catalogueElement()?.nativeElement;
-    if (!catalogue) return;
-    catalogue.open = true;
-    catalogue.querySelector('summary')?.focus();
+  catalogueOuvert = false;
+  demandeOuverte = false;
+
+  ouvrirCatalogue(): void { this.catalogueOuvert = true; }
+  fermerCatalogue(): void { if (!this.referencesOccupees) this.catalogueOuvert = false; }
+
+  ouvrirDemande(): void {
+    this.typeId = null;
+    this.erreur = '';
+    this.demandeOuverte = true;
+  }
+  fermerDemande(): void { if (!this.envoi) this.demandeOuverte = false; }
+
+  /** Ferme la fenêtre d'action en cours (prélèvement, saisie, validation, motif), sauf pendant un envoi. */
+  fermerAction(): void {
+    if (this.envoi || this.classementEnCours) return;
+    this.action = null;
+    this.erreur = '';
+  }
+
+  get titreAction(): string {
+    switch (this.action) {
+      case 'prelever': return 'Enregistrer le prélèvement';
+      case 'saisir': return 'Saisie des résultats';
+      case 'rectifier': return 'Rectificatif du compte rendu';
+      case 'valider': return 'Relire et publier';
+      case 'annuler': return 'Annuler la demande';
+      case 'retour': return 'Renvoyer pour correction';
+      case 'refuser': return 'Refuser l’échantillon';
+      default: return '';
+    }
   }
 
   telechargerModele(): void {
@@ -391,6 +418,7 @@ export class LaboratoireComponent implements OnInit {
     this.confirmation = '';
     requete.pipe(finalize(() => this.envoi = false)).subscribe({
       next: demande => {
+        this.demandeOuverte = false;
         this.choisir(demande);
         this.confirmation = confirmation;
         this.charger();

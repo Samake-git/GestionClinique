@@ -23,13 +23,14 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 :is(.workspace-content, app-modale) :where(a:not(.ui-button)) { text-underline-offset: .2em; }
 :is(.workspace-content, app-modale) :where(h1, h2, h3) { color: var(--ink); }
 :is(.workspace-content, app-modale) :where(form label) { color: var(--ink); }
-:is(.workspace-content, app-modale) :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea),
+:is(.workspace-content, app-modale) :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea, .ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.mat-mdc-input-element), .ui-field select, .ui-field textarea),
 .ui-input, .page-controls select {
   padding: .65rem .8rem; border: 1px solid var(--control-line); border-radius: 9px; min-height: 44px; max-width: 100%;
   background: #fff; color: var(--ink); font: inherit;
 }
 .ui-field { display: grid; gap: .35rem; color: var(--ink); font-size: .875rem; font-weight: 600; min-width: 0; }
-.ui-field input, .ui-field select { width: 100%; }
+.ui-field input, .ui-field select, .ui-field textarea { width: 100%; }
+.ui-field input[type=file] { font-weight: 400; }
 .ui-page { max-width: 1440px; margin-inline: auto; }
 .ui-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin: 0 0 1.5rem; }
 .ui-heading h1 { margin: 0 0 .45rem; font: 700 clamp(1.85rem, 3.2vw, 2.6rem)/1.08 var(--title-font); letter-spacing: -.045em; }
