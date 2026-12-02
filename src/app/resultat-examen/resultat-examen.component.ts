@@ -1,177 +1,143 @@
-import { ConfirmationService } from '../shared/confirmation.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, OnInit, inject } from '@angular/core';
-import { FormGroup, FormBuilder, Validators, ReactiveFormsModule, FormArray } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, Subject, switchMap, tap } from 'rxjs';
 import { Analyse } from '../interfaces/analyse.model';
 import { ResultatExamen } from '../interfaces/resultatexamen.model';
 import { AnalyseService } from '../service/analyse.service';
-import { ResultatExamenService } from '../service/resultatExamen.service';
-import { Patient } from '../interfaces/patient.model';
-import { CommonModule } from '@angular/common';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
-import { ConsultationService } from '../service/consultation.service';
-import { MatOption } from '@angular/material/core';
-import { MatSelectModule } from '@angular/material/select';
 import { AuthService } from '../service/auth.service';
+import { ResultatExamenService } from '../service/resultatExamen.service';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ListePaginee } from '../shared/liste-paginee';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
+
+type AnalyseChoisie = Pick<Analyse, 'id'> & Partial<Analyse>;
 
 @Component({
   selector: 'app-resultat-examen',
   standalone: true,
-  imports: [TablePagesComponent, CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatSelectModule,
-  MatOption],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent],
   templateUrl: './resultat-examen.component.html',
-  styleUrl: './resultat-examen.component.css'
+  styleUrl: './resultat-examen.component.css',
 })
-
 export class ResultatExamenComponent implements OnInit {
+  readonly authService = inject(AuthService);
   private readonly confirmations = inject(ConfirmationService);
-  resultatExamenForm: FormGroup;
-  resultatsExamen: ResultatExamen[] = [];
-  analyses: Analyse[] = [];
-  selectedResultat: ResultatExamen | null = null;
+  private readonly resultats = inject(ResultatExamenService);
+  private readonly analyses = inject(AnalyseService);
+  private readonly snackBar = inject(MatSnackBar);
 
-  constructor(
-    private formBuilder: FormBuilder,
-    private resultatExamenService: ResultatExamenService,
-    private analyseService: AnalyseService,
-    readonly authService: AuthService
-  ) {
-    this.resultatExamenForm = this.formBuilder.group({
-      id: [0],
-      nomExamen: ['', Validators.required],
-      resultat: ['', Validators.required],
-      unite: ['', Validators.required],
-      norme: ['', Validators.required],
-      commentaire: [''],
-      analyse: this.formBuilder.group({
-        id: [null, Validators.required]
-      })
+  readonly liste = new ListePaginee<ResultatExamen>((q, page, taille) => this.resultats.getResultatsPage(q, page, taille), inject(DestroyRef));
+  readonly form = inject(FormBuilder).nonNullable.group({
+    nomExamen: ['', [Validators.required, Validators.maxLength(150)]],
+    resultat: ['', [Validators.required, Validators.maxLength(150)]],
+    unite: ['', Validators.maxLength(40)],
+    norme: ['', Validators.maxLength(120)],
+    commentaire: ['', Validators.maxLength(1000)],
+  });
+
+  modaleOuverte = false;
+  selection: ResultatExamen | null = null;
+  analyse: AnalyseChoisie | null = null;
+  enregistrement = false;
+  suppression?: number;
+  erreurFormulaire = '';
+
+  /** Recherche d'analyse dans la modale : 8 résultats au plus, jamais la liste complète. */
+  termeAnalyse = '';
+  analysesTrouvees: Analyse[] = [];
+  messageAnalyse = '';
+  private readonly saisiesAnalyse = new Subject<string>();
+
+  constructor() {
+    this.saisiesAnalyse.pipe(
+      map(t => t.trim()),
+      debounceTime(300),
+      distinctUntilChanged(),
+      tap(t => this.messageAnalyse = t.length < 2 ? '' : 'Recherche…'),
+      switchMap(t => t.length < 2 ? of([]) : this.analyses.getAnalysesPage(t, 0, 8).pipe(
+        map(r => r.contenu),
+        tap(r => this.messageAnalyse = r.length ? '' : 'Aucune analyse trouvée.'),
+        catchError(() => { this.messageAnalyse = 'La recherche a échoué. Réessayez.'; return of([]); }))),
+      takeUntilDestroyed(),
+    ).subscribe(r => this.analysesTrouvees = r);
+  }
+
+  get peutCreer(): boolean { return this.authService.hasPermission('LABORATOIRE.CREATE'); }
+  get peutModifier(): boolean { return this.authService.hasPermission('LABORATOIRE.UPDATE'); }
+
+  ngOnInit(): void { this.liste.charger(); }
+
+  chercherAnalyse(valeur: string): void {
+    this.termeAnalyse = valeur;
+    this.saisiesAnalyse.next(valeur);
+  }
+
+  choisirAnalyse(a: AnalyseChoisie | null): void {
+    this.analyse = a;
+    this.termeAnalyse = '';
+    this.analysesTrouvees = [];
+    this.messageAnalyse = '';
+    this.saisiesAnalyse.next('');
+    if (a?.typeAnalyse?.nom && !this.form.controls.nomExamen.value) this.form.controls.nomExamen.setValue(a.typeAnalyse.nom);
+  }
+
+  ouvrir(resultat: ResultatExamen | null): void {
+    this.selection = resultat;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    this.choisirAnalyse(resultat?.analyse ?? null);
+    if (resultat) {
+      this.form.setValue({nomExamen: resultat.nomExamen ?? '', resultat: resultat.resultat ?? '', unite: resultat.unite ?? '',
+        norme: resultat.norme ?? '', commentaire: resultat.commentaire ?? ''});
+    }
+    this.modaleOuverte = true;
+  }
+
+  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
+
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (!this.analyse || this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = this.analyse ? 'Indiquez au moins le nom de l’examen et le résultat.' : 'Choisissez l’analyse concernée.';
+      return;
+    }
+    const v = this.form.getRawValue();
+    const corps = {
+      ...(this.selection ?? {id: 0}),
+      nomExamen: v.nomExamen.trim(), resultat: v.resultat.trim(), unite: v.unite.trim(), norme: v.norme.trim(),
+      commentaire: v.commentaire.trim(), analyse: {id: this.analyse.id},
+    } as ResultatExamen;
+    const selection = this.selection;
+    const requete = selection ? this.resultats.updateResultatExamen(selection.id, corps) : this.resultats.createResultatExamen(corps);
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: () => {
+        this.modaleOuverte = false;
+        this.snackBar.open(selection ? 'Résultat modifié.' : 'Résultat enregistré.', 'Fermer', {duration: 3000});
+        this.liste.charger();
+      },
+      error: () => this.erreurFormulaire = 'Enregistrement impossible. Réessayez.',
     });
   }
 
-  ngOnInit() {
-    this.loadResultatsExamen();
-    if (this.authService.hasPermission('LABORATOIRE.CREATE') || this.authService.hasPermission('LABORATOIRE.UPDATE')) {
-      this.loadAnalyses();
-    }
-  }
-
-  get canEditResults(): boolean {
-    return this.authService.hasPermission(this.selectedResultat ? 'LABORATOIRE.UPDATE' : 'LABORATOIRE.CREATE');
-  }
-
-  loadResultatsExamen() {
-    this.resultatExamenService.getAllResultats().subscribe(
-      (resultats) => {
-        this.resultatsExamen = resultats;
-      },
-      (error) => {
-        console.error('Erreur lors du chargement des résultats d\'examen:', error);
-      }
-    );
-  }
-
-  loadAnalyses() {
-    this.analyseService.getAllAnalyses().subscribe(
-      (analyses) => {
-        this.analyses = analyses;
-      },
-      (error) => {
-        console.error('Erreur lors du chargement des analyses:', error);
-      }
-    );
-  }
-
-  onSubmit() {
-    if (this.canEditResults && this.resultatExamenForm.valid) {
-      const resultatExamen = this.resultatExamenForm.value;
-      if (resultatExamen.id === 0) {
-        this.resultatExamenService.createResultatExamen(resultatExamen).subscribe(
-          (response) => {
-            this.loadResultatsExamen();
-            this.resetForm();
-          },
-          (error) => {
-            console.error('Erreur lors de la création du résultat d\'examen :', error);
-          }
-        );
-      } else {
-        this.resultatExamenService.updateResultatExamen(resultatExamen.id, resultatExamen).subscribe(
-          (response) => {
-            this.loadResultatsExamen();
-            this.resetForm();
-          },
-          (error) => {
-            console.error('Erreur lors de la mise à jour du résultat d\'examen :', error);
-          }
-        );
-      }
-    }
-  }
-
-  editResultatExamen(resultat: ResultatExamen) {
-    this.selectedResultat = resultat;
-    this.resultatExamenForm.patchValue({
-      id: resultat.id,
-      nomExamen: resultat.nomExamen,
-      resultat: resultat.resultat,
-      unite: resultat.unite,
-      norme: resultat.norme,
-      commentaire: resultat.commentaire,
-      analyse: { id: resultat.analyse?.id }
-    });
-  }
-
-  deleteResultatExamen(id: number) {
-    this.confirmations.confirmer({titre: 'Supprimer ce résultat ?', texte: 'Le résultat d’examen sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+  supprimer(r: ResultatExamen): void {
+    if (this.suppression) return;
+    this.confirmations.confirmer({titre: `Supprimer le résultat « ${r.nomExamen} » ?`, bouton: 'Supprimer', danger: true,
+      texte: 'Le résultat d’examen sera supprimé définitivement.'})
       .subscribe(ok => {
         if (!ok) return;
-        this.resultatExamenService.deleteResultatExamen(id).subscribe(
-        () => {
-          this.loadResultatsExamen();
-        },
-        (error) => {
-          console.error('Erreur lors de la suppression du résultat d\'examen :', error);
-        }
-      );
+        this.suppression = r.id;
+        this.resultats.deleteResultatExamen(r.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+          next: () => { this.snackBar.open('Résultat supprimé.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+          error: () => this.snackBar.open('Suppression impossible. Réessayez.', 'Fermer', {duration: 5000}),
+        });
       });
   }
-
-  resetForm() {
-    this.selectedResultat = null;
-    this.resultatExamenForm.reset({ id: 0, nomExamen: '', resultat: '', unite: '', norme: '', commentaire: '', analyse: { id: null } });
-  }
-
-  get analyse(): FormArray {
-    return this.resultatExamenForm.get('analyse') as FormArray;
-  }
-
-
-  isAdmin(): boolean {
-    return this.authService.isUserAdmin();
-  }
-  
-  isMedecin(): boolean {
-    return this.authService.isUserMedecin();
-  }
-
-  isReceptionniste (): boolean{
-    return this.authService.isUserReceptionniste();
-  }
-
-  isLaborantin   (): boolean {
-    return this.authService.isUserLaborantin();
-  }
-
 }

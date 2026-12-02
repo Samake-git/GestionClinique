@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ResultatExamen } from '../interfaces/resultatexamen.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 
 @Injectable({
@@ -34,6 +35,10 @@ export class ResultatExamenService {
 
   getAllResultats(): Observable<ResultatExamen[]> {
     return this.http.get<ResultatExamen[]>(`${this.apiUrl}/afficherTous`, { headers: this.getAuthHeaders() });
+  }
+
+  getResultatsPage(q: string, page: number, taille: number): Observable<PageResultat<ResultatExamen>> {
+    return this.http.get<PageResultat<ResultatExamen>>(`${this.apiUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   getResultatById(id: number): Observable<ResultatExamen> {
