@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -34,6 +35,7 @@ import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
   styleUrls: ['./categorie-analyse.component.css']
 })
 export class CategorieAnalyseComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   categories: CategorieAnalyse[] = [];
   categorieForm: FormGroup;
@@ -89,16 +91,20 @@ export class CategorieAnalyseComponent implements OnInit {
   }
 
   deleteCategorie(id: number): void {
-    this.categorieService.deleteCategorieAnalyse(id).subscribe({
-      next: () => {
-        this.loadCategories();
-        this.openSnackBar('Catégorie supprimée avec succès!', 'Fermer');
-      },
-      error: (err: any) => {
-        console.error('Erreur lors de la suppression de la catégorie:', err);
-        this.openSnackBar('Erreur lors de la suppression de la catégorie.', 'Fermer');
-      }
-    });
+    this.confirmations.confirmer({titre: 'Supprimer cette catégorie ?', texte: 'La catégorie d’analyses sera supprimée définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.categorieService.deleteCategorieAnalyse(id).subscribe({
+        next: () => {
+          this.loadCategories();
+          this.openSnackBar('Catégorie supprimée avec succès!', 'Fermer');
+        },
+        error: (err: any) => {
+          console.error('Erreur lors de la suppression de la catégorie:', err);
+          this.openSnackBar('Erreur lors de la suppression de la catégorie.', 'Fermer');
+        }
+      });
+      });
   }
 
   resetForm(): void {

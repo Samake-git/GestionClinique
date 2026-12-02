@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +24,7 @@ const libellesRoles: Record<string, string> = {
   styleUrl: './droits-acces.component.css',
 })
 export class DroitsAccesComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   private readonly users = inject(UserService);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
@@ -80,7 +82,10 @@ export class DroitsAccesComponent implements OnInit {
 
   choisir(compte: Utilisateurs, focus = false): void {
     if (this.envoi || this.compte === compte) return;
-    if (this.modifie && !confirm('Abandonner les modifications de droits en cours ?')) return;
+    if (this.modifie) {
+      this.abandonnerModifications(() => { this.modifie && this.reinitialiser(); this.compte = undefined; this.choisir(compte, focus); });
+      return;
+    }
     this.compte = compte;
     this.reinitialiser();
     if (focus) {
@@ -93,10 +98,19 @@ export class DroitsAccesComponent implements OnInit {
   }
 
   revenirAuxComptes(): void {
-    if (this.envoi || (this.modifie && !confirm('Abandonner les modifications de droits en cours ?'))) return;
+    if (this.envoi) return;
+    if (this.modifie) {
+      this.abandonnerModifications(() => { this.reinitialiser(); this.revenirAuxComptes(); });
+      return;
+    }
     this.compte = undefined;
     this.reinitialiser();
     afterNextRender(() => this.recherche()?.nativeElement.focus(), {injector: this.injector});
+  }
+
+  private abandonnerModifications(suite: () => void): void {
+    this.confirmations.confirmer({titre: 'Abandonner les modifications ?', icone: 'edit_off', bouton: 'Abandonner', danger: true,
+      texte: 'Les changements de droits non enregistrés seront perdus.'}).subscribe(ok => { if (ok) suite(); });
   }
 
   initiales(profil: Utilisateurs): string {

@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -34,6 +35,7 @@ import { MatDialog } from '@angular/material/dialog';
  
 })
 export class PrescriptionComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   prescriptionForm: FormGroup;
   patients: Patient[] = [];
@@ -126,13 +128,17 @@ submitForm() {
   // Méthodes pour modifier et supprimer les prescriptions
 deletePrescription(id: number) {
   // Logique pour supprimer la prescription
-  this.prescriptionService.deletePrescription(id).subscribe(
-    () => {
-      console.log('Prescription supprimée');
-      this.loadPrescriptions(); // Recharger la liste après suppression
-    },
-    (error) => console.error('Erreur lors de la suppression de la prescription', error)
-  );
+  this.confirmations.confirmer({titre: 'Supprimer cette prescription ?', texte: 'La prescription sera supprimée définitivement.', bouton: 'Supprimer', danger: true})
+    .subscribe(ok => {
+      if (!ok) return;
+      this.prescriptionService.deletePrescription(id).subscribe(
+      () => {
+        console.log('Prescription supprimée');
+        this.loadPrescriptions(); // Recharger la liste après suppression
+      },
+      (error) => console.error('Erreur lors de la suppression de la prescription', error)
+    );
+    });
 }
 
 

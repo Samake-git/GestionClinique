@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 // tickets.component.ts
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
@@ -46,6 +47,7 @@ import { Router, RouterLink } from '@angular/router';
   styleUrls: ['./tickets.component.css']
 })
 export class TicketsComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   motifConsultationForm: FormGroup;
   motifConsultation: MotifConsultation[] = [];
@@ -268,20 +270,24 @@ export class TicketsComponent implements OnInit {
 
 
   deleteTicket(id: number): void {
-    this.ticketService.deleteTicket(id).subscribe(
-      () => {
-        this.snackBar.open('Ticket supprimé avec succès', 'Fermer', {
-          duration: 3000,
-        });
-        this.loadTickets();
-        this.cdr.detectChanges(); // Force la détection des changements ici
-      },
-      (error) => {
-        this.snackBar.open(`Erreur lors de la suppression: ${error.message || error}`, 'Fermer', {
-          duration: 3000,
-        });
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer ce ticket ?', texte: 'Le ticket sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.ticketService.deleteTicket(id).subscribe(
+        () => {
+          this.snackBar.open('Ticket supprimé avec succès', 'Fermer', {
+            duration: 3000,
+          });
+          this.loadTickets();
+          this.cdr.detectChanges(); // Force la détection des changements ici
+        },
+        (error) => {
+          this.snackBar.open(`Erreur lors de la suppression: ${error.message || error}`, 'Fermer', {
+            duration: 3000,
+          });
+        }
+      );
+      });
   }
 
   resetForm(): void {

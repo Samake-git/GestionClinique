@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -37,6 +38,7 @@ import { TriageComponent } from '../triage/triage.component';
   styleUrl: './consultation.component.css'
 })
 export class ConsultationComponent {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -190,10 +192,10 @@ editConsultation(consultation: Consultation) {
 
 deleteConsultation(id: number) {
   console.log('Suppression de la consultation avec ID:', id);
-  if (confirm('Êtes-vous sûr de vouloir supprimer cette consultation ?')) {
+  this.confirmations.confirmer({titre: 'Supprimer cette consultation ?', texte: 'La consultation et ses informations seront supprimées définitivement.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
+      if (!ok) return;
       this.consultationService.supprimerConsultation(id).subscribe({
           next: () => {
-              alert('Consultation supprimée avec succès!');
               // Mettre à jour la liste localement
               this.loadConsultations();
           },
@@ -202,7 +204,7 @@ deleteConsultation(id: number) {
               alert('Erreur lors de la suppression de la consultation.');
           }
       });
-  }
+  });
 }
 
 

@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,6 +17,7 @@ import { AjouterUtilisateurComponent } from './ajouter-utilisateurisateur/ajoute
   templateUrl: './utilisateurs.component.html',
 })
 export class UtilisateursComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   private readonly dialog = inject(MatDialog);
   private readonly users = inject(UserService);
   utilisateurs: Utilisateurs[] = [];
@@ -55,12 +57,17 @@ export class UtilisateursComponent implements OnInit {
   }
 
   supprimer(profil: Utilisateurs): void {
-    if (this.suppression || !confirm(`Supprimer le compte de ${profil.prenom} ${profil.nom} ?`)) return;
+    if (this.suppression) return;
+    this.confirmations.confirmer({titre: `Supprimer le compte de ${profil.prenom} ${profil.nom} ?`,
+      texte: 'Cette personne ne pourra plus se connecter. Cette action est définitive.', bouton: 'Supprimer le compte', danger: true})
+      .subscribe(ok => {
+      if (!ok) return;
     this.suppression = profil.id;
     this.erreur = '';
     this.users.deleteUser(profil.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
       next: () => this.charger(),
       error: () => this.erreur = 'Impossible de supprimer ce compte.',
     });
-  }
+      });
+}
 }

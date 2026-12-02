@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -36,6 +37,7 @@ import { Router } from '@angular/router';
   styleUrls: ['./emplois-du-temps.component.css'] // Correction ici
 })
 export class EmploisDuTempsComponent {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   emploisDuTemps: EmploiDuTemps[] = [];
   emploiForm: FormGroup;
@@ -109,13 +111,17 @@ onSubmit(): void {
   }
 
   deleteEmploiDuTemps(id: number): void {
-    this.emploiDuTempsService.supprimerDisponibilite(id).subscribe(() => {
-      this.loadEmploisDuTemps();
-      this.confirmationMessage = 'Emploi du temps supprimé avec succès!';
-      setTimeout(() => {
-        this.confirmationMessage = null;
-      }, 3000);
-    });
+    this.confirmations.confirmer({titre: 'Supprimer cette disponibilité ?', texte: 'Le créneau ne sera plus proposé.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.emploiDuTempsService.supprimerDisponibilite(id).subscribe(() => {
+        this.loadEmploisDuTemps();
+        this.confirmationMessage = 'Emploi du temps supprimé avec succès!';
+        setTimeout(() => {
+          this.confirmationMessage = null;
+        }, 3000);
+      });
+      });
   }
 
   viewRendezVous(emploiId: number) {

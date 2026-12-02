@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Component, ElementRef, inject, Injector, OnDestroy, OnInit, viewChild } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,11 +7,13 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { CaisseService, DossierCaisse, LigneFacture, ModeReglement, Reglement, VisiteCaisse } from '../service/caisse.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
+import { ModaleComponent } from '../shared/modale.component';
+import { ConfirmationService } from '../shared/confirmation.service';
 import { StructureOfficielle, StructureService } from '../service/structure.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent, ModaleComponent],
   templateUrl: './caisse.component.html',
   styleUrl: './caisse.component.css',
 })
@@ -23,8 +25,7 @@ export class CaisseComponent implements OnInit, OnDestroy {
   logoUrl?: string;
   cachetUrl?: string;
   private readonly route = inject(ActivatedRoute);
-  private readonly injector = inject(Injector);
-  private readonly champMotif = viewChild<ElementRef<HTMLInputElement>>('champMotif');
+  private readonly confirmations = inject(ConfirmationService);
   readonly modes: Record<ModeReglement, string> = {
     ESPECES: 'Espèces', MOBILE_MONEY: 'Mobile Money', CARTE: 'Carte', VIREMENT: 'Virement',
   };
@@ -43,8 +44,17 @@ export class CaisseComponent implements OnInit, OnDestroy {
   ligne: LigneFacture = {libelle: '', quantite: 1, prixUnitaire: 0};
   montant: number | null = null;
   mode: ModeReglement = 'ESPECES';
-  annulation: Reglement | null = null;
-  motif = '';
+  referenceExterne = '';
+  remis: number | null = null;
+  modaleActe = false;
+  modaleEncaissement = false;
+  modaleAnalyses = false;
+  /** Faux si le module Laboratoire n'est pas souscrit. */
+  laboratoire = true;
+  readonly modesListe: {cle: ModeReglement; libelle: string; icone: string}[] = [
+    {cle: 'ESPECES', libelle: 'Espèces', icone: 'payments'}, {cle: 'MOBILE_MONEY', libelle: 'Mobile Money', icone: 'smartphone'},
+    {cle: 'CARTE', libelle: 'Carte', icone: 'credit_card'}, {cle: 'VIREMENT', libelle: 'Virement', icone: 'account_balance'},
+  ];
   private reference?: string;
 
   get analysesAAjouter(): LigneFacture[] {
@@ -54,6 +64,11 @@ export class CaisseComponent implements OnInit, OnDestroy {
   get montantValide(): boolean {
     return this.montant !== null && Number.isSafeInteger(this.montant) && this.montant > 0
       && this.montant <= (this.dossier?.facture?.reste ?? 0);
+  }
+
+  /** Espèces : monnaie à rendre (négative si la somme remise ne couvre pas le montant). */
+  get monnaie(): number | null {
+    return this.remis === null || this.montant === null ? null : this.remis - this.montant;
   }
 
   ngOnInit(): void {
@@ -99,7 +114,8 @@ export class CaisseComponent implements OnInit, OnDestroy {
       });
       this.caisse.analyses(this.numero).subscribe({
         next: analyses => this.analyses = analyses,
-        error: () => this.erreur = 'Impossible de charger les analyses facturables.',
+        // 403 : module Laboratoire non souscrit, la section reste simplement vide.
+        error: (e: {status?: number}) => { this.analyses = []; this.laboratoire = e?.status !== 403; if (this.laboratoire) this.erreur = 'Impossible de charger les analyses facturables.'; },
       });
     }
   }
@@ -115,36 +131,50 @@ export class CaisseComponent implements OnInit, OnDestroy {
     if (ligne.analyseId) this.enregistrer(`/analyses/${ligne.analyseId}`, {}, 'Analyse ajoutée à la facture.');
   }
 
-  ajouter(): void {
-    this.enregistrer('/lignes', this.ligne, 'Acte ajouté.', () => {
-      this.ligne = {libelle: '', quantite: 1, prixUnitaire: 0};
-    });
+  ouvrirActe(): void {
+    this.ligne = {libelle: '', quantite: 1, prixUnitaire: 0};
+    this.modaleActe = true;
   }
 
-  retirer(ligne: LigneFacture, index: number): void {
-    this.enregistrer(`/lignes/${index}/retirer`, ligne, 'Acte retiré.');
+  ajouter(): void {
+    this.enregistrer('/lignes', this.ligne, 'Acte ajouté.', () => this.modaleActe = false);
+  }
+
+  confirmerRetrait(ligne: LigneFacture, index: number): void {
+    this.confirmations.confirmer({
+      titre: 'Retirer cet acte ?', danger: true, bouton: 'Retirer',
+      texte: `« ${ligne.libelle} » (${this.fcfa(ligne.quantite * ligne.prixUnitaire)}) sera retiré de la facture.`,
+    }).subscribe(ok => { if (ok) this.enregistrer(`/lignes/${index}/retirer`, ligne, 'Acte retiré.'); });
+  }
+
+  ouvrirEncaissement(): void {
+    this.montant = this.dossier?.facture?.reste ?? null;
+    this.mode = 'ESPECES';
+    this.referenceExterne = '';
+    this.remis = null;
+    this.reference = undefined;
+    this.modaleEncaissement = true;
   }
 
   encaisser(): void {
     if (!this.montantValide || this.envoi) return;
+    // Même référence si l'utilisateur renvoie après une coupure : le serveur ne compte le règlement qu'une fois.
     this.reference ??= crypto.randomUUID();
-    this.enregistrer('/paiements', {montant: this.montant, mode: this.mode, reference: this.reference},
+    this.enregistrer('/paiements', {montant: this.montant, mode: this.mode, reference: this.reference,
+      referenceExterne: this.mode === 'ESPECES' ? null : this.referenceExterne.trim() || null},
       'Règlement enregistré.', () => {
         this.reference = undefined;
-        this.montant = null;
+        this.modaleEncaissement = false;
       });
   }
 
-  preparerAnnulation(reglement: Reglement): void {
-    this.annulation = reglement;
-    this.motif = '';
-    afterNextRender(() => this.champMotif()?.nativeElement.focus(), {injector: this.injector});
-  }
-
-  annuler(): void {
-    if (!this.annulation || !this.motif.trim()) return;
-    this.enregistrer(`/paiements/${this.annulation.id}/annuler`, {motif: this.motif}, 'Règlement annulé.', () => {
-      this.annulation = null;
+  annuler(reglement: Reglement): void {
+    this.confirmations.motif({
+      titre: `Annuler le reçu nº ${reglement.id} ?`, danger: true, bouton: 'Annuler le reçu', icone: 'undo',
+      texte: `${this.fcfa(reglement.montant)} en ${this.modes[reglement.mode].toLowerCase()} seront retirés de l’encaissé. L’annulation reste tracée.`,
+      motif: 'Motif de l’annulation',
+    }).subscribe(motif => {
+      if (motif) this.enregistrer(`/paiements/${reglement.id}/annuler`, {motif}, 'Règlement annulé.');
     });
   }
 
@@ -159,7 +189,7 @@ export class CaisseComponent implements OnInit, OnDestroy {
       new Date(reglement.datePaiement).toLocaleString('fr-FR'),
       '',
       `Montant de ce règlement : ${this.fcfa(reglement.montant)}`,
-      `Mode : ${this.modes[reglement.mode]}`,
+      `Mode : ${this.modes[reglement.mode]}${reglement.referenceExterne ? ' · Réf. ' + reglement.referenceExterne : ''}`,
       `Compte de caisse nº ${reglement.caissierId}`,
     ]);
   }

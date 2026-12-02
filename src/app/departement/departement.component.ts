@@ -1,5 +1,6 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentService } from '../service/departement.service';
 import { CommonModule } from '@angular/common';
@@ -26,6 +27,7 @@ import { Department } from '../interfaces/department.model';
   styleUrl: './departement.component.css'
 })
 export class DepartementComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
 
   departmentForm: FormGroup;
   departments: any[] = [];
@@ -117,7 +119,8 @@ export class DepartementComponent implements OnInit {
   }
 
   deleteDepartment(id: number): void {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce département ?')) {
+    this.confirmations.confirmer({titre: 'Supprimer ce département ?', texte: 'Le département sera supprimé définitivement.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
+      if (!ok) return;
       this.departmentService.deleteDepartment(id).subscribe({
         next: () => {
           this.snackBar.open('Département supprimé avec succès', 'Fermer', {
@@ -131,7 +134,7 @@ export class DepartementComponent implements OnInit {
           });
         },
       });
-    }
+    });
   }
 
  

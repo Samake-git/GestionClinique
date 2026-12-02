@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../service/auth.service';
@@ -31,6 +32,7 @@ import { MatSnackBar } from '@angular/material/snack-bar'; // Importer MatSnackB
   styleUrls: ['./rendez-vous.component.css'] // Corriger `styleUrl` en `styleUrls`
 })
 export class RendezVousComponent {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   rendezVousList: RendezVous[] = [];
   emploiDuTempsId!: number; // Valeur par défaut
@@ -66,16 +68,20 @@ export class RendezVousComponent {
   }
 
   annulerRendezVous(id: number) {
-    this.rendezVousService.annulerRendezVous(id).subscribe({
-      next: () => {
-        this.showSnackbar('Rendez-vous annulé avec succès !', 'Fermer');
-        this.getRendezVous(); // Rafraîchir la liste
-      },
-      error: (err) => {
-        console.error('Erreur lors de l\'annulation du rendez-vous', err);
-        this.showSnackbar('Erreur lors de l\'annulation du rendez-vous', 'Fermer');
-      }
-    });
+    this.confirmations.confirmer({titre: 'Annuler ce rendez-vous ?', texte: 'Le rendez-vous sera annulé.', bouton: 'Annuler le rendez-vous', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.rendezVousService.annulerRendezVous(id).subscribe({
+        next: () => {
+          this.showSnackbar('Rendez-vous annulé avec succès !', 'Fermer');
+          this.getRendezVous(); // Rafraîchir la liste
+        },
+        error: (err) => {
+          console.error('Erreur lors de l\'annulation du rendez-vous', err);
+          this.showSnackbar('Erreur lors de l\'annulation du rendez-vous', 'Fermer');
+        }
+      });
+      });
   }
 
   // Méthode pour afficher le Snackbar

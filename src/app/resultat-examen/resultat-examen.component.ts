@@ -1,5 +1,6 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule, FormArray } from '@angular/forms';
 import { Analyse } from '../interfaces/analyse.model';
 import { ResultatExamen } from '../interfaces/resultatexamen.model';
@@ -34,6 +35,7 @@ import { AuthService } from '../service/auth.service';
 })
 
 export class ResultatExamenComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   resultatExamenForm: FormGroup;
   resultatsExamen: ResultatExamen[] = [];
   analyses: Analyse[] = [];
@@ -132,14 +134,18 @@ export class ResultatExamenComponent implements OnInit {
   }
 
   deleteResultatExamen(id: number) {
-    this.resultatExamenService.deleteResultatExamen(id).subscribe(
-      () => {
-        this.loadResultatsExamen();
-      },
-      (error) => {
-        console.error('Erreur lors de la suppression du résultat d\'examen :', error);
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer ce résultat ?', texte: 'Le résultat d’examen sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.resultatExamenService.deleteResultatExamen(id).subscribe(
+        () => {
+          this.loadResultatsExamen();
+        },
+        (error) => {
+          console.error('Erreur lors de la suppression du résultat d\'examen :', error);
+        }
+      );
+      });
   }
 
   resetForm() {

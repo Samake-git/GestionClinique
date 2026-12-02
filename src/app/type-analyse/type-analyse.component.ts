@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -41,6 +42,7 @@ import { Router } from '@angular/router';
   styleUrl: './type-analyse.component.css'
 })
 export class TypeAnalyseComponent {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
 
   typeAnalyseForm: FormGroup;
@@ -110,15 +112,19 @@ export class TypeAnalyseComponent {
   }
 
   deleteTypeAnalyse(id: number) {
-    this.typeAnalyseService.deleteTypeAnalyse(id).subscribe(
-      () => {
-        console.log('Type d\'analyse supprimé');
-        this.loadTypeAnalyses();
-      },
-      (error) => {
-        console.error('Erreur lors de la suppression du type d\'analyse :', error);
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer ce type d’analyse ?', texte: 'Le type d’analyse sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.typeAnalyseService.deleteTypeAnalyse(id).subscribe(
+        () => {
+          console.log('Type d\'analyse supprimé');
+          this.loadTypeAnalyses();
+        },
+        (error) => {
+          console.error('Erreur lors de la suppression du type d\'analyse :', error);
+        }
+      );
+      });
   }
 
   resetForm() {

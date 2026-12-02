@@ -59,3 +59,28 @@
   .acte-form { grid-template-columns: minmax(0, 1fr); }
   .search-panel .primary { flex: 1; }
 }
+
+.actions-actes { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.actions-actes .ui-tag { margin-left: .3rem; }
+.appel-encaissement { display: grid; gap: .35rem; }
+.appel-encaissement p { margin: 0; }
+.appel-encaissement strong { font: 750 2rem/1.1 var(--title-font); font-variant-numeric: tabular-nums; }
+.appel-encaissement strong small { font-size: .9rem; }
+.appel-encaissement .ui-button { margin-top: .5rem; justify-content: center; min-height: 46px; }
+.modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.modes button { display: grid; justify-items: center; gap: .25rem; padding: .7rem .3rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; }
+.modes button mat-icon { color: var(--muted); }
+.modes button.choisi { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.modes button.choisi mat-icon { color: var(--accent); }
+.monnaie { margin: 0; padding: .7rem .9rem; border-radius: 10px; background: var(--accent-soft); color: #14564e; }
+.monnaie.insuffisant { background: #fff1f3; color: #842637; }
+.total-acte { margin: 0; color: var(--muted); }
+.liste-analyses { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.liste-analyses li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .7rem .85rem;
+  border: 1px solid var(--line); border-radius: 12px; }
+.liste-analyses span { display: grid; }
+.liste-analyses small { color: var(--muted); }
+@media (max-width: 520px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.historique thead th { white-space: nowrap; }

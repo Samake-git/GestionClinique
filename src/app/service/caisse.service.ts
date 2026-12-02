@@ -13,8 +13,7 @@ export interface Reglement {
   caissierId: number;
   annuleLe: string | null;
   annulePar: number | null;
-  motifAnnulation: string | null;
-}
+  motifAnnulation: string | null; referenceExterne?: string | null; }
 export interface Facture {
   id: number;
   dateCreation: string;

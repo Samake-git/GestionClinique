@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
@@ -29,6 +30,7 @@ import { MotifConsultationService } from '../service/motifconsultation.service';
   styleUrl: './motifconsultation.component.css'
 })
 export class MotifconsultationComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
 
   MotifconsultationForm: FormGroup;
@@ -124,19 +126,23 @@ export class MotifconsultationComponent implements OnInit {
   }
 
   deleteMotifconsultation(id: number): void {
-    this.motifConsultationService.deleteMotifconsultation(id).subscribe(
-      () => {
-        this.snackBar.open('Motif de consultation supprimé avec succès', 'Fermer', {
-          duration: 3000,
-        });
-        this.loadMotifconsultations();
-      },
-      (error) => {
-        this.snackBar.open(`Erreur lors de la suppression: ${error}`, 'Fermer', {
-          duration: 3000,
-        });
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer ce motif ?', texte: 'Le motif de consultation sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.motifConsultationService.deleteMotifconsultation(id).subscribe(
+        () => {
+          this.snackBar.open('Motif de consultation supprimé avec succès', 'Fermer', {
+            duration: 3000,
+          });
+          this.loadMotifconsultations();
+        },
+        (error) => {
+          this.snackBar.open(`Erreur lors de la suppression: ${error}`, 'Fermer', {
+            duration: 3000,
+          });
+        }
+      );
+      });
   }
 
 }

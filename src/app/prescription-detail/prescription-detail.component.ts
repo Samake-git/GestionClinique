@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 // prescription-detail.component.ts
 import { Component, OnInit, inject } from '@angular/core';
@@ -29,6 +30,7 @@ import { MatTableModule } from '@angular/material/table';
   styleUrls: ['./prescription-detail.component.css']
 })
 export class PrescriptionDetailComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   detailForm: FormGroup;
   prescriptionId?: number;
@@ -125,7 +127,8 @@ export class PrescriptionDetailComponent implements OnInit {
  
 
   deleteDetail(id: number) {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce détail ?')) {
+    this.confirmations.confirmer({titre: 'Supprimer cette ligne de prescription ?', texte: 'La ligne sera supprimée définitivement de la prescription.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
+      if (!ok) return;
       this.prescriptionService.deletePrescriptionDetail(id).subscribe(
         () => {
           console.log(`Détail avec ID ${id} supprimé`);
@@ -133,7 +136,7 @@ export class PrescriptionDetailComponent implements OnInit {
         },
         error => console.error('Erreur lors de la suppression du détail de prescription', error)
       );
-    }
+    });
 
   }
 

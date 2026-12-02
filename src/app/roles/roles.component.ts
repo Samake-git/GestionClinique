@@ -1,5 +1,6 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { RoleType } from '../interfaces/user';
 import { RoleTypeService } from '../service/roleType.service';
@@ -26,6 +27,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 })
 
 export class RolesComponent implements OnInit {
+  private readonly confirmations = inject(ConfirmationService);
   roleTypeForm: FormGroup;
   roleTypes: RoleType[] = [];
   selectedRoleType: RoleType | null = null;
@@ -96,15 +98,19 @@ export class RolesComponent implements OnInit {
   }
 
   deleteRoleType(id: number) {
-    this.roleTypeService.deleteRoleType(id).subscribe(
-      (response) => {
-        this.openSnackBar(`Rôle  supprimé avec succès.`);
-        this.loadRoleTypes();
-      },
-      (error) => {
-        this.openSnackBar(`Erreur lors de la suppression du rôle : ${error.message}`, 'Ok', 5000);
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer ce rôle ?', texte: 'Le rôle sera supprimé définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.roleTypeService.deleteRoleType(id).subscribe(
+        (response) => {
+          this.openSnackBar(`Rôle  supprimé avec succès.`);
+          this.loadRoleTypes();
+        },
+        (error) => {
+          this.openSnackBar(`Erreur lors de la suppression du rôle : ${error.message}`, 'Ok', 5000);
+        }
+      );
+      });
   }
   
   openSnackBar(message: string, action: string = 'Fermer', duration: number = 3000) {

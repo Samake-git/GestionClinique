@@ -1,6 +1,7 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule, MatOption } from '@angular/material/core';
@@ -42,6 +43,7 @@ import { AuthService } from '../service/auth.service';
   styleUrl: './analyse.component.css'
 })
 export class AnalyseComponent {
+  private readonly confirmations = inject(ConfirmationService);
 
   analyseForm: FormGroup;
   analyses: Analyse[] = [];
@@ -166,15 +168,19 @@ export class AnalyseComponent {
   }
 
   deleteAnalyse(id: number) {
-    this.analyseService.deleteAnalyse(id).subscribe(
-      () => {
-        console.log('Analyse supprimée');
-        this.loadAnalyses();
-      },
-      (error) => {
-        console.error('Erreur lors de la suppression de l\'analyse :', error);
-      }
-    );
+    this.confirmations.confirmer({titre: 'Supprimer cette analyse ?', texte: 'L’analyse sera supprimée définitivement.', bouton: 'Supprimer', danger: true})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.analyseService.deleteAnalyse(id).subscribe(
+        () => {
+          console.log('Analyse supprimée');
+          this.loadAnalyses();
+        },
+        (error) => {
+          console.error('Erreur lors de la suppression de l\'analyse :', error);
+        }
+      );
+      });
   }
 
   resetForm() {

@@ -86,3 +86,7 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
   .data-table-scroll :where(th, td), .data-table-scroll table :is(.mat-mdc-header-cell, .mat-mdc-cell) { padding: .6rem; }
   .page-controls { justify-content: space-between; }
 }
+
+/* Fenêtres de confirmation (ConfirmationService) */
+.keneyaso-confirmation .mat-mdc-dialog-surface { border-radius: 20px; box-shadow: 0 28px 70px #0b2b2950; }
+.keneyaso-voile { background: #0b2422a0 !important; backdrop-filter: blur(3px); }

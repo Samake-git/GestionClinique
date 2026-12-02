@@ -1,3 +1,4 @@
+import { ConfirmationService } from '../shared/confirmation.service';
 import { DemandePage, TablePagesComponent } from '../shared/table-pages.component';
 import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -38,6 +39,7 @@ import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } f
   styleUrl: './patient.component.css'
 })
 export class PatientComponent {
+  private readonly confirmations = inject(ConfirmationService);
   readonly auth = inject(AuthService);
   private readonly destroy = inject(DestroyRef);
   private readonly saisies = new Subject<string>();
@@ -97,11 +99,12 @@ export class PatientComponent {
   }
 
   deletePatient(id: number): void {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce patient ?')) {
+    this.confirmations.confirmer({titre: 'Supprimer ce patient ?', texte: 'Le dossier du patient sera supprimé définitivement.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
+      if (!ok) return;
       this.patientService.deletePatient(id).subscribe(() => {
         this.loadPatients(); // Rechargez la liste après la suppression
       });
-    }
+    });
   }
 
 
