@@ -4,6 +4,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResultat } from '../shared/table-pages.component';
 import { Analyse } from '../interfaces/analyse.model';
 import { Patient } from '../interfaces/patient.model';
 
@@ -47,6 +48,11 @@ export class AnalyseService {
 
   createAnalyse(analyse: Analyse): Observable<Analyse> {
     return this.http.post<Analyse>(`${this.apiUrl1}/ajouter`, analyse, { headers: this.getAuthHeaders() });
+  }
+
+  /** Une page d'analyses, filtrée côté serveur. */
+  getAnalysesPage(q: string, page: number, taille: number): Observable<PageResultat<Analyse>> {
+    return this.http.get<PageResultat<Analyse>>(`${this.apiUrl1}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   getAllAnalyses(): Observable<Analyse[]> {
