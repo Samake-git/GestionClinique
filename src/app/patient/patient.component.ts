@@ -71,7 +71,8 @@ export class PatientComponent {
 
   openDialog(patient?: Patient): void {
     const dialogRef = this.dialog.open(AjouterPatientComponent, {
-      width: '600px',
+      width: '720px',
+      maxWidth: '95vw',
       data: patient // Passer les données du patient à modifier, si nécessaire
     });
 
