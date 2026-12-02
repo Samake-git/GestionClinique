@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize, Observable, Subscription, switchMap, takeWhile, timer } from 'rxjs';
 import {
-  Abonnement, CodeModule, fcfa, FactureResume, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE,
+  Abonnement, CodeModule, Consommation, fcfa, FactureResume, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE,
   messageErreur, ModuleAbonnement, MoyenPaiement, Paiement,
 } from './abonnement.models';
 
@@ -49,7 +49,55 @@ export class AbonnementComponent implements OnInit {
   erreurPaiement = '';
   private suivi?: Subscription;
 
-  ngOnInit(): void { this.charger(); }
+  consommation: Consommation | null = null;
+  erreurConsommation = '';
+  moisConsommation = this.aujourdhui().slice(0, 7);
+  /** Les six derniers mois, du plus récent au plus ancien. */
+  readonly moisDisponibles = Array.from({length: 6}, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - i);
+    const valeur = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return {valeur, libelle: this.libelleMois(valeur)};
+  });
+
+  ngOnInit(): void { this.charger(); this.chargerConsommation(); }
+
+  chargerConsommation(): void {
+    this.erreurConsommation = '';
+    this.http.get<Consommation>('/api/abonnement/consommation', {mois: this.moisConsommation}).subscribe({
+      next: c => this.consommation = c,
+      error: erreur => { this.consommation = null; this.erreurConsommation = messageErreur(erreur, 'Relevé de consommation indisponible.'); },
+    });
+  }
+
+  libelleMois(valeur: string): string {
+    const [a, m] = valeur.split('-').map(Number);
+    return new Date(a, m - 1, 1).toLocaleDateString('fr-FR', {month: 'long', year: 'numeric'});
+  }
+
+  moisSuivant(valeur: string): string {
+    const [a, m] = valeur.split('-').map(Number);
+    return new Date(a, m, 1).toLocaleDateString('fr-FR', {month: 'long'});
+  }
+
+  jauge(quantite: number, franchise: number): number { return Math.min(100, Math.round(quantite * 100 / Math.max(franchise, 1))); }
+
+  get totalActes(): number { return this.consommation?.parJour.reduce((t, j) => t + j.quantite, 0) ?? 0; }
+
+  /** Un point par jour du mois (jours sans activité compris), hauteur relative au jour le plus chargé. */
+  get joursDuMois(): {jour: string; quantite: number; hauteur: number}[] {
+    const c = this.consommation;
+    if (!c) return [];
+    const parJour = new Map(c.parJour.map(j => [j.jour, j.quantite]));
+    const max = Math.max(1, ...c.parJour.map(j => j.quantite));
+    const fin = Number(c.fin.slice(8, 10));
+    return Array.from({length: fin}, (_, i) => {
+      const jour = `${c.mois}-${String(i + 1).padStart(2, '0')}`;
+      const quantite = parJour.get(jour) ?? 0;
+      return {jour, quantite, hauteur: quantite ? Math.max(4, quantite * 100 / max) : 0};
+    });
+  }
 
   charger(): void {
     this.chargement = true;
@@ -149,6 +197,19 @@ export class AbonnementComponent implements OnInit {
   demanderActivation(m: ModuleAbonnement): void {
     const montant = this.prorata(m);
     const jusquau = this.abonnement?.jusquau;
+    if (m.tarifMensuel === 0 && m.usage) {
+      const u = m.usage;
+      this.ouvrirConfirmation({
+        titre: `Ajouter « ${m.libelle} »`,
+        texte: `Ce module n’a pas de forfait : il s’ouvre immédiatement et vous ne payez que ce que vous utilisez, `
+          + `soit ${fcfa(u.prixUnitaire)} par ${u.unite}${u.franchiseMensuelle ? ` au-delà de ${u.franchiseMensuelle} ${u.unites} inclus chaque mois` : ''}. `
+          + `La consommation est facturée au début du mois suivant.`,
+        bouton: 'Activer le module',
+        action: () => this.http.post<unknown>(`/api/abonnement/modules/${m.code}/activation`, {}),
+        succes: `« ${m.libelle} » est activé.`,
+      });
+      return;
+    }
     this.ouvrirConfirmation({
       titre: `Ajouter « ${m.libelle} »`,
       texte: jusquau
@@ -219,7 +280,7 @@ export class AbonnementComponent implements OnInit {
     const c = this.confirmation;
     if (!c || this.occupe) return;
     this.occupe = true;
-    const terminer = () => { this.occupe = false; this.fermerConfirmation(); this.charger(); };
+    const terminer = () => { this.occupe = false; this.fermerConfirmation(); this.charger(); this.chargerConsommation(); };
     c.action().subscribe({
       next: () => { this.message = c.succes; terminer(); },
       error: erreur => { this.erreur = messageErreur(erreur, 'Action impossible. Réessayez.'); terminer(); },

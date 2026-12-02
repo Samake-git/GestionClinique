@@ -62,9 +62,9 @@ import {
               @if (p.anomalie) { <p class="notice-document">{{ p.anomalie }}</p> }
             </section>
           } @else {
-            <p class="objet">{{ natures[f.resume.nature] }} de l’abonnement — période du {{ date(f.resume.periodeDebut) }} au {{ date(f.resume.periodeFin) }}</p>
+            <p class="objet">{{ f.resume.nature === 'CONSOMMATION' ? 'Consommation au-delà des unités incluses' : natures[f.resume.nature] + ' de l’abonnement' }} — période du {{ date(f.resume.periodeDebut) }} au {{ date(f.resume.periodeFin) }}</p>
             <table>
-              <thead><tr><th scope="col">Désignation</th><th scope="col">Tarif mensuel</th><th scope="col">Quantité</th><th scope="col" class="num">Montant</th></tr></thead>
+              <thead><tr><th scope="col">Désignation</th><th scope="col">{{ f.resume.nature === 'CONSOMMATION' ? 'Prix unitaire' : 'Tarif mensuel' }}</th><th scope="col">Quantité</th><th scope="col" class="num">Montant</th></tr></thead>
               <tbody>
                 @for (l of f.lignes; track $index) {
                   <tr><td>{{ l.designation }}</td><td>{{ fcfa(l.tarifMensuel) }}</td><td>{{ l.quantite }}</td><td class="num">{{ fcfa(l.montant) }}</td></tr>

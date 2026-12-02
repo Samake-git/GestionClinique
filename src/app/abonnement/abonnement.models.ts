@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 export type CodeModule = 'ACCUEIL' | 'CONSULTATIONS' | 'LABORATOIRE' | 'PHARMACIE' | 'RENDEZ_VOUS';
 export type EtatAbonnement = 'ACTIF' | 'A_RENOUVELER' | 'EXPIRE' | 'SUSPENDU' | 'SANS_ECHEANCE' | 'SANS_MODULE';
 export type StatutModule = 'ACTIF' | 'RESILIATION_PROGRAMMEE' | 'ACTIVATION_EN_ATTENTE' | 'DISPONIBLE' | 'TARIF_A_DEFINIR';
-export type NatureFacture = 'SOUSCRIPTION' | 'RENOUVELLEMENT' | 'ACTIVATION';
+export type NatureFacture = 'SOUSCRIPTION' | 'RENOUVELLEMENT' | 'ACTIVATION' | 'CONSOMMATION';
 export type StatutFacture = 'EMISE' | 'PAYEE' | 'ANNULEE';
 export type MoyenPaiement = 'ORANGE_MONEY' | 'MOOV_MONEY' | 'ESPECES' | 'VIREMENT' | 'CHEQUE';
 export type StatutPaiement = 'EN_ATTENTE' | 'REUSSI' | 'ECHOUE' | 'EXPIRE';
@@ -11,6 +11,21 @@ export type StatutPaiement = 'EN_ATTENTE' | 'REUSSI' | 'ECHOUE' | 'EXPIRE';
 export interface ModuleAbonnement {
   code: CodeModule; libelle: string; description: string; tarifMensuel: number | null;
   statut: StatutModule; dateEffet: string | null; demandeId: number | null; factureId: number | null;
+  usage: Usage | null;
+}
+/** Prix à l’usage d’un module : unités incluses chaque mois, puis prix par unité supplémentaire. */
+export interface Usage { unite: string; unites: string; prixUnitaire: number; franchiseMensuelle: number; }
+export interface LigneConsommation {
+  module: CodeModule; libelle: string; unites: string; quantite: number; franchise: number; facturable: number;
+  prixUnitaire: number; montant: number;
+}
+export interface Consommation {
+  mois: string; debut: string; fin: string; enCours: boolean; lignes: LigneConsommation[]; total: number; devise: string;
+  parJour: {jour: string; quantite: number}[]; facture: FactureResume | null;
+}
+export interface TarifPlateforme {
+  module: CodeModule; libelle: string; montantMensuel: number | null; prixUnitaire: number; franchiseMensuelle: number;
+  unite: string; unites: string;
 }
 export interface DemandeModule {
   id: number; type: 'ACTIVATION' | 'RESILIATION'; module: CodeModule; libelle: string;
@@ -45,7 +60,7 @@ export interface Abonnement {
 export interface EtatPersonnel { etat: EtatAbonnement; jusquau: string | null; joursRestants: number | null; message: string | null; }
 export interface RapportEcheances {
   date: string; resiliationsAppliquees: number; facturesGenerees: number; activationsExpirees: number;
-  rappelsEnvoyes: number; paiementsClos: number; erreurs: string[];
+  rappelsEnvoyes: number; paiementsClos: number; facturesConsommation: number; erreurs: string[];
 }
 
 export const LIBELLES_ETAT: Record<EtatAbonnement, string> = {
@@ -53,7 +68,7 @@ export const LIBELLES_ETAT: Record<EtatAbonnement, string> = {
   SANS_ECHEANCE: 'Sans échéance', SANS_MODULE: 'Aucun module',
 };
 export const LIBELLES_NATURE: Record<NatureFacture, string> = {
-  SOUSCRIPTION: 'Souscription', RENOUVELLEMENT: 'Renouvellement', ACTIVATION: 'Ajout de module',
+  SOUSCRIPTION: 'Souscription', RENOUVELLEMENT: 'Renouvellement', ACTIVATION: 'Ajout de module', CONSOMMATION: 'Consommation',
 };
 export const LIBELLES_STATUT_FACTURE: Record<StatutFacture, string> = { EMISE: 'À régler', PAYEE: 'Réglée', ANNULEE: 'Annulée' };
 export const LIBELLES_MOYEN: Record<MoyenPaiement, string> = {

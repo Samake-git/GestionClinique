@@ -19,4 +19,8 @@ export class ApiAbonnement {
   post<T>(url: string, corps: unknown): Observable<T> {
     return this.http.post<T>(url, corps, {headers: this.entetes()});
   }
+
+  put<T>(url: string, corps: unknown): Observable<T> {
+    return this.http.put<T>(url, corps, {headers: this.entetes()});
+  }
 }

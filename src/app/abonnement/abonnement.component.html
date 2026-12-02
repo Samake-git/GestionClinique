@@ -56,6 +56,7 @@
                 <h3>{{ f.numero }}</h3>
                 <p>
                   @if (f.nature === 'ACTIVATION') { Module {{ libelleModule(f.module) }}, du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
+                  @else if (f.nature === 'CONSOMMATION') { Consommation du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
                   @else { {{ f.mois }} mois, du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
                 </p>
                 <small>À régler avant le {{ date(f.dateEcheance) }}</small>
@@ -86,7 +87,12 @@
               <span class="ui-tag" [class.warning]="statutModule(m).ton === 'warning'" [class.neutral]="statutModule(m).ton === 'neutral'">{{ statutModule(m).libelle }}</span>
             </header>
             <p>{{ m.description }}</p>
-            <strong class="prix">{{ m.tarifMensuel === null ? 'Tarif à venir' : fcfa(m.tarifMensuel) + ' / mois' }}</strong>
+            <div class="tarif">
+              <strong class="prix">{{ m.tarifMensuel === null ? 'Tarif à venir' : (m.tarifMensuel === 0 && m.usage ? 'Sans forfait' : fcfa(m.tarifMensuel) + ' / mois') }}</strong>
+              @if (m.usage; as u) {
+                <small>{{ u.franchiseMensuelle ? u.franchiseMensuelle + ' ' + u.unites + ' inclus, puis ' : '' }}{{ fcfa(u.prixUnitaire) }} par {{ u.unite }}</small>
+              }
+            </div>
             <div class="table-actions">
               @switch (m.statut) {
                 @case ('DISPONIBLE') {
@@ -112,6 +118,71 @@
         }
       </div>
     </section>
+
+    @if (consommation || erreurConsommation) {
+      <section class="ui-panel consommation" aria-labelledby="titre-consommation">
+        <div class="titre-section entete-consommation">
+          <div>
+            <h2 id="titre-consommation">Consommation</h2>
+            <p>Vous ne payez que ce que vous utilisez : chaque acte enregistré est compté. Au-delà des unités incluses dans votre forfait,
+              la consommation du mois est facturée au début du mois suivant.</p>
+          </div>
+          <label class="ui-field mois">Mois
+            <select [(ngModel)]="moisConsommation" (ngModelChange)="chargerConsommation()">
+              @for (m of moisDisponibles; track m.valeur) { <option [value]="m.valeur">{{ m.libelle }}</option> }
+            </select>
+          </label>
+        </div>
+        @if (erreurConsommation) { <p class="notice erreur" role="alert">{{ erreurConsommation }}</p> }
+        @if (consommation; as c) {
+          <div class="total-consommation" [class.estimation]="c.enCours">
+            <span>{{ c.enCours ? 'Estimation à ce jour' : (c.facture ? 'Facturé' : 'Montant du mois') }}</span>
+            <strong>{{ fcfa(c.total) }}</strong>
+            @if (c.facture; as f) {
+              <a class="ui-button" [routerLink]="['/abonnement/factures', f.id]">Facture {{ f.numero }} · {{ statutsFacture[f.statut] }}</a>
+            } @else if (c.enCours) { <small>Facturé début {{ moisSuivant(c.mois) }} si vous dépassez les unités incluses.</small> }
+            @else if (!c.total) { <small>Aucun dépassement : rien à payer en plus du forfait.</small> }
+          </div>
+          @if (!c.lignes.length) { <p class="empty-state">Aucune activité enregistrée sur cette période.</p> }
+          @else {
+            <div class="data-table-scroll">
+              <table>
+                <thead><tr><th scope="col">Module</th><th scope="col" class="num">Utilisé</th><th scope="col" class="num">Inclus</th>
+                  <th scope="col" class="num">Facturable</th><th scope="col" class="num">Prix unitaire</th><th scope="col" class="num">Montant</th></tr></thead>
+                <tbody>
+                  @for (l of c.lignes; track l.module) {
+                    <tr>
+                      <th scope="row">{{ l.libelle }}
+                        @if (l.franchise) {
+                          <span class="jauge" role="img" [attr.aria-label]="l.quantite + ' sur ' + l.franchise + ' inclus'">
+                            <span [style.width.%]="jauge(l.quantite, l.franchise)" [class.depasse]="l.quantite > l.franchise"></span></span>
+                        }
+                      </th>
+                      <td class="num">{{ l.quantite }} {{ l.unites }}</td>
+                      <td class="num">{{ l.prixUnitaire ? l.franchise : '—' }}</td>
+                      <td class="num">{{ l.prixUnitaire ? l.facturable : '—' }}</td>
+                      <td class="num">{{ l.prixUnitaire ? fcfa(l.prixUnitaire) : 'Inclus' }}</td>
+                      <td class="num"><strong>{{ fcfa(l.montant) }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (c.parJour.length) {
+            <figure class="activite">
+              <figcaption>Activité par jour ({{ totalActes }} acte{{ totalActes > 1 ? 's' : '' }})</figcaption>
+              <div class="barres" role="img" [attr.aria-label]="'Activité quotidienne de ' + libelleMois(c.mois)">
+                @for (j of joursDuMois; track j.jour) {
+                  <span class="barre" [style.height.%]="j.hauteur" [title]="date(j.jour) + ' : ' + j.quantite"></span>
+                }
+              </div>
+              <div class="axe"><span>{{ date(c.debut) }}</span><span>{{ date(c.fin) }}</span></div>
+            </figure>
+          }
+        }
+      </section>
+    }
 
     @if (a.etat !== 'SUSPENDU' && a.etat !== 'SANS_ECHEANCE') {
       <section class="ui-panel renouvellement" aria-labelledby="titre-renouvellement">

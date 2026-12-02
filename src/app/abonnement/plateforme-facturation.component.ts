@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   fcfa, FactureResume, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE, messageErreur, MoyenPaiement, Paiement,
-  RapportEcheances, StatutFacture,
+  RapportEcheances, StatutFacture, TarifPlateforme,
 } from './abonnement.models';
 
 /** Console de la plateforme : factures d'abonnement de toutes les structures, règlements hors ligne, échéancier. */
@@ -48,6 +48,30 @@ import {
           </ul>
         </section>
       }
+
+      <section class="ui-panel grille" aria-labelledby="titre-grille">
+        <h2 id="titre-grille">Grille tarifaire</h2>
+        <p class="muted">Chaque module combine un forfait mensuel et, si vous le souhaitez, un prix par unité consommée au-delà
+          des unités incluses chaque mois. Un forfait à 0 avec un prix unitaire donne un module payé uniquement à l’usage.
+          La consommation d’un mois est facturée au début du mois suivant.</p>
+        <div class="data-table-scroll">
+          <table>
+            <thead><tr><th scope="col">Module</th><th scope="col">Forfait mensuel (FCFA)</th><th scope="col">Unités incluses / mois</th>
+              <th scope="col">Prix par unité supplémentaire (FCFA)</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+            <tbody>
+              @for (t of tarifs; track t.module) {
+                <tr>
+                  <td><strong>{{ t.libelle }}</strong><br><small class="muted">compté en {{ t.unites }}</small></td>
+                  <td><input class="saisie" type="number" min="0" step="500" [(ngModel)]="t.montantMensuel" [attr.aria-label]="'Forfait mensuel ' + t.libelle"></td>
+                  <td><input class="saisie" type="number" min="0" step="1" [(ngModel)]="t.franchiseMensuelle" [attr.aria-label]="'Unités incluses ' + t.libelle"></td>
+                  <td><input class="saisie" type="number" min="0" step="25" [(ngModel)]="t.prixUnitaire" [attr.aria-label]="'Prix unitaire ' + t.libelle"></td>
+                  <td><button type="button" class="ui-button" [disabled]="occupe || !modifie(t)" (click)="enregistrerTarif(t)">Enregistrer</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section class="ui-panel">
         <div class="ui-toolbar">
@@ -141,6 +165,13 @@ import {
     .dialogue form { display: grid; gap: .9rem; }
     .dialogue h2 { margin: 0; font: 700 1.25rem/1.2 var(--title-font); }
     .fin { justify-content: flex-end; }
+    .grille h2 { margin: 0; font: 700 1.25rem/1.2 var(--title-font); }
+    .grille p { margin: .3rem 0 .9rem; max-width: 70ch; color: var(--muted); }
+    .grille table { min-width: 52rem !important; }
+    .grille td:last-child { width: 1%; }
+    .grille td:last-child .ui-button { white-space: nowrap; overflow-wrap: normal; }
+    .grille .saisie { width: 8rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @media (max-width: 760px) { .resume { grid-template-columns: 1fr; } }
   `],
 })
@@ -168,8 +199,43 @@ export class PlateformeFacturationComponent implements OnInit {
   reference = '';
   motif = '';
   erreurDialogue = '';
+  tarifs: TarifPlateforme[] = [];
+  private tarifsEnregistres = new Map<string, string>();
 
-  ngOnInit(): void { this.charger(); }
+  ngOnInit(): void { this.charger(); this.chargerTarifs(); }
+
+  chargerTarifs(): void {
+    this.http.get<TarifPlateforme[]>('/api/plateforme/structures/tarifs').subscribe({
+      next: tarifs => {
+        this.tarifs = tarifs;
+        this.tarifsEnregistres = new Map(tarifs.map(t => [t.module, this.empreinte(t)]));
+      },
+      error: e => this.erreur = messageErreur(e, 'Impossible de charger la grille tarifaire.'),
+    });
+  }
+
+  private empreinte(t: TarifPlateforme): string { return `${t.montantMensuel}|${t.franchiseMensuelle}|${t.prixUnitaire}`; }
+  modifie(t: TarifPlateforme): boolean { return this.tarifsEnregistres.get(t.module) !== this.empreinte(t); }
+
+  enregistrerTarif(t: TarifPlateforme): void {
+    const valeurs = [t.montantMensuel, t.franchiseMensuelle, t.prixUnitaire];
+    if (valeurs.some(v => v == null || !Number.isSafeInteger(v) || v < 0)) {
+      this.erreur = `Tarif de « ${t.libelle} » : saisissez des montants entiers positifs (0 accepté).`;
+      return;
+    }
+    this.occupe = true;
+    this.erreur = '';
+    this.http.put<TarifPlateforme>(`/api/plateforme/structures/tarifs/${t.module}`,
+      {montantMensuel: t.montantMensuel, prixUnitaire: t.prixUnitaire, franchiseMensuelle: t.franchiseMensuelle})
+      .pipe(finalize(() => this.occupe = false)).subscribe({
+        next: enregistre => {
+          Object.assign(t, enregistre);
+          this.tarifsEnregistres.set(t.module, this.empreinte(t));
+          this.message = `Tarif de « ${t.libelle} » enregistré.`;
+        },
+        error: e => this.erreur = messageErreur(e, 'Tarif non enregistré.'),
+      });
+  }
 
   charger(): void {
     this.chargement = true;
@@ -232,7 +298,7 @@ export class PlateformeFacturationComponent implements OnInit {
     this.http.post<RapportEcheances>('/api/plateforme/abonnements/echeances', {}).pipe(finalize(() => this.occupe = false)).subscribe({
       next: r => {
         this.message = `Échéancier exécuté : ${r.facturesGenerees} facture(s) de renouvellement, ${r.rappelsEnvoyes} rappel(s), `
-          + `${r.resiliationsAppliquees} résiliation(s), ${r.activationsExpirees} ajout(s) impayé(s) clos, ${r.paiementsClos} paiement(s) expiré(s).`
+          + `${r.resiliationsAppliquees} résiliation(s), ${r.activationsExpirees} ajout(s) impayé(s) clos, ${r.paiementsClos} paiement(s) expiré(s), ${r.facturesConsommation} facture(s) de consommation.`
           + (r.erreurs.length ? ` ${r.erreurs.length} erreur(s) : voir les journaux du serveur.` : '');
         this.charger();
       },
