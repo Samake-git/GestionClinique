@@ -14,3 +14,5 @@
 }
 .full { grid-column: 1 / -1; }
 .contact-form button { justify-self: start; }
+
+.rappel { margin: 0 0 1rem; padding: .55rem .8rem; border-radius: 10px; background: var(--accent-soft); color: #14564e; font-weight: 600; font-size: .92rem; }

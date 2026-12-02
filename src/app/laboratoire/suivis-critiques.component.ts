@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { ModaleComponent } from '../shared/modale.component';
 import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { CanalContact, IssueContact, LaboratoireService, SuiviCritique, TentativeContact } from '../service/laboratoire.service';
@@ -9,7 +11,7 @@ import { ServerPagesComponent } from '../shared/server-pages.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ServerPagesComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent],
   templateUrl: './suivis-critiques.component.html',
   styleUrl: './suivis-critiques.component.css',
 })
@@ -36,6 +38,16 @@ export class SuivisCritiquesComponent implements OnInit {
   erreur = '';
   erreurContact = '';
   message = '';
+  contactOuvert = false;
+
+  ouvrirContact(): void {
+    this.contact = this.contactVide();
+    this.erreurContact = '';
+    this.message = '';
+    this.contactOuvert = true;
+  }
+
+  fermerContact(): void { if (!this.envoi) this.contactOuvert = false; }
   private envoiPrecedent?: {contenu: string; reference: string};
 
   ngOnInit(): void { this.charger(); }
@@ -87,6 +99,7 @@ export class SuivisCritiquesComponent implements OnInit {
           this.selection = suivi;
           this.contact = this.contactVide();
           this.envoiPrecedent = undefined;
+          this.contactOuvert = false;
           this.message = suivi.confirmeLe ? 'Réception confirmée. Le suivi est clôturé.' : 'Tentative enregistrée. Le suivi reste ouvert.';
         },
         error: erreur => this.erreurContact = erreur.error?.detail || 'Impossible d’enregistrer la tentative. Réessayez.',

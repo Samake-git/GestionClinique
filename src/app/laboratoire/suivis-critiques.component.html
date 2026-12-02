@@ -53,28 +53,42 @@
       </li>
     </ol>
     <p *ngIf="message" role="status">{{ message }}</p>
-    <p *ngIf="erreurContact" role="alert">{{ erreurContact }}</p>
-    <form *ngIf="fiche.versionActive && !fiche.confirmeLe && auth.hasPermission('LABORATOIRE.VALIDER')"
-          (ngSubmit)="enregistrer()" class="contact-form">
-      <h3>Enregistrer une tentative de contact</h3>
-      <fieldset [disabled]="envoi">
-        <label class="ui-field">Destinataire ou service contacté
-          <input name="destinataire" [(ngModel)]="contact.destinataire" maxlength="120" required>
-        </label>
-        <label class="ui-field">Canal
-          <select name="canal" [(ngModel)]="contact.canal"><option *ngFor="let item of canaux | keyvalue" [ngValue]="item.key">{{ item.value }}</option></select>
-        </label>
-        <label class="ui-field">Issue du contact
-          <select name="issue" [(ngModel)]="contact.issue"><option *ngFor="let item of issues | keyvalue" [ngValue]="item.key">{{ item.value }}</option></select>
-        </label>
-        <label class="ui-field full">Note de suivi
-          <textarea name="note" [(ngModel)]="contact.note" maxlength="500" rows="2"></textarea>
-        </label>
-        <p *ngIf="contact.issue === 'RECEPTION_CONFIRMEE'" class="full muted">Cette confirmation clôture le suivi de cette version.</p>
-        <button class="ui-button primary" type="submit" [disabled]="envoi || !contact.destinataire.trim()">
-          {{ envoi ? 'Enregistrement…' : 'Consigner le contact' }}
-        </button>
-      </fieldset>
-    </form>
+    <div *ngIf="fiche.versionActive && !fiche.confirmeLe && auth.hasPermission('LABORATOIRE.VALIDER')">
+      <button class="ui-button primary" type="button" (click)="ouvrirContact()">
+        <mat-icon aria-hidden="true">call</mat-icon> Enregistrer une tentative de contact</button>
+    </div>
   </section>
 </main>
+
+<app-modale [ouverte]="contactOuvert" titre="Tentative de contact" icone="call" largeur="38rem" [occupee]="envoi" (fermee)="fermerContact()">
+  @if (selection; as fiche) {
+    <p class="rappel">{{ fiche.examen }} · {{ fiche.patient }} · LAB-{{ fiche.analyseId }} V{{ fiche.revision }}</p>
+  }
+  <form id="form-contact" class="ui-grille" (ngSubmit)="enregistrer()">
+    <label class="ui-field large">Destinataire ou service contacté
+      <input name="destinataire" [(ngModel)]="contact.destinataire" maxlength="120" required>
+    </label>
+    <label class="ui-field">Canal
+      <select name="canal" [(ngModel)]="contact.canal">
+        @for (item of canaux | keyvalue; track item.key) { <option [ngValue]="item.key">{{ item.value }}</option> }
+      </select>
+    </label>
+    <label class="ui-field">Issue du contact
+      <select name="issue" [(ngModel)]="contact.issue">
+        @for (item of issues | keyvalue; track item.key) { <option [ngValue]="item.key">{{ item.value }}</option> }
+      </select>
+    </label>
+    <label class="ui-field large">Note de suivi
+      <textarea name="note" [(ngModel)]="contact.note" maxlength="500" rows="3"></textarea>
+    </label>
+    @if (contact.issue === 'RECEPTION_CONFIRMEE') {
+      <p class="large ui-info">Cette confirmation clôture le suivi de cette version.</p>
+    }
+  </form>
+  @if (erreurContact) { <p class="ui-alerte" role="alert">{{ erreurContact }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerContact()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-contact" [disabled]="envoi || !contact.destinataire.trim()">
+      {{ envoi ? 'Enregistrement…' : 'Consigner le contact' }}</button>
+  </ng-container>
+</app-modale>
