@@ -47,7 +47,7 @@
     @if (a.facturesOuvertes.length) {
       <section class="ui-panel a-regler" aria-labelledby="titre-a-regler">
         <div class="titre-section"><h2 id="titre-a-regler">À régler</h2>
-          <p>{{ a.mobileMoneyDisponible ? 'Payez en quelques secondes par Orange Money ou Moov Money.' : 'Le paiement en ligne ouvrira bientôt. En attendant, réglez par virement ou en espèces auprès de Keneyaso en citant le numéro de facture.' }}</p></div>
+          <p>Choisissez votre moyen de paiement, suivez la procédure puis joignez votre justificatif. Keneyaso valide dès réception des fonds.</p></div>
         <div class="factures-ouvertes">
           @for (f of a.facturesOuvertes; track f.id) {
             <article class="facture-ouverte">
@@ -60,14 +60,28 @@
                   @else { {{ f.mois }} mois, du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
                 </p>
                 <small>À régler avant le {{ date(f.dateEcheance) }}</small>
+                @if (declaration(f); as d) {
+                  @if (d.statut === 'A_VERIFIER') {
+                    <span class="etat-declaration verification"><mat-icon aria-hidden="true">hourglass_top</mat-icon>
+                      Paiement déclaré le {{ date(d.declareLe) }} ({{ d.moyenLibelle }}, réf. {{ d.reference }}) : vérification en cours</span>
+                  } @else if (d.statut === 'REFUSEE') {
+                    <span class="etat-declaration refus"><mat-icon aria-hidden="true">report</mat-icon>
+                      Paiement non confirmé : {{ d.motifRefus }}</span>
+                  }
+                }
               </div>
               <div class="montant">
                 <strong>{{ fcfa(f.montantTtc) }}</strong>
                 <div class="table-actions">
                   <a class="ui-button" [routerLink]="['/abonnement/factures', f.id]">Voir</a>
-                  <button type="button" class="ui-button primary" [disabled]="!a.mobileMoneyDisponible" (click)="ouvrirPaiement(f)">
-                    <mat-icon aria-hidden="true">smartphone</mat-icon>{{ f.paiementEnCours ? 'Suivre le paiement' : 'Payer' }}
-                  </button>
+                  @if (declaration(f)?.statut === 'A_VERIFIER') {
+                    <span class="ui-button attente" aria-disabled="true"><mat-icon aria-hidden="true">schedule</mat-icon>En vérification</span>
+                  } @else {
+                    <button type="button" class="ui-button primary" (click)="payer(f)">
+                      <mat-icon aria-hidden="true">{{ f.paiementEnCours ? 'sync' : 'payments' }}</mat-icon>
+                      {{ f.paiementEnCours ? 'Suivre le paiement' : declaration(f)?.statut === 'REFUSEE' ? 'Déclarer à nouveau' : 'Payer' }}
+                    </button>
+                  }
                 </div>
               </div>
             </article>
@@ -339,4 +353,7 @@
       }
     }
   </dialog>
+
+  <app-paiement-facture [paiementEnLigne]="!!abonnement?.mobileMoneyDisponible"
+    (termine)="parcoursTermine($event)" (enLigne)="ouvrirPaiement($event)" />
 </main>

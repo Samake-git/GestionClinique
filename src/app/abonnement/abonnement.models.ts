@@ -23,6 +23,30 @@ export interface Consommation {
   mois: string; debut: string; fin: string; enCours: boolean; lignes: LigneConsommation[]; total: number; devise: string;
   parJour: {jour: string; quantite: number}[]; facture: FactureResume | null;
 }
+export interface MoyenPaiementKeneyaso {
+  id: number | null; type: MoyenPaiement; libelle: string; titulaire: string | null; numero: string | null;
+  instructions: string; actif: boolean; ordre: number;
+}
+export type StatutDeclaration = 'A_VERIFIER' | 'VALIDEE' | 'REFUSEE';
+export interface DeclarationPaiement {
+  id: number; structureId: number; structureNom: string | null; factureId: number; factureNumero: string | null;
+  moyenId: number; moyenLibelle: string; moyenType: MoyenPaiement; montant: number; devise: string; reference: string;
+  commentaire: string | null; justificatifNom: string; justificatifType: string; justificatifTaille: number;
+  statut: StatutDeclaration; declareLe: string; declarePar: string; verifieLe: string | null; verifiePar: string | null;
+  motifRefus: string | null;
+}
+/** Couleur et icône de chaque famille de moyen de paiement. */
+export const APPARENCE_MOYEN: Record<MoyenPaiement, {icone: string; teinte: string; fond: string}> = {
+  ORANGE_MONEY: {icone: 'smartphone', teinte: '#e35d00', fond: '#fff1e6'},
+  MOOV_MONEY: {icone: 'phone_iphone', teinte: '#0a5db8', fond: '#e8f1fc'},
+  VIREMENT: {icone: 'account_balance', teinte: '#4b3fb5', fond: '#efedfd'},
+  ESPECES: {icone: 'payments', teinte: '#12784f', fond: '#e5f6ee'},
+  CHEQUE: {icone: 'receipt_long', teinte: '#475569', fond: '#eef1f5'},
+};
+export function taille(octets: number): string {
+  return octets < 1024 * 1024 ? `${Math.max(1, Math.round(octets / 1024))} Ko` : `${(octets / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}
+
 export interface TarifPlateforme {
   module: CodeModule; libelle: string; montantMensuel: number | null; prixUnitaire: number; franchiseMensuelle: number;
   unite: string; unites: string;

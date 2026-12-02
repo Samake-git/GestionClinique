@@ -114,3 +114,11 @@
 .barres { display: flex; align-items: flex-end; gap: 2px; height: 5.5rem; padding: .3rem; border-bottom: 1px solid var(--line); }
 .barre { flex: 1; min-height: 0; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .85; }
 .axe { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; margin-top: .3rem; }
+
+.etat-declaration { display: flex; align-items: flex-start; gap: .4rem; margin-top: .55rem; padding: .5rem .7rem; border-radius: 10px; font-size: .86rem; font-weight: 600; line-height: 1.35; }
+.etat-declaration mat-icon { flex: none; font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+.etat-declaration.verification { background: #fff6e0; color: #7a4d00; }
+.etat-declaration.refus { background: #fdecee; color: #8d2232; }
+.ui-button.attente { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; background: #fff6e0; border-color: #f0d79a; color: #7a4d00; cursor: default; }
+.facture-ouverte > div:first-child { flex: 1 1 22rem; min-width: 0; }
+.facture-ouverte .table-actions { flex-wrap: nowrap; }

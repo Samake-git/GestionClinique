@@ -20,6 +20,11 @@ export class ApiAbonnement {
     return this.http.post<T>(url, corps, {headers: this.entetes()});
   }
 
+  /** Fichier protégé (justificatif), lu avec le jeton de session. */
+  blob(url: string): Observable<Blob> {
+    return this.http.get(url, {headers: this.entetes(), responseType: 'blob'});
+  }
+
   put<T>(url: string, corps: unknown): Observable<T> {
     return this.http.put<T>(url, corps, {headers: this.entetes()});
   }

@@ -5,17 +5,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { PaiementFactureComponent } from './paiement-facture.component';
 import { finalize, Observable, Subscription, switchMap, takeWhile, timer } from 'rxjs';
 import {
   Abonnement, CodeModule, Consommation, fcfa, FactureResume, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE,
-  messageErreur, ModuleAbonnement, MoyenPaiement, Paiement,
+  DeclarationPaiement, messageErreur, ModuleAbonnement, MoyenPaiement, Paiement,
 } from './abonnement.models';
 
 interface Confirmation { titre: string; texte: string; bouton: string; danger?: boolean; action: () => Observable<unknown>; succes: string; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, PaiementFactureComponent],
   templateUrl: './abonnement.component.html',
   styleUrl: './abonnement.component.css',
 })
@@ -24,6 +25,7 @@ export class AbonnementComponent implements OnInit {
   private readonly destroy = inject(DestroyRef);
   private readonly dialogueConfirmation = viewChild<ElementRef<HTMLDialogElement>>('dialogueConfirmation');
   private readonly dialoguePaiement = viewChild<ElementRef<HTMLDialogElement>>('paiementDialogue');
+  private readonly parcours = viewChild(PaiementFactureComponent);
   readonly fcfa = fcfa;
   readonly etats = LIBELLES_ETAT;
   readonly natures = LIBELLES_NATURE;
@@ -49,6 +51,9 @@ export class AbonnementComponent implements OnInit {
   erreurPaiement = '';
   private suivi?: Subscription;
 
+  /** Dernière déclaration de paiement de chaque facture (la plus récente d'abord côté serveur). */
+  declarations = new Map<number, DeclarationPaiement>();
+
   consommation: Consommation | null = null;
   erreurConsommation = '';
   moisConsommation = this.aujourdhui().slice(0, 7);
@@ -62,6 +67,26 @@ export class AbonnementComponent implements OnInit {
   });
 
   ngOnInit(): void { this.charger(); this.chargerConsommation(); }
+
+  chargerDeclarations(): void {
+    this.http.get<DeclarationPaiement[]>('/api/abonnement/declarations').subscribe({
+      next: liste => {
+        const parFacture = new Map<number, DeclarationPaiement>();
+        for (const d of liste) if (!parFacture.has(d.factureId)) parFacture.set(d.factureId, d);
+        this.declarations = parFacture;
+      },
+      error: () => this.declarations = new Map(),
+    });
+  }
+
+  declaration(f: FactureResume): DeclarationPaiement | undefined { return this.declarations.get(f.id); }
+
+  payer(f: FactureResume): void {
+    if (f.paiementEnCours) { this.ouvrirPaiement(f); return; }
+    this.parcours()?.ouvrir(f);
+  }
+
+  parcoursTermine(envoye: boolean): void { if (envoye) this.chargerDeclarations(); }
 
   chargerConsommation(): void {
     this.erreurConsommation = '';
@@ -101,6 +126,7 @@ export class AbonnementComponent implements OnInit {
 
   charger(): void {
     this.chargement = true;
+    this.chargerDeclarations();
     this.http.get<Abonnement>('/api/abonnement').pipe(finalize(() => this.chargement = false)).subscribe({
       next: abonnement => {
         this.abonnement = abonnement;

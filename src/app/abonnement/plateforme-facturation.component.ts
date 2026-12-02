@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { VerificationPaiementsComponent } from './verification-paiements.component';
 import {
   fcfa, FactureResume, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE, messageErreur, MoyenPaiement, Paiement,
   RapportEcheances, StatutFacture, TarifPlateforme,
@@ -13,7 +14,7 @@ import {
 /** Console de la plateforme : factures d'abonnement de toutes les structures, règlements hors ligne, échéancier. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, VerificationPaiementsComponent],
   template: `
     <main class="ui-page facturation">
       <header class="ui-heading">
@@ -37,6 +38,8 @@ import {
         <div class="carte"><span>Encaissé (liste affichée)</span><strong>{{ fcfa(totalEncaisse) }}</strong><small>{{ nombre('PAYEE') }} facture(s) réglées</small></div>
         <div class="carte" [class.alerte]="anomalies.length"><span>Paiements à régulariser</span><strong>{{ anomalies.length }}</strong><small>Montant différent ou facture déjà close</small></div>
       </section>
+
+      <app-verification-paiements (regle)="message = $event; charger()" />
 
       @if (anomalies.length) {
         <section class="ui-panel">
