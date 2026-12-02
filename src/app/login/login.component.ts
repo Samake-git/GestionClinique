@@ -1,8 +1,9 @@
-import { NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
+import { VitrineComponent } from '../acces/vitrine.component';
 import { ReqRep } from '../interfaces/ReqRep';
 import { AuthService } from '../service/auth.service';
 import { finalize } from 'rxjs';
@@ -11,8 +12,8 @@ import { finalize } from 'rxjs';
   selector: 'app-login',
   templateUrl: './login.component.html',
   standalone: true,
-  imports: [ReactiveFormsModule, NgIf],
-  styleUrls: ['./login.component.css']
+  imports: [ReactiveFormsModule, RouterLink, MatIconModule, VitrineComponent],
+  styleUrls: ['../acces/acces.css']
 })
 export class LoginComponent {
   
@@ -20,6 +21,7 @@ export class LoginComponent {
   errorMessage: string | undefined;
   isSubmitting = false;
   plateforme = false;
+  voirMotDePasse = false;
 
   constructor(private fb: FormBuilder, private http: HttpClient, private router: Router, private auth: AuthService) {
     this.loginForm = this.fb.group({
