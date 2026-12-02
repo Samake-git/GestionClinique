@@ -1,100 +1,176 @@
 <main class="pharmacie ui-page">
-  <header class="ui-heading"><div><h1>Pharmacie et stock</h1><p>Ouvrez une ordonnance, enregistrez une délivrance ou recherchez un lot.</p></div></header>
-  <nav aria-label="Espace pharmacie">
-    <button type="button" [attr.aria-pressed]="onglet === 'delivrance'" [disabled]="occupe" (click)="changerOnglet('delivrance')">Délivrance</button>
-    <button type="button" [attr.aria-pressed]="onglet === 'stock'" [disabled]="occupe" (click)="changerOnglet('stock')">Stock des lots</button>
+  <header class="ui-heading">
+    <div><h1>Pharmacie et stock</h1><p>Ouvrez une ordonnance, enregistrez une délivrance ou suivez vos lots.</p></div>
+    @if (onglet === 'stock' && auth.hasPermission('PHARMACIE.STOCK')) {
+      <button class="ui-button primary" type="button" (click)="ouvrirReception()">
+        <mat-icon aria-hidden="true">inventory_2</mat-icon> Réceptionner un lot</button>
+    }
+  </header>
+
+  <nav class="onglets" aria-label="Espace pharmacie">
+    <button type="button" [attr.aria-pressed]="onglet === 'delivrance'" [disabled]="occupe" (click)="changerOnglet('delivrance')">
+      <mat-icon aria-hidden="true">medication</mat-icon> Délivrance</button>
+    <button type="button" [attr.aria-pressed]="onglet === 'stock'" [disabled]="occupe" (click)="changerOnglet('stock')">
+      <mat-icon aria-hidden="true">inventory</mat-icon> Stock des lots</button>
   </nav>
-  <p *ngIf="occupe" role="status">Traitement en cours…</p>
-  <p *ngIf="erreur" role="alert">{{ erreur }}</p>
-  <p *ngIf="confirmation" role="status">{{ confirmation }}</p>
 
-  <ng-container *ngIf="onglet === 'delivrance'">
-    <form class="champs" (ngSubmit)="rechercherOrdonnance()">
-      <label>Numéro d’ordonnance <input name="numero" type="number" [(ngModel)]="numero" min="1" required></label>
-      <button type="submit" [disabled]="occupe || !numero">Ouvrir l’ordonnance</button>
-    </form>
-    <section *ngIf="ordonnance as dossier">
-      <h2>Ordonnance nº {{ dossier.id }}</h2>
-      <p>{{ dossier.patient || 'Patient absent de cette ordonnance' }}</p>
-      <p *ngIf="!dossier.lignes.length">Cette ordonnance ne contient aucun médicament.</p>
-      <article *ngFor="let item of dossier.lignes">
-        <h3>{{ item.produit || 'Médicament non renseigné' }}</h3>
-        <p *ngIf="item.dosage || item.frequence || item.duree">
-          <span *ngIf="item.dosage">Dosage · {{ item.dosage }} </span>
-          <span *ngIf="item.frequence">Fréquence · {{ item.frequence }} </span>
-          <span *ngIf="item.duree">Durée · {{ item.duree }}</span>
-        </p>
-        <p class="note" *ngIf="item.instructions">{{ item.instructions }}</p>
-        <p>Remis · {{ item.remise }}<ng-container *ngIf="item.autorisee !== null"> sur {{ item.autorisee }} · Reste {{ item.autorisee - item.remise }}</ng-container></p>
-        <button *ngIf="item.produit && dossier.patient && auth.hasPermission('PHARMACIE.CREATE') && (item.autorisee === null || item.remise < item.autorisee)"
-                type="button" [disabled]="occupe" (click)="preparer(item)">Préparer la délivrance</button>
-        <details *ngIf="item.mouvements.length">
-          <summary>Historique des délivrances</summary>
-          <ul>
-            <li *ngFor="let entree of item.mouvements">
-              {{ entree.quantite }} · {{ entree.presentation }} · Lot {{ entree.lot }} · {{ entree.horodatage | date:'short' }} · Compte nº {{ entree.auteur }}
-              <span *ngIf="entree.annuleLe"> · Annulé le {{ entree.annuleLe | date:'short' }} par le compte nº {{ entree.annulePar }} · {{ entree.motifAnnulation }}</span>
-              <button *ngIf="!entree.annuleLe && auth.hasPermission('PHARMACIE.UPDATE')" type="button" [disabled]="occupe"
-                      (click)="choisirAnnulation(entree)">Corriger une erreur de saisie</button>
-            </li>
-          </ul>
-        </details>
-      </article>
-      <section *ngIf="ligne as selection">
-        <h3>Délivrer · {{ selection.produit }}</h3>
-        <p *ngIf="!lots.length && !occupe">Aucun lot utilisable sur cette page.</p>
-        <button *ngIf="pageLots > 0" type="button" [disabled]="occupe" (click)="chargerLotsPourRemise(pageLots - 1)">Lots précédents</button>
-        <button *ngIf="suiteLots" type="button" [disabled]="occupe" (click)="chargerLotsPourRemise(pageLots + 1)">Lots suivants</button>
-        <form class="champs" (ngSubmit)="delivrer()" #remiseForm="ngForm">
-          <label>Lot et présentation
-            <select name="lot" [(ngModel)]="lotId" required>
-              <option [ngValue]="null">Sélectionner un lot</option>
-              <option *ngFor="let lot of lots" [ngValue]="lot.id">{{ lot.presentation }} · {{ lot.numeroLot }} · stock {{ lot.disponible }} · expire le {{ lot.peremption | date }}</option>
-            </select>
-          </label>
-          <label>Quantité totale à délivrer selon l’ordonnance
-            <input name="autorisee" type="number" [(ngModel)]="autorisee" [readonly]="selection.autorisee !== null" min="1" max="100000" required>
-          </label>
-          <label>Quantité remise de ce lot <input name="remise" type="number" [(ngModel)]="quantite" min="1" max="100000" required></label>
-          <button type="submit" [disabled]="occupe || remiseForm.invalid">Enregistrer la délivrance</button>
-          <button type="button" [disabled]="occupe" (click)="fermerFormulaires()">Retour</button>
-        </form>
-      </section>
-      <form *ngIf="mouvement as selection" class="champs" (ngSubmit)="annuler()">
-        <label>Motif de correction du lot {{ selection.lot }} <input name="motif" [(ngModel)]="motif" maxlength="300" required></label>
-        <button type="submit" [disabled]="occupe || !motif.trim()">Annuler l’écriture et corriger le stock</button>
-        <button type="button" [disabled]="occupe" (click)="fermerFormulaires()">Retour</button>
+  @if (erreur && !ligne && !receptionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+  @if (onglet === 'delivrance') {
+    <section class="ui-panel" aria-label="Ordonnance">
+      <form class="ui-toolbar recherche" (ngSubmit)="rechercherOrdonnance()">
+        <label class="ui-field">Numéro d’ordonnance
+          <input name="numero" type="number" [(ngModel)]="numero" min="1" required placeholder="Ex. 1024"></label>
+        <button class="ui-button primary" type="submit" [disabled]="occupe || !numero">
+          <mat-icon aria-hidden="true">search</mat-icon> Ouvrir</button>
       </form>
-    </section>
-  </ng-container>
+      @if (occupe && !ordonnance && !ligne) { <p role="status">Recherche de l’ordonnance…</p> }
 
-  <ng-container *ngIf="onglet === 'stock'">
-    <form *ngIf="auth.hasPermission('PHARMACIE.STOCK')" class="champs" (ngSubmit)="recevoir()" #stockForm="ngForm">
-      <label>Nom du produit <input name="produit" [(ngModel)]="reception.produit" maxlength="120" required></label>
-      <label>Présentation <input name="presentation" [(ngModel)]="reception.presentation" maxlength="120" required></label>
-      <label>Numéro de lot <input name="lot" [(ngModel)]="reception.numeroLot" maxlength="60" required></label>
-      <label>Date de péremption <input name="peremption" type="date" [(ngModel)]="reception.peremption" required></label>
-      <label>Quantité reçue <input name="quantite" type="number" [(ngModel)]="reception.quantite" min="1" max="100000" required></label>
-      <button type="submit" [disabled]="occupe || stockForm.invalid">Réceptionner le lot</button>
-    </form>
-    <form class="champs" (ngSubmit)="rechercherLots(0, recherche)">
-      <label>Recherche par produit <input name="recherche" [(ngModel)]="recherche" maxlength="120"></label>
-      <button type="submit" [disabled]="occupe">Rechercher dans le stock</button>
-    </form>
-    <p *ngIf="!lots.length && !occupe">Aucun lot trouvé.</p>
-    <div class="data-table-scroll" *ngIf="lots.length" tabindex="0" role="region" aria-label="Lots en stock">
-      <table *ngIf="lots.length">
-        <thead><tr><th>Produit</th><th>Présentation</th><th>Lot</th><th>Péremption</th><th>Quantité en stock</th></tr></thead>
-        <tbody>
-          <tr *ngFor="let lot of lots">
-            <td>{{ lot.produit }}</td><td>{{ lot.presentation }}</td><td>{{ lot.numeroLot }}</td>
-            <td>{{ lot.peremption | date }} <strong *ngIf="lot.expire">Expiré</strong></td>
-            <td>{{ lot.disponible }} sur {{ lot.quantiteInitiale }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <app-server-pages *ngIf="lots.length || page > 0" [page]="page" [count]="lots.length" [hasNext]="suiteStock"
-                      [busy]="occupe" label="Lots en stock" (navigate)="rechercherLots($event)" />
-  </ng-container>
+      @if (ordonnance; as dossier) {
+        <div class="entete-ordonnance">
+          <span class="pastille" aria-hidden="true"><mat-icon>receipt_long</mat-icon></span>
+          <div><h2>Ordonnance nº {{ dossier.id }}</h2>
+            <p>{{ dossier.patient || 'Patient absent de cette ordonnance' }}</p></div>
+        </div>
+        @if (!dossier.lignes.length) { <p class="vide">Cette ordonnance ne contient aucun médicament.</p> }
+        <div class="lignes">
+          @for (item of dossier.lignes; track item.id) {
+            <article class="ligne" [class.terminee]="item.autorisee !== null && item.remise >= item.autorisee">
+              <div class="ligne-tete">
+                <h3>{{ item.produit || 'Médicament non renseigné' }}</h3>
+                @if (item.autorisee !== null && item.remise >= item.autorisee) { <span class="ui-tag">Délivré</span> }
+                @else if (item.remise > 0) { <span class="ui-tag warning">Partiel</span> }
+                @else { <span class="ui-tag neutral">À délivrer</span> }
+              </div>
+              @if (item.dosage || item.frequence || item.duree) {
+                <dl class="posologie">
+                  @if (item.dosage) { <div><dt>Dosage</dt><dd>{{ item.dosage }}</dd></div> }
+                  @if (item.frequence) { <div><dt>Fréquence</dt><dd>{{ item.frequence }}</dd></div> }
+                  @if (item.duree) { <div><dt>Durée</dt><dd>{{ item.duree }}</dd></div> }
+                </dl>
+              }
+              @if (item.instructions) { <p class="note">{{ item.instructions }}</p> }
+              <div class="progression">
+                <span>Remis <strong>{{ item.remise }}</strong>@if (item.autorisee !== null) { sur {{ item.autorisee }} · reste {{ item.autorisee - item.remise }} }</span>
+                @if (item.autorisee) {
+                  <span class="barre" aria-hidden="true"><span [style.width.%]="item.remise * 100 / item.autorisee"></span></span>
+                }
+              </div>
+              @if (item.produit && dossier.patient && auth.hasPermission('PHARMACIE.CREATE') && (item.autorisee === null || item.remise < item.autorisee)) {
+                <button class="ui-button primary" type="button" [disabled]="occupe" (click)="preparer(item)">
+                  <mat-icon aria-hidden="true">local_pharmacy</mat-icon> Délivrer</button>
+              }
+              @if (item.mouvements.length) {
+                <details>
+                  <summary>Historique des délivrances ({{ item.mouvements.length }})</summary>
+                  <ul class="historique">
+                    @for (entree of item.mouvements; track entree.id) {
+                      <li [class.annulee]="entree.annuleLe">
+                        <span><span class="mvt"><strong>{{ entree.quantite }}</strong> · {{ entree.presentation }} · lot {{ entree.lot }}</span>
+                          <small>{{ entree.horodatage | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ entree.auteur }}</small>
+                          @if (entree.annuleLe) {
+                            <small>Annulée le {{ entree.annuleLe | date:'dd/MM/yyyy HH:mm' }} par le compte nº {{ entree.annulePar }} · {{ entree.motifAnnulation }}</small>
+                          }
+                        </span>
+                        @if (!entree.annuleLe && auth.hasPermission('PHARMACIE.UPDATE')) {
+                          <button class="ui-button danger-texte" type="button" [disabled]="occupe" (click)="choisirAnnulation(entree)">Corriger</button>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (onglet === 'stock') {
+    <section class="ui-panel" aria-label="Lots en stock">
+      <form class="ui-toolbar recherche" (ngSubmit)="rechercherLots(0, recherche)">
+        <label class="ui-field">Rechercher un produit
+          <input name="recherche" type="search" [(ngModel)]="recherche" maxlength="120" placeholder="Nom du produit"></label>
+        <button class="ui-button" type="submit" [disabled]="occupe"><mat-icon aria-hidden="true">search</mat-icon> Rechercher</button>
+      </form>
+      @if (occupe && !lots.length) { <p role="status">Chargement du stock…</p> }
+      @if (!lots.length && !occupe) { <p class="vide">Aucun lot trouvé.</p> }
+      @if (lots.length) {
+        <div class="data-table-scroll" tabindex="0" role="region" aria-label="Lots en stock">
+          <table>
+            <thead><tr><th scope="col">Produit</th><th scope="col">Lot</th><th scope="col">Péremption</th><th scope="col">Stock</th></tr></thead>
+            <tbody>
+              @for (lot of lots; track lot.id) {
+                <tr>
+                  <td><span class="table-person">{{ lot.produit }}</span><span class="table-secondary">{{ lot.presentation }}</span></td>
+                  <td>{{ lot.numeroLot }}</td>
+                  <td>{{ lot.peremption | date:'dd/MM/yyyy' }} @if (lot.expire) { <span class="ui-tag danger">Expiré</span> }</td>
+                  <td><div class="progression">
+                    <span><strong>{{ lot.disponible }}</strong> sur {{ lot.quantiteInitiale }}</span>
+                    <span class="barre" [class.bas]="lot.disponible * 5 <= lot.quantiteInitiale" aria-hidden="true">
+                      <span [style.width.%]="lot.quantiteInitiale ? lot.disponible * 100 / lot.quantiteInitiale : 0"></span></span>
+                  </div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (lots.length || page > 0) {
+        <app-server-pages [page]="page" [count]="lots.length" [hasNext]="suiteStock" [busy]="occupe" label="Lots en stock" (navigate)="rechercherLots($event)" />
+      }
+    </section>
+  }
 </main>
+
+<app-modale [ouverte]="!!ligne" [titre]="'Délivrer · ' + (ligne?.produit ?? '')" icone="local_pharmacy" largeur="40rem"
+  [occupee]="occupe" (fermee)="fermerDelivrance()">
+  @if (ligne; as selection) {
+    <form id="form-delivrance" class="ui-grille" (ngSubmit)="delivrer()" #remiseForm="ngForm">
+      <label class="ui-field large">Lot et présentation
+        <select name="lot" [(ngModel)]="lotId" required>
+          <option [ngValue]="null">Sélectionner un lot</option>
+          @for (lot of lots; track lot.id) {
+            <option [ngValue]="lot.id">{{ lot.presentation }} · lot {{ lot.numeroLot }} · stock {{ lot.disponible }} · expire le {{ lot.peremption | date:'dd/MM/yyyy' }}</option>
+          }
+        </select>
+      </label>
+      @if (!lots.length && !occupe) { <p class="ui-alerte large">Aucun lot utilisable sur cette page.</p> }
+      @if (pageLots > 0 || suiteLots) {
+        <div class="large pages-lots">
+          <button class="ui-button" type="button" [disabled]="occupe || pageLots === 0" (click)="chargerLotsPourRemise(pageLots - 1)">Lots précédents</button>
+          <button class="ui-button" type="button" [disabled]="occupe || !suiteLots" (click)="chargerLotsPourRemise(pageLots + 1)">Lots suivants</button>
+        </div>
+      }
+      <label class="ui-field">Quantité prescrite au total
+        <input name="autorisee" type="number" [(ngModel)]="autorisee" [readonly]="selection.autorisee !== null" min="1" max="100000" required></label>
+      <label class="ui-field">Quantité remise de ce lot
+        <input name="remise" type="number" [(ngModel)]="quantite" min="1" max="100000" required></label>
+    </form>
+  }
+  @if (erreur && ligne) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerDelivrance()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-delivrance" [disabled]="occupe || !lotId || !quantite || !autorisee">
+      {{ occupe ? 'Enregistrement…' : 'Enregistrer la délivrance' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="receptionOuverte" titre="Réceptionner un lot" icone="inventory_2" largeur="40rem"
+  [occupee]="occupe" (fermee)="fermerReception()">
+  <form id="form-reception" class="ui-grille" (ngSubmit)="recevoir()" #stockForm="ngForm">
+    <label class="ui-field large">Nom du produit <input name="produit" [(ngModel)]="reception.produit" maxlength="120" required></label>
+    <label class="ui-field">Présentation <input name="presentation" [(ngModel)]="reception.presentation" maxlength="120" required placeholder="Ex. Boîte de 20"></label>
+    <label class="ui-field">Numéro de lot <input name="lot" [(ngModel)]="reception.numeroLot" maxlength="60" required></label>
+    <label class="ui-field">Date de péremption <input name="peremption" type="date" [(ngModel)]="reception.peremption" required></label>
+    <label class="ui-field">Quantité reçue <input name="quantite" type="number" [(ngModel)]="reception.quantite" min="1" max="100000" required></label>
+  </form>
+  @if (erreur && receptionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerReception()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-reception" [disabled]="occupe || stockForm.invalid">
+      {{ occupe ? 'Enregistrement…' : 'Réceptionner le lot' }}</button>
+  </ng-container>
+</app-modale>

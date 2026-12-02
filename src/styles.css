@@ -69,6 +69,7 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .ui-tag { display: inline-block; white-space: nowrap; border-radius: 100px; padding: .28rem .65rem; background: var(--accent-soft); color: #14564e; font-size: .8rem; font-weight: 700; }
 .ui-tag.neutral { background: #ebefee; color: #425c58; }
 .ui-tag.warning { background: #fff0d5; color: #754800; }
+.ui-tag.danger { background: #fde9ec; color: #8f1d2c; }
 .permission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
 .permission-filter { max-width: 24rem; margin-block: .8rem; }
 .permission-card { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; }

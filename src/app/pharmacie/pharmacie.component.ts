@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
@@ -9,7 +12,7 @@ import { LigneOrdonnance, Lot, Mouvement, Ordonnance, PharmacieService, Receptio
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, ServerPagesComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
 })
@@ -17,6 +20,8 @@ export class PharmacieComponent {
   readonly auth = inject(AuthService);
   private readonly pharmacie = inject(PharmacieService);
   private readonly route = inject(ActivatedRoute);
+  private readonly confirmations = inject(ConfirmationService);
+  receptionOuverte = false;
   onglet: 'delivrance' | 'stock' = 'delivrance';
   numero: number | null = null;
   ordonnance?: Ordonnance;
@@ -70,9 +75,19 @@ export class PharmacieComponent {
     }, 'Impossible de charger le stock.');
   }
 
+  ouvrirReception(): void {
+    this.erreur = '';
+    this.confirmation = '';
+    this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
+    this.receptionOuverte = true;
+  }
+
+  fermerReception(): void { if (!this.occupe) this.receptionOuverte = false; }
+
   recevoir(): void {
     if (!this.reception.quantite || !Number.isSafeInteger(this.reception.quantite)) return;
     this.executer(this.pharmacie.recevoir(this.reception), lot => {
+      this.receptionOuverte = false;
       this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
       this.recherche = lot.produit;
       this.confirmation = 'Lot réceptionné.';
@@ -115,8 +130,19 @@ export class PharmacieComponent {
 
   choisirAnnulation(mouvement: Mouvement): void {
     this.fermerFormulaires();
-    this.mouvement = mouvement;
+    this.confirmations.motif({titre: 'Annuler cette délivrance ?', bouton: 'Annuler l’écriture', danger: true, icone: 'undo',
+      texte: `${mouvement.quantite} · ${mouvement.presentation} du lot ${mouvement.lot} : la quantité sera remise en stock.`,
+      motif: 'Motif de la correction'})
+      .subscribe(motif => {
+        if (!motif?.trim()) return;
+        this.mouvement = mouvement;
+        this.motif = motif.trim();
+        this.annuler();
+      });
   }
+
+  /** Ferme la fenêtre de délivrance, sauf pendant un enregistrement. */
+  fermerDelivrance(): void { if (!this.occupe) this.fermerFormulaires(); }
 
   annuler(): void {
     if (!this.ordonnance || !this.mouvement || !this.motif.trim()) return;
@@ -128,6 +154,7 @@ export class PharmacieComponent {
   }
 
   fermerFormulaires(): void {
+    this.erreur = '';
     this.ligne = undefined;
     this.mouvement = undefined;
     this.reference = undefined;
@@ -149,6 +176,7 @@ export class PharmacieComponent {
       },
       error: erreur => {
         this.occupe = false;
+        if (this.mouvement && !this.ligne) this.fermerFormulaires();
         this.erreur = erreur.status === 409 ? 'L’opération est en conflit avec le stock ou l’historique. Vérifiez les informations.'
           : erreur.status === 403 ? 'Votre compte ne permet pas cette opération.' : message;
       },

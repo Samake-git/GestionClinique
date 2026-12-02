@@ -1,11 +1,44 @@
-nav, .champs { display: flex; gap: .65rem; align-items: end; flex-wrap: wrap; margin-block: 1rem; }
-article, section > section, .table, .champs { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .85rem; margin-block: .75rem; }
-button { font: inherit; padding: .5rem .7rem; border: 1px solid #aebed0; min-height: 42px; border-radius: 8px; color: var(--ink); background: #fff; }
-label > input, label > select { display: block; }
-button[aria-pressed=true], button[type=submit]:not(:disabled) { font-weight: 700; background: var(--accent); color: #fff; border-color: var(--accent); }
-button:disabled { opacity: .55; }
-.table { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-td, th { padding: .5rem; border-bottom: 1px solid #cfdbe7; text-align: left; }
-.note { white-space: pre-wrap; overflow-wrap: anywhere; }
-[role=alert] { color: #a12424; }
+.onglets { display: inline-flex; gap: .3rem; padding: .3rem; margin-bottom: 1rem; border-radius: 14px; background: #eef3f2; border: 1px solid var(--line); }
+.onglets button { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: .45rem .95rem; border: 0; border-radius: 10px;
+  background: transparent; color: #425c58; font: inherit; font-weight: 600; cursor: pointer; }
+.onglets button mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+.onglets button[aria-pressed=true] { background: #fff; color: var(--accent); box-shadow: 0 1px 3px #0f2b2614, 0 4px 12px #0f2b260f; }
+.onglets button:disabled { opacity: .6; cursor: default; }
+.ui-info { display: flex; align-items: center; gap: .45rem; margin-bottom: 1rem; }
+
+.recherche .ui-field { max-width: 20rem; }
+.vide { color: var(--muted); }
+
+.entete-ordonnance { display: flex; align-items: center; gap: .9rem; padding: 1rem 0 .4rem; border-top: 1px solid var(--line); }
+.entete-ordonnance h2 { margin: 0; font-size: 1.15rem; }
+.entete-ordonnance p { margin: .1rem 0 0; color: var(--muted); }
+.pastille { display: grid; place-items: center; flex: none; width: 2.8rem; height: 2.8rem; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
+
+.lignes { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: .9rem; margin-top: .8rem; }
+.ligne { display: grid; gap: .6rem; align-content: start; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+  box-shadow: 0 1px 2px #0f2b260a; }
+.ligne.terminee { background: #fafcfb; }
+.ligne-tete { display: flex; justify-content: space-between; align-items: start; gap: .6rem; }
+.ligne h3 { margin: 0; font-size: 1rem; }
+.ligne > .ui-button { justify-self: start; }
+.posologie { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0; }
+.posologie dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.posologie dd { margin: 0; font-weight: 600; }
+.note { margin: 0; padding: .55rem .7rem; border-radius: 10px; background: #f5f8f7; white-space: pre-wrap; overflow-wrap: break-word; font-size: .92rem; }
+
+.progression { display: grid; gap: .3rem; font-size: .9rem; min-width: 8rem; }
+.barre { display: block; height: 6px; border-radius: 6px; background: #e6eeec; overflow: hidden; }
+.barre > span { display: block; height: 100%; max-width: 100%; border-radius: inherit; background: var(--accent); }
+.barre.bas > span { background: #d98a00; }
+
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .9rem; }
+.historique { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.historique li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem .6rem; border-radius: 10px; background: #f5f8f7; }
+.historique li { flex-wrap: wrap; }
+.historique li > span { display: grid; flex: 1 1 12rem; min-width: 0; }
+.historique small { color: var(--muted); }
+.historique li.annulee { opacity: .7; text-decoration-color: #b42335; }
+.historique li.annulee strong { text-decoration: line-through; }
+.danger-texte { color: #b42335; }
+
+.pages-lots { display: flex; gap: .5rem; }
