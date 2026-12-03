@@ -1,0 +1,32 @@
+:host { display: grid; gap: 1rem; }
+.ui-alerte { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.compteurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; align-items: stretch; }
+.compteur { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 16px; background: #fff;
+  box-shadow: 0 1px 2px #0f2b260a; color: var(--muted); }
+.compteur mat-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; font-size: 1.4rem; border-radius: 12px;
+  background: #eef3f2; color: var(--muted); flex: none; line-height: 2.6rem; text-align: center; }
+.compteur div { display: grid; }
+.compteur strong { font-size: 1.5rem; color: var(--ink); line-height: 1.1; }
+.compteur span { font-size: .88rem; }
+.compteur.actif mat-icon { background: #fff0d5; color: #8a5300; }
+.compteur.attention.actif mat-icon { background: #fff5e0; color: #9a6200; }
+.compteur.danger.actif mat-icon { background: #fde9ec; color: #a01d31; }
+.compteur.danger.actif { border-color: #f3c2ca; }
+.rafraichir { align-self: center; justify-self: start; }
+
+.bloc h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1.05rem; }
+.bloc h2 mat-icon { color: #b67522; }
+.bloc.danger h2 mat-icon { color: #b42335; }
+.bloc.danger { border-color: #f3c2ca; }
+.aide { margin: .25rem 0 .8rem; color: var(--muted); font-size: .9rem; }
+.liste { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .45rem; }
+.liste li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem .8rem;
+  padding: .6rem .8rem; border-radius: 12px; background: #f7faf9; border: 1px solid var(--line); }
+.liste li > span:first-child { display: grid; min-width: 0; }
+.liste small { color: var(--muted); }
+.droite { display: grid; justify-items: end; gap: .2rem; }
+.jauge { flex: 1 0 100%; height: 5px; border-radius: 5px; background: #e6eeec; overflow: hidden; }
+.jauge > span { display: block; height: 100%; max-width: 100%; background: #d98a00; border-radius: inherit; }
+.vide { display: grid; justify-items: center; gap: .4rem; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+.vide mat-icon { font-size: 2.2rem; width: 2.2rem; height: 2.2rem; color: var(--accent); }
+.vide p { margin: 0; }

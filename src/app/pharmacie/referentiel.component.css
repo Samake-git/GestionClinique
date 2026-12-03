@@ -1,0 +1,16 @@
+.barre-outils { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .8rem; margin-bottom: .6rem; }
+.recherche { align-items: end; }
+.recherche .ui-field { max-width: 20rem; }
+.bascule { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; font-size: .92rem; min-height: 40px; }
+.bascule input { accent-color: var(--accent); width: 18px; height: 18px; }
+.ui-info { display: flex; align-items: center; gap: .45rem; margin-bottom: 1rem; }
+.ui-alerte { margin-bottom: 1rem; }
+.nombre { text-align: right; white-space: nowrap; }
+.stock { display: flex; align-items: center; gap: .5rem; }
+tr.inactif td { opacity: .6; }
+.rafraichissement { opacity: .6; transition: opacity .2s; }
+.aide { margin: 0; color: var(--muted); font-size: .88rem; }
+.vide { display: grid; justify-items: center; gap: .4rem; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+.vide mat-icon { font-size: 2.2rem; width: 2.2rem; height: 2.2rem; color: var(--accent); }
+.vide p { margin: 0; max-width: 32rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

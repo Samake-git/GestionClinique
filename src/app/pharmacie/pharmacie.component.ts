@@ -8,11 +8,14 @@ import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
-import { LigneOrdonnance, Lot, Mouvement, Ordonnance, PharmacieService, Reception } from '../service/pharmacie.service';
+import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieService, Reception, RecuPharmacie } from '../service/pharmacie.service';
+import { ModeReglement } from '../service/caisse.service';
+import { AlertesComponent } from './alertes.component';
+import { ReferentielComponent } from './referentiel.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
 })
@@ -22,7 +25,26 @@ export class PharmacieComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly confirmations = inject(ConfirmationService);
   receptionOuverte = false;
-  onglet: 'delivrance' | 'stock' = 'delivrance';
+  onglet: 'delivrance' | 'stock' | 'medicaments' | 'alertes' = 'delivrance';
+  /** Total des alertes de stock, affiché sur l'onglet. */
+  nombreAlertes = 0;
+  readonly modes: Record<ModeReglement, string> = {
+    ESPECES: 'Espèces', MOBILE_MONEY: 'Mobile Money', CARTE: 'Carte', VIREMENT: 'Virement',
+  };
+  readonly modesListe: {cle: ModeReglement; libelle: string; icone: string}[] = [
+    {cle: 'ESPECES', libelle: 'Espèces', icone: 'payments'}, {cle: 'MOBILE_MONEY', libelle: 'Mobile Money', icone: 'smartphone'},
+    {cle: 'CARTE', libelle: 'Carte', icone: 'credit_card'}, {cle: 'VIREMENT', libelle: 'Virement', icone: 'account_balance'},
+  ];
+  modaleEncaissement = false;
+  montant: number | null = null;
+  mode: ModeReglement = 'ESPECES';
+  referenceExterne = '';
+  remis: number | null = null;
+  private referencePaiement?: string;
+  rechercheMedicament = '';
+  propositions: Medicament[] = [];
+  medicamentChoisi?: Medicament;
+  rechercheEnCours = false;
   numero: number | null = null;
   ordonnance?: Ordonnance;
   lots: Lot[] = [];
@@ -44,7 +66,22 @@ export class PharmacieComponent {
   occupe = false;
   private reference?: string;
 
+  get montantValide(): boolean {
+    return this.montant !== null && Number.isSafeInteger(this.montant) && this.montant > 0
+      && this.montant <= (this.ordonnance?.facturation.reste ?? 0);
+  }
+
+  /** Espèces : monnaie à rendre (négative si la somme remise ne couvre pas le montant). */
+  get monnaie(): number | null {
+    return this.mode === 'ESPECES' && this.remis !== null && this.montant !== null ? this.remis - this.montant : null;
+  }
+
   ngOnInit(): void {
+    if (this.auth.hasPermission('PHARMACIE.READ')) {
+      this.pharmacie.alertes().subscribe({
+        next: a => this.nombreAlertes = a.nombreStockBas + a.nombrePeremptionsProches + a.nombrePerimes, error: () => {},
+      });
+    }
     const numero = Number(this.route.snapshot.queryParamMap.get('ordonnance'));
     if (Number.isSafeInteger(numero) && numero > 0) {
       this.numero = numero;
@@ -78,8 +115,34 @@ export class PharmacieComponent {
   ouvrirReception(): void {
     this.erreur = '';
     this.confirmation = '';
-    this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
+    this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null, medicamentId: null};
+    this.rechercheMedicament = '';
+    this.propositions = [];
+    this.medicamentChoisi = undefined;
     this.receptionOuverte = true;
+    this.chercherMedicaments();
+  }
+
+  /** Propose les médicaments actifs du référentiel correspondant à la saisie. */
+  chercherMedicaments(): void {
+    this.rechercheEnCours = true;
+    this.pharmacie.medicaments(this.rechercheMedicament.trim(), 0).subscribe({
+      next: ({items}) => { this.rechercheEnCours = false; this.propositions = items; },
+      error: () => { this.rechercheEnCours = false; this.propositions = []; },
+    });
+  }
+
+  choisirMedicament(medicament: Medicament): void {
+    this.medicamentChoisi = medicament;
+    this.reception.medicamentId = medicament.id;
+    this.reception.produit = medicament.nom;
+    this.reception.presentation = medicament.presentation ?? '';
+  }
+
+  changerMedicament(): void {
+    this.medicamentChoisi = undefined;
+    this.reception.medicamentId = null;
+    this.reception.produit = '';
   }
 
   fermerReception(): void { if (!this.occupe) this.receptionOuverte = false; }
@@ -88,7 +151,8 @@ export class PharmacieComponent {
     if (!this.reception.quantite || !Number.isSafeInteger(this.reception.quantite)) return;
     this.executer(this.pharmacie.recevoir(this.reception), lot => {
       this.receptionOuverte = false;
-      this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null};
+      this.reception = {produit: '', presentation: '', numeroLot: '', peremption: '', quantite: null, medicamentId: null};
+      this.medicamentChoisi = undefined;
       this.recherche = lot.produit;
       this.confirmation = 'Lot réceptionné.';
       this.rechercherLots(0, this.recherche);
@@ -152,6 +216,50 @@ export class PharmacieComponent {
       this.confirmation = 'Écriture annulée et stock corrigé.';
     }, 'Impossible de corriger cette délivrance.');
   }
+
+  ouvrirEncaissement(): void {
+    if (!this.ordonnance || this.ordonnance.facturation.reste <= 0) return;
+    this.erreur = '';
+    this.confirmation = '';
+    this.montant = this.ordonnance.facturation.reste;
+    this.mode = 'ESPECES';
+    this.referenceExterne = '';
+    this.remis = null;
+    this.referencePaiement = crypto.randomUUID();
+    this.modaleEncaissement = true;
+  }
+
+  fermerEncaissement(): void { if (!this.occupe) this.modaleEncaissement = false; }
+
+  encaisser(): void {
+    if (!this.ordonnance || !this.montantValide || !this.montant) return;
+    this.referencePaiement ??= crypto.randomUUID();
+    const reglement = {montant: this.montant, mode: this.mode, reference: this.referencePaiement,
+      referenceExterne: this.mode === 'ESPECES' ? null : this.referenceExterne.trim() || null};
+    this.executer(this.pharmacie.encaisser(this.ordonnance.id, reglement), ordonnance => {
+      this.ordonnance = ordonnance;
+      this.modaleEncaissement = false;
+      this.referencePaiement = undefined;
+      this.confirmation = `Règlement de ${this.fcfa(reglement.montant)} enregistré.`;
+    }, 'Vérifiez le montant et la référence de la transaction.');
+  }
+
+  annulerReglement(recu: RecuPharmacie): void {
+    const ordonnance = this.ordonnance;
+    if (!ordonnance) return;
+    this.confirmations.motif({titre: 'Annuler ce règlement ?', bouton: 'Annuler le règlement', danger: true, icone: 'undo',
+      texte: `${this.fcfa(recu.montant)} en ${this.modes[recu.mode].toLowerCase()} seront retirés de l’encaissé. L’annulation reste tracée.`,
+      motif: 'Motif de l’annulation'})
+      .subscribe(motif => {
+        if (!motif?.trim()) return;
+        this.executer(this.pharmacie.annulerReglement(ordonnance.id, recu.id, motif.trim()), resultat => {
+          this.ordonnance = resultat;
+          this.confirmation = 'Règlement annulé.';
+        }, 'Impossible d’annuler ce règlement.');
+      });
+  }
+
+  fcfa(montant: number): string { return `${montant.toLocaleString('fr-FR')} FCFA`; }
 
   fermerFormulaires(): void {
     this.erreur = '';

@@ -1,0 +1,88 @@
+@if (erreur) {
+  <p class="ui-alerte" role="alert">{{ erreur }} <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p>
+}
+@if (chargement && !resume) { <p role="status">Calcul des alertes…</p> }
+
+@if (resume; as r) {
+  <div class="compteurs">
+    <div class="compteur" [class.actif]="r.nombreStockBas">
+      <mat-icon aria-hidden="true">trending_down</mat-icon>
+      <div><strong>{{ r.nombreStockBas }}</strong><span>médicament(s) sous le seuil</span></div>
+    </div>
+    <div class="compteur attention" [class.actif]="r.nombrePeremptionsProches">
+      <mat-icon aria-hidden="true">event_busy</mat-icon>
+      <div><strong>{{ r.nombrePeremptionsProches }}</strong><span>lot(s) périmant sous {{ r.joursPeremption }} jours</span></div>
+    </div>
+    <div class="compteur danger" [class.actif]="r.nombrePerimes">
+      <mat-icon aria-hidden="true">dangerous</mat-icon>
+      <div><strong>{{ r.nombrePerimes }}</strong><span>lot(s) périmé(s) à retirer</span></div>
+    </div>
+    <button class="ui-button rafraichir" type="button" [disabled]="chargement" (click)="charger()">
+      <mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
+  </div>
+
+  @if (!r.nombreStockBas && !r.nombrePeremptionsProches && !r.nombrePerimes) {
+    <div class="ui-panel vide">
+      <mat-icon aria-hidden="true">verified</mat-icon>
+      <p>Aucune alerte : les stocks sont au-dessus des seuils et aucun lot n’arrive à péremption.</p>
+    </div>
+  }
+
+  @if (r.nombrePerimes) {
+    <section class="ui-panel bloc danger" aria-label="Lots périmés">
+      <h2><mat-icon aria-hidden="true">dangerous</mat-icon> Lots périmés encore en stock</h2>
+      <p class="aide">Ces unités ne peuvent plus être délivrées : retirez-les physiquement du stock.</p>
+      <ul class="liste">
+        @for (lot of perimes.items; track lot.id) {
+          <li><span><strong>{{ lot.produit }}</strong><small>{{ lot.presentation }} · lot {{ lot.numeroLot }}</small></span>
+            <span class="droite"><span class="ui-tag danger">Périmé depuis {{ -jours(lot) }} j</span>
+              <small>{{ lot.disponible }} unité(s) · {{ lot.peremption | date:'dd/MM/yyyy' }}</small></span></li>
+        }
+      </ul>
+      @if (perimes.page > 0 || perimes.suite) {
+        <app-server-pages [page]="perimes.page" [count]="perimes.items.length" [hasNext]="perimes.suite" [busy]="perimes.chargement"
+          label="Lots périmés" (navigate)="pagePerimes($event)" />
+      }
+    </section>
+  }
+
+  @if (r.nombreStockBas) {
+    <section class="ui-panel bloc" aria-label="Stock bas">
+      <h2><mat-icon aria-hidden="true">trending_down</mat-icon> Stock bas ou en rupture</h2>
+      <p class="aide">Stock utilisable (lots non périmés) au niveau du seuil d’alerte ou en dessous : à commander.</p>
+      <ul class="liste">
+        @for (m of stockBas.items; track m.id) {
+          <li><span><strong>{{ m.nom }}</strong><small>{{ m.presentation || 'Présentation non précisée' }}</small></span>
+            <span class="droite">
+              @if (m.stock === 0) { <span class="ui-tag danger">Rupture</span> } @else { <span class="ui-tag warning">{{ m.stock }} en stock</span> }
+              <small>Seuil : {{ m.seuilAlerte }}</small>
+            </span>
+            <span class="jauge" aria-hidden="true"><span [style.width.%]="m.seuilAlerte ? (m.stock * 100 / m.seuilAlerte) : 0"></span></span></li>
+        }
+      </ul>
+      @if (stockBas.page > 0 || stockBas.suite) {
+        <app-server-pages [page]="stockBas.page" [count]="stockBas.items.length" [hasNext]="stockBas.suite" [busy]="stockBas.chargement"
+          label="Stock bas" (navigate)="pageStock($event)" />
+      }
+    </section>
+  }
+
+  @if (r.nombrePeremptionsProches) {
+    <section class="ui-panel bloc attention" aria-label="Péremptions proches">
+      <h2><mat-icon aria-hidden="true">event_busy</mat-icon> Péremptions dans les {{ r.joursPeremption }} prochains jours</h2>
+      <p class="aide">Écoulez ces lots en priorité : la délivrance propose déjà les plus anciens en premier.</p>
+      <ul class="liste">
+        @for (lot of peremptions.items; track lot.id) {
+          <li><span><strong>{{ lot.produit }}</strong><small>{{ lot.presentation }} · lot {{ lot.numeroLot }}</small></span>
+            <span class="droite"><span class="ui-tag" [class.danger]="jours(lot) <= 30" [class.warning]="jours(lot) > 30">
+              {{ jours(lot) === 0 ? 'Expire aujourd’hui' : 'Dans ' + jours(lot) + ' j' }}</span>
+              <small>{{ lot.disponible }} unité(s) · {{ lot.peremption | date:'dd/MM/yyyy' }}</small></span></li>
+        }
+      </ul>
+      @if (peremptions.page > 0 || peremptions.suite) {
+        <app-server-pages [page]="peremptions.page" [count]="peremptions.items.length" [hasNext]="peremptions.suite"
+          [busy]="peremptions.chargement" label="Péremptions proches" (navigate)="pagePeremptions($event)" />
+      }
+    </section>
+  }
+}

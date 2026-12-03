@@ -12,9 +12,14 @@
       <mat-icon aria-hidden="true">medication</mat-icon> Délivrance</button>
     <button type="button" [attr.aria-pressed]="onglet === 'stock'" [disabled]="occupe" (click)="changerOnglet('stock')">
       <mat-icon aria-hidden="true">inventory</mat-icon> Stock des lots</button>
+    <button type="button" [attr.aria-pressed]="onglet === 'medicaments'" [disabled]="occupe" (click)="changerOnglet('medicaments')">
+      <mat-icon aria-hidden="true">menu_book</mat-icon> Médicaments</button>
+    <button type="button" [attr.aria-pressed]="onglet === 'alertes'" [disabled]="occupe" (click)="changerOnglet('alertes')">
+      <mat-icon aria-hidden="true">notifications_active</mat-icon> Alertes
+      @if (nombreAlertes) { <span class="badge" [attr.aria-label]="nombreAlertes + ' alerte(s)'">{{ nombreAlertes > 99 ? '99+' : nombreAlertes }}</span> }</button>
   </nav>
 
-  @if (erreur && !ligne && !receptionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (erreur && !ligne && !receptionOuverte && !modaleEncaissement) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
 
   @if (onglet === 'delivrance') {
@@ -52,7 +57,8 @@
               }
               @if (item.instructions) { <p class="note">{{ item.instructions }}</p> }
               <div class="progression">
-                <span>Remis <strong>{{ item.remise }}</strong>@if (item.autorisee !== null) { sur {{ item.autorisee }} · reste {{ item.autorisee - item.remise }} }</span>
+                <span>Remis <strong>{{ item.remise }}</strong>@if (item.autorisee !== null) { sur {{ item.autorisee }} · reste {{ item.autorisee - item.remise }} }
+                  @if (item.montant) { · <strong>{{ fcfa(item.montant) }}</strong> }</span>
                 @if (item.autorisee) {
                   <span class="barre" aria-hidden="true"><span [style.width.%]="item.remise * 100 / item.autorisee"></span></span>
                 }
@@ -67,7 +73,8 @@
                   <ul class="historique">
                     @for (entree of item.mouvements; track entree.id) {
                       <li [class.annulee]="entree.annuleLe">
-                        <span><span class="mvt"><strong>{{ entree.quantite }}</strong> · {{ entree.presentation }} · lot {{ entree.lot }}</span>
+                        <span><span class="mvt"><strong>{{ entree.quantite }}</strong> · {{ entree.presentation }} · lot {{ entree.lot }}
+                          @if (entree.prixUnitaire) { · {{ fcfa(entree.prixUnitaire) }} l’unité }</span>
                           <small>{{ entree.horodatage | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ entree.auteur }}</small>
                           @if (entree.annuleLe) {
                             <small>Annulée le {{ entree.annuleLe | date:'dd/MM/yyyy HH:mm' }} par le compte nº {{ entree.annulePar }} · {{ entree.motifAnnulation }}</small>
@@ -84,9 +91,48 @@
             </article>
           }
         </div>
+
+        <section class="facturation" aria-label="Facturation de l’ordonnance">
+          <div class="facturation-tete">
+            <h3><mat-icon aria-hidden="true">receipt</mat-icon> Facturation pharmacie</h3>
+            @if (dossier.facturation.total > 0 && dossier.facturation.reste <= 0) { <span class="ui-tag">Soldée</span> }
+            @else if (dossier.facturation.encaisse > 0) { <span class="ui-tag warning">Partiellement réglée</span> }
+          </div>
+          <dl class="totaux">
+            <div><dt>Délivré</dt><dd>{{ fcfa(dossier.facturation.total) }}</dd></div>
+            <div><dt>Encaissé</dt><dd>{{ fcfa(dossier.facturation.encaisse) }}</dd></div>
+            <div class="reste" [class.solde]="dossier.facturation.reste <= 0"><dt>Reste à payer</dt><dd>{{ fcfa(dossier.facturation.reste) }}</dd></div>
+          </dl>
+          @if (!dossier.facturation.total) {
+            <p class="vide">Rien à facturer pour l’instant : le montant se calcule à chaque délivrance, au prix du référentiel.</p>
+          }
+          @if (dossier.facturation.reste > 0 && auth.hasPermission('CAISSE.CREATE')) {
+            <button class="ui-button primary" type="button" [disabled]="occupe" (click)="ouvrirEncaissement()">
+              <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser {{ fcfa(dossier.facturation.reste) }}</button>
+          }
+          @if (dossier.facturation.paiements.length) {
+            <ul class="historique">
+              @for (recu of dossier.facturation.paiements; track recu.id) {
+                <li [class.annulee]="recu.annuleLe">
+                  <span><span class="mvt"><strong>{{ fcfa(recu.montant) }}</strong> · {{ modes[recu.mode] }}
+                    @if (recu.referenceExterne) { · réf. {{ recu.referenceExterne }} }</span>
+                    <small>{{ recu.datePaiement | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ recu.caissierId }}</small>
+                    @if (recu.annuleLe) { <small>Annulé le {{ recu.annuleLe | date:'dd/MM/yyyy HH:mm' }} · {{ recu.motifAnnulation }}</small> }
+                  </span>
+                  @if (!recu.annuleLe && auth.hasPermission('CAISSE.UPDATE')) {
+                    <button class="ui-button danger-texte" type="button" [disabled]="occupe" (click)="annulerReglement(recu)">Annuler</button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </section>
       }
     </section>
   }
+
+  @if (onglet === 'medicaments') { <app-referentiel-medicaments /> }
+  @if (onglet === 'alertes') { <app-alertes-pharmacie (total)="nombreAlertes = $event" /> }
 
   @if (onglet === 'stock') {
     <section class="ui-panel" aria-label="Lots en stock">
@@ -161,7 +207,29 @@
 <app-modale [ouverte]="receptionOuverte" titre="Réceptionner un lot" icone="inventory_2" largeur="40rem"
   [occupee]="occupe" (fermee)="fermerReception()">
   <form id="form-reception" class="ui-grille" (ngSubmit)="recevoir()" #stockForm="ngForm">
-    <label class="ui-field large">Nom du produit <input name="produit" [(ngModel)]="reception.produit" maxlength="120" required></label>
+    @if (medicamentChoisi; as choix) {
+      <div class="choix-medicament large">
+        <span class="pastille" aria-hidden="true"><mat-icon>medication</mat-icon></span>
+        <span><strong>{{ choix.nom }}</strong><small>{{ fcfa(choix.prixVente) }} l’unité · stock utilisable {{ choix.stock }}</small></span>
+        <button class="ui-button" type="button" (click)="changerMedicament()">Changer</button>
+      </div>
+    } @else {
+      <div class="large selection-medicament">
+        <label class="ui-field">Médicament du référentiel
+          <input name="rechercheMedicament" type="search" [(ngModel)]="rechercheMedicament" (input)="chercherMedicaments()"
+                 maxlength="120" placeholder="Rechercher par nom" autocomplete="off"></label>
+        @if (rechercheEnCours && !propositions.length) { <p role="status" class="aide">Recherche…</p> }
+        @if (!rechercheEnCours && !propositions.length) {
+          <p class="aide">Aucun médicament actif trouvé. Ajoutez-le d’abord dans l’onglet « Médicaments ».</p>
+        }
+        <ul class="propositions" role="listbox" aria-label="Médicaments proposés">
+          @for (m of propositions; track m.id) {
+            <li><button type="button" role="option" [attr.aria-selected]="false" (click)="choisirMedicament(m)">
+              <strong>{{ m.nom }}</strong><small>{{ m.presentation || 'Présentation libre' }} · {{ fcfa(m.prixVente) }}</small></button></li>
+          }
+        </ul>
+      </div>
+    }
     <label class="ui-field">Présentation <input name="presentation" [(ngModel)]="reception.presentation" maxlength="120" required placeholder="Ex. Boîte de 20"></label>
     <label class="ui-field">Numéro de lot <input name="lot" [(ngModel)]="reception.numeroLot" maxlength="60" required></label>
     <label class="ui-field">Date de péremption <input name="peremption" type="date" [(ngModel)]="reception.peremption" required></label>
@@ -170,7 +238,42 @@
   @if (erreur && receptionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermerReception()" [disabled]="occupe">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-reception" [disabled]="occupe || stockForm.invalid">
+    <button class="ui-button primary" type="submit" form="form-reception" [disabled]="occupe || stockForm.invalid || !reception.medicamentId">
       {{ occupe ? 'Enregistrement…' : 'Réceptionner le lot' }}</button>
+  </ng-container>
+</app-modale>
+
+
+<app-modale [ouverte]="modaleEncaissement" titre="Encaisser à la pharmacie" icone="point_of_sale" largeur="32rem"
+  [sousTitre]="ordonnance ? 'Ordonnance nº ' + ordonnance.id + ' · reste ' + fcfa(ordonnance.facturation.reste) : ''"
+  [occupee]="occupe" (fermee)="fermerEncaissement()">
+  <form id="form-reglement-pharmacie" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="paiement">
+    <div class="modes" role="radiogroup" aria-label="Mode de règlement">
+      @for (option of modesListe; track option.cle) {
+        <button type="button" role="radio" [attr.aria-checked]="mode === option.cle" [class.choisi]="mode === option.cle"
+                (click)="mode = option.cle"><mat-icon aria-hidden="true">{{ option.icone }}</mat-icon>{{ option.libelle }}</button>
+      }
+    </div>
+    <label class="ui-field">Montant encaissé en FCFA
+      <input name="montant" type="number" inputmode="numeric" [(ngModel)]="montant" min="1" [max]="ordonnance?.facturation?.reste ?? 0" required></label>
+    @if (montant !== null && !montantValide) { <p class="ui-alerte" role="alert">Saisissez un montant entier, au maximum égal au reste à payer.</p> }
+    @if (mode === 'ESPECES') {
+      <label class="ui-field"><span>Somme remise par le patient <small class="aide">· facultatif</small></span>
+        <input name="remis" type="number" inputmode="numeric" [(ngModel)]="remis" min="0"></label>
+      @if (monnaie !== null) {
+        <p class="monnaie" [class.insuffisant]="monnaie < 0">{{ monnaie < 0 ? 'Somme insuffisante' : 'Monnaie à rendre' }} :
+          <strong>{{ fcfa(monnaie < 0 ? -monnaie : monnaie) }}</strong></p>
+      }
+    } @else {
+      <label class="ui-field">Référence de la transaction {{ mode === 'CARTE' ? '(facultatif)' : '' }}
+        <input name="referenceExterne" [(ngModel)]="referenceExterne" maxlength="80" [required]="mode !== 'CARTE'"
+               [placeholder]="mode === 'MOBILE_MONEY' ? 'Identifiant reçu par SMS' : mode === 'VIREMENT' ? 'Numéro de l’avis de virement' : 'Numéro du ticket de carte'"></label>
+    }
+  </form>
+  @if (erreur && modaleEncaissement) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerEncaissement()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-reglement-pharmacie" [disabled]="occupe || paiementForm.invalid || !montantValide">
+      {{ occupe ? 'Enregistrement…' : 'Encaisser ' + fcfa(montant || 0) }}</button>
   </ng-container>
 </app-modale>

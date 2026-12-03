@@ -42,3 +42,36 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-
 .danger-texte { color: #b42335; }
 
 .pages-lots { display: flex; gap: .5rem; }
+
+.onglets { flex-wrap: wrap; }
+.badge { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 999px;
+  background: #b42335; color: #fff; font-size: .72rem; font-weight: 700; }
+.facturation { display: grid; gap: .7rem; margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; background: #fafcfb; }
+.facturation > .ui-button { justify-self: start; }
+.facturation-tete { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.facturation h3 { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: 1rem; }
+.facturation h3 mat-icon { color: var(--accent); }
+.totaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.totaux div { padding: .6rem .8rem; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.totaux dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.totaux dd { margin: .15rem 0 0; font-weight: 700; font-size: 1.05rem; }
+.totaux .reste { border-color: #f0c98a; background: #fff8eb; }
+.totaux .reste.solde { border-color: var(--line); background: #fff; }
+.choix-medicament { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border-radius: 14px; background: var(--accent-soft); }
+.choix-medicament > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.choix-medicament small, .propositions small, .aide { color: var(--muted); }
+.aide { margin: .3rem 0 0; font-size: .88rem; }
+.propositions { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .3rem; max-height: 14rem; overflow-y: auto; }
+.propositions button { display: grid; width: 100%; text-align: left; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; font: inherit; cursor: pointer; }
+.propositions button:hover, .propositions button:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.paiement { display: grid; gap: .8rem; }
+.modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.modes button { display: grid; justify-items: center; gap: .25rem; padding: .7rem .3rem; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.modes button mat-icon { color: var(--muted); }
+.modes button.choisi { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.modes button.choisi mat-icon { color: var(--accent); }
+.monnaie { margin: 0; padding: .55rem .8rem; border-radius: 10px; background: var(--accent-soft); }
+.monnaie.insuffisant { background: #fde9ec; color: #8f1d2c; }
+@media (max-width: 560px) { .totaux, .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
