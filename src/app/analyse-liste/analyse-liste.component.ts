@@ -1,6 +1,5 @@
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { Component } from '@angular/core';
-import { Router } from 'express';
 import { Analyse } from '../interfaces/analyse.model';
 import { AnalyseService } from '../service/analyse.service';
 import { CommonModule } from '@angular/common';
@@ -42,8 +41,7 @@ export class AnalyseListeComponent {
   analyses: Analyse[] = [];
 
   constructor(
-    private analyseService: AnalyseService,
-    private router: Router
+    private analyseService: AnalyseService
   ) {}
 
   ngOnInit(): void {
@@ -61,19 +59,6 @@ export class AnalyseListeComponent {
     );
   }
 
- 
-  payerAnalyse(analyse: Analyse) {
-    this.analyseService.payerAnalyse(analyse.id).subscribe(
-      (response) => {
-        console.log('Paiement réussi:', response.message);
-       
-        this.loadAnalyses();
-      },
-      (error) => {
-        console.error('Erreur lors du paiement de l\'analyse :', error);
-      }
-    );
-  }
 
 
 }

@@ -25,12 +25,11 @@
             </ng-container>
 
             <ng-container matColumnDef="action">
-                <th mat-header-cell *matHeaderCellDef>Action</th>
+                <th mat-header-cell *matHeaderCellDef>Paiement</th>
                 <td mat-cell *matCellDef="let analyse">
                  
-                    <button mat-icon-button color="accent" (click)="payerAnalyse(analyse)">
-                        <mat-icon>payment</mat-icon>
-                    </button>
+                    <!-- L'encaissement se fait uniquement à la caisse, sur la facture de la visite. -->
+                    <span class="ui-tag" [class.warning]="!analyse.estPaye">{{ analyse.estPaye ? 'Payée' : 'À encaisser en caisse' }}</span>
                 </td>
             </ng-container>
 
