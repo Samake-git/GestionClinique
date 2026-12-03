@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
+import { PriseEnChargeVue } from './assurance.service';
 import { ModeReglement } from './caisse.service';
 
 export type EtatLit = 'LIBRE' | 'OCCUPE' | 'NETTOYAGE' | 'HORS_SERVICE';
@@ -48,7 +49,10 @@ export interface RecuSejour {
   id: number; montant: number; mode: ModeReglement; datePaiement: string; caissierId: number | null;
   referenceExterne: string | null; annuleLe: string | null; annulePar: number | null; motifAnnulation: string | null;
 }
-export interface FacturationSejour { nuitees: number; actes: number; total: number; encaisse: number; reste: number; paiements: RecuSejour[]; }
+export interface FacturationSejour {
+  nuitees: number; actes: number; total: number; encaisse: number; reste: number; paiements: RecuSejour[];
+  partAssureur: number; priseEnCharge: PriseEnChargeVue | null;
+}
 export interface DossierSejour {
   id: number;
   patientId: number;

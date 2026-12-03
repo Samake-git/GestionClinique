@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
+import { PriseEnChargeVue } from './assurance.service';
 
 export type ModeReglement = 'ESPECES' | 'MOBILE_MONEY' | 'CARTE' | 'VIREMENT';
-export interface VisiteCaisse { ticketId: number; prenom: string; nom: string; dejaEncaisse: boolean; }
+export interface VisiteCaisse { ticketId: number; prenom: string; nom: string; dejaEncaisse: boolean; patientId?: number | null; }
 export interface LigneFacture { libelle: string; quantite: number; prixUnitaire: number; analyseId?: number | null; }
 export interface Reglement {
   id: number;
@@ -22,6 +23,8 @@ export interface Facture {
   encaisse: number;
   reste: number;
   paiements: Reglement[];
+  partAssureur: number;
+  priseEnCharge: PriseEnChargeVue | null;
 }
 export interface DossierCaisse { visite: VisiteCaisse; facture: Facture | null; }
 

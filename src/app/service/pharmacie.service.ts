@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
+import { PriseEnChargeVue } from './assurance.service';
 import { ModeReglement } from './caisse.service';
 
 export interface Reception {
@@ -53,8 +54,13 @@ export interface RecuPharmacie {
   annulePar: number | null;
   motifAnnulation: string | null;
 }
-export interface FacturationPharmacie { total: number; encaisse: number; reste: number; paiements: RecuPharmacie[]; }
-export interface Ordonnance { id: number; patient: string | null; lignes: LigneOrdonnance[]; facturation: FacturationPharmacie; }
+export interface FacturationPharmacie {
+  total: number; encaisse: number; reste: number; paiements: RecuPharmacie[];
+  partAssureur: number; priseEnCharge: PriseEnChargeVue | null;
+}
+export interface Ordonnance {
+  id: number; patient: string | null; lignes: LigneOrdonnance[]; facturation: FacturationPharmacie; patientId: number | null;
+}
 export interface Remise { detailId: number; lotId: number; quantite: number; quantiteAutorisee: number; reference: string; }
 export interface FicheMedicament {
   nom: string;

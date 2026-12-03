@@ -100,9 +100,17 @@
           </div>
           <dl class="totaux">
             <div><dt>Délivré</dt><dd>{{ fcfa(dossier.facturation.total) }}</dd></div>
+            @if (dossier.facturation.partAssureur) {
+              <div class="assureur"><dt>Part organisme</dt><dd>{{ fcfa(dossier.facturation.partAssureur) }}</dd></div>
+            }
             <div><dt>Encaissé</dt><dd>{{ fcfa(dossier.facturation.encaisse) }}</dd></div>
-            <div class="reste" [class.solde]="dossier.facturation.reste <= 0"><dt>Reste à payer</dt><dd>{{ fcfa(dossier.facturation.reste) }}</dd></div>
+            <div class="reste" [class.solde]="dossier.facturation.reste <= 0">
+              <dt>{{ dossier.facturation.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt><dd>{{ fcfa(dossier.facturation.reste) }}</dd></div>
           </dl>
+          @if (dossier.facturation.total > 0 || dossier.facturation.priseEnCharge) {
+            <app-prise-en-charge source="ORDONNANCE" [documentId]="dossier.id" [patientId]="dossier.patientId"
+              [vue]="dossier.facturation.priseEnCharge" (modifiee)="rechargerOrdonnance()" />
+          }
           @if (!dossier.facturation.total) {
             <p class="vide">Rien à facturer pour l’instant : le montant se calcule à chaque délivrance, au prix du référentiel.</p>
           }

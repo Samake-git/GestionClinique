@@ -38,7 +38,8 @@ h2 mat-icon { color: var(--accent); }
 .liste li.annule strong, .liste li.annule .montant { text-decoration: line-through; }
 
 .facturation { display: grid; gap: .8rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: 18px; background: #fafcfb; }
-.totaux { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.totaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; margin: 0; }
+.totaux .assureur { border-color: #b9d7f0; background: #f1f7fd; color: #1f5f99; }
 .totaux div { padding: .6rem .8rem; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
 .totaux dt { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
 .totaux dd { margin: .15rem 0 0; font-weight: 700; font-size: 1.05rem; }

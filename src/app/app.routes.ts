@@ -21,6 +21,7 @@ const menuComponents = {
   laboratoire: () => import('./laboratoire/laboratoire.component').then(module => module.LaboratoireComponent),
   pharmacie: () => import('./pharmacie/pharmacie.component').then(module => module.PharmacieComponent),
   hospitalisation: () => import('./hospitalisation/hospitalisation.component').then(module => module.HospitalisationComponent),
+  assurances: () => import('./assurances/assurances.component').then(module => module.AssurancesComponent),
   categorie: () => import('./categorie-analyse/categorie-analyse.component').then(module => module.CategorieAnalyseComponent),
   resultatExamen: () => import('./resultat-examen/resultat-examen.component').then(module => module.ResultatExamenComponent),
   emplois: () => import('./emplois-du-temps/emplois-du-temps.component').then(module => module.EmploisDuTempsComponent),

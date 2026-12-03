@@ -1,5 +1,5 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES';
 type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER';
 
 export type Permission = `${Service}.${Action}`;
@@ -16,6 +16,7 @@ export const permissionServiceLabels: Record<string, string> = {
   DOSSIER: 'Dossier médical (allergies, antécédents, diagnostics)',
   PHARMACIE: 'Pharmacie et stock',
   HOSPITALISATION: 'Hospitalisation et lits',
+  ASSURANCES: 'Assurances et tiers payant',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -33,6 +34,8 @@ export const permissionActionLabels: Record<string, string> = {
   'HOSPITALISATION.CREATE': 'Admettre un patient',
   'HOSPITALISATION.UPDATE': 'Transférer, faire sortir, facturer des actes, gérer l’état des lits',
   'HOSPITALISATION.GERER': 'Configurer les services, chambres, tarifs et lits',
+  'ASSURANCES.CREATE': 'Enregistrer les couvertures et appliquer le tiers payant',
+  'ASSURANCES.GERER': 'Gérer organismes, conventions et bordereaux',
   'DOSSIER.CREATE': 'Ajouter allergies, antécédents et diagnostics',
   'DOSSIER.UPDATE': 'Retirer, confirmer ou annuler une entrée',
 };

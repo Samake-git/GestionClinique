@@ -93,10 +93,15 @@
         <div><dt>Nuitées</dt><dd>{{ fcfa(sejour.facturation.nuitees) }}</dd></div>
         <div><dt>Actes</dt><dd>{{ fcfa(sejour.facturation.actes) }}</dd></div>
         <div><dt>Total {{ sejour.enCours ? 'à ce jour' : '' }}</dt><dd>{{ fcfa(sejour.facturation.total) }}</dd></div>
+        @if (sejour.facturation.partAssureur) {
+          <div class="assureur"><dt>Part organisme</dt><dd>{{ fcfa(sejour.facturation.partAssureur) }}</dd></div>
+        }
         <div><dt>Encaissé</dt><dd>{{ fcfa(sejour.facturation.encaisse) }}</dd></div>
-        <div class="reste" [class.solde]="sejour.facturation.reste <= 0"><dt>Reste à payer</dt>
+        <div class="reste" [class.solde]="sejour.facturation.reste <= 0"><dt>{{ sejour.facturation.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt>
           <dd>{{ sejour.facturation.reste > 0 ? fcfa(sejour.facturation.reste) : 'Soldé' }}</dd></div>
       </dl>
+      <app-prise-en-charge source="SEJOUR" [documentId]="sejour.id" [patientId]="sejour.patientId"
+        [vue]="sejour.facturation.priseEnCharge" (modifiee)="recharger()" />
       @if (sejour.facturation.paiements.length) {
         <ul class="liste">
           @for (r of sejour.facturation.paiements; track r.id) {

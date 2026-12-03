@@ -11,12 +11,13 @@ import {
 } from '../service/hospitalisation.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
+import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 
 interface LitLibre { id: number; libelle: string; tarif: number; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, PriseEnChargeComponent],
   templateUrl: './sejour.component.html',
   styleUrl: './sejour.component.css',
 })
@@ -111,6 +112,13 @@ export class SejourComponent implements OnInit {
   }
 
   fermer(): void { if (!this.occupe) this.modale = null; }
+
+  /** Après l'ajout ou le retrait d'une prise en charge : le reste à payer par le patient change. */
+  recharger(): void {
+    if (!this.sejour) return;
+    this.confirmation = '';
+    this.executer(this.service.sejour(this.sejour.id), s => this.sejour = s, 'Impossible de recharger le séjour.');
+  }
 
   transferer(): void {
     if (!this.sejour || !this.litTransfert || !this.motifTransfert.trim()) return;

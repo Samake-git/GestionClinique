@@ -51,7 +51,8 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-
 .facturation-tete { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .facturation h3 { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: 1rem; }
 .facturation h3 mat-icon { color: var(--accent); }
-.totaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.totaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; margin: 0; }
+.totaux .assureur { border-color: #b9d7f0; background: #f1f7fd; color: #1f5f99; }
 .totaux div { padding: .6rem .8rem; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
 .totaux dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .totaux dd { margin: .15rem 0 0; font-weight: 700; font-size: 1.05rem; }

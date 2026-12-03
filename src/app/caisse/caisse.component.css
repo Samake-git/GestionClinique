@@ -24,7 +24,9 @@
 .facture-vide mat-icon, .encaissement .section-heading mat-icon { color: var(--accent); }
 .bilan { margin-bottom: 1rem; }
 .bilan-entete { justify-content: space-between; color: var(--muted); }
-.bilan dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0 0; }
+.bilan dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .8rem 0 0; }
+.bilan dl > .assureur { background: #f1f7fd; color: #1f5f99; }
+.bilan .tiers-payant { margin-top: .8rem; }
 .bilan dl > div { padding: .8rem; border-radius: 10px; background: var(--surface-muted); }
 .bilan dl > .solde { background: var(--nav); color: #fff; }
 .bilan dt { font-size: .87rem; font-weight: 600; }

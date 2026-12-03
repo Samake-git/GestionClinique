@@ -7,13 +7,14 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { CaisseService, DossierCaisse, LigneFacture, ModeReglement, Reglement, VisiteCaisse } from '../service/caisse.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
+import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { StructureOfficielle, StructureService } from '../service/structure.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent, ModaleComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent, ModaleComponent, PriseEnChargeComponent],
   templateUrl: './caisse.component.html',
   styleUrl: './caisse.component.css',
 })
@@ -207,6 +208,11 @@ export class CaisseComponent implements OnInit, OnDestroy {
         `${ligne.libelle} · ${ligne.quantite} × ${this.fcfa(ligne.prixUnitaire)} = ${this.fcfa(ligne.quantite * ligne.prixUnitaire)}`),
       '',
       `Total : ${this.fcfa(facture.total)}`,
+      ...(facture.priseEnCharge ? [
+        `Prise en charge ${facture.priseEnCharge.organisme} (${facture.priseEnCharge.taux} %, assuré nº ${facture.priseEnCharge.numeroAssure}) : `
+          + this.fcfa(facture.partAssureur),
+        `Part du patient : ${this.fcfa(facture.total - facture.partAssureur)}`,
+      ] : []),
       `Encaissé : ${this.fcfa(facture.encaisse)}`,
       `Reste à payer : ${this.fcfa(facture.reste)}`,
     ]);

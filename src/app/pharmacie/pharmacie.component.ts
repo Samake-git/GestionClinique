@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { ConfirmationService } from '../shared/confirmation.service';
+import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { Observable } from 'rxjs';
@@ -15,7 +16,8 @@ import { ReferentielComponent } from './referentiel.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
+    PriseEnChargeComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
 })
@@ -101,6 +103,12 @@ export class PharmacieComponent {
     this.ordonnance = undefined;
     this.fermerFormulaires();
     this.executer(this.pharmacie.consulter(this.numero), ordonnance => this.ordonnance = ordonnance, 'Ordonnance introuvable.');
+  }
+
+  /** Après l'ajout ou le retrait d'une prise en charge : le reste à payer par le patient change. */
+  rechargerOrdonnance(): void {
+    const id = this.ordonnance?.id;
+    if (id) this.executer(this.pharmacie.consulter(id), ordonnance => this.ordonnance = ordonnance, 'Ordonnance introuvable.');
   }
 
   rechercherLots(page: number, recherche = this.rechercheAppliquee): void {

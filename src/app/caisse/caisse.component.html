@@ -94,9 +94,12 @@
         </div>
         <dl>
           <div><dt>Total facturé</dt><dd>{{ facture.total | number:'1.0-0' }} <small>FCFA</small></dd></div>
+          <div *ngIf="facture.partAssureur" class="assureur"><dt>Part organisme</dt><dd>{{ facture.partAssureur | number:'1.0-0' }} <small>FCFA</small></dd></div>
           <div><dt>Déjà encaissé</dt><dd>{{ facture.encaisse | number:'1.0-0' }} <small>FCFA</small></dd></div>
-          <div class="solde"><dt>Reste à payer</dt><dd>{{ facture.reste | number:'1.0-0' }} <small>FCFA</small></dd></div>
+          <div class="solde"><dt>{{ facture.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt><dd>{{ facture.reste | number:'1.0-0' }} <small>FCFA</small></dd></div>
         </dl>
+        <app-prise-en-charge class="tiers-payant" source="FACTURE" [documentId]="d.visite.ticketId" [patientId]="d.visite.patientId"
+          [vue]="facture.priseEnCharge" (modifiee)="charger()" />
       </section>
 
       <div class="facture-grid">
