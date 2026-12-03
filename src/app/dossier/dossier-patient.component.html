@@ -1,0 +1,429 @@
+<main class="ui-page dossier">
+  <a class="retour" routerLink="/patient"><mat-icon aria-hidden="true">arrow_back</mat-icon> Patients</a>
+
+  @if (chargement && !dossier()) {
+    <div class="ui-squelette" role="status" aria-label="Chargement du dossier">
+      <div class="sq-hero"></div><div class="sq-ligne"></div><div class="sq-grille"><div></div><div></div><div></div><div></div></div>
+    </div>
+  }
+  @if (erreur) {
+    <p class="ui-alerte" role="alert">{{ erreur }}
+      <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p>
+  }
+
+  @if (identite(); as p) {
+    <!-- ======================================================== En-tête du dossier -->
+    <section class="hero" aria-label="Identité du patient">
+      <div class="hero-fond" aria-hidden="true"></div>
+      <div class="hero-contenu">
+        <div class="avatar" [attr.data-sexe]="p.sexe">
+          @if (p.photo) { <img [src]="p.photo" alt=""> } @else { <span>{{ initiales() }}</span> }
+        </div>
+        <div class="hero-identite">
+          <p class="surtitre">Dossier médical</p>
+          <h1>{{ p.prenom }} <span>{{ p.nom }}</span></h1>
+          <div class="puces">
+            <span class="puce numero" title="Numéro de dossier"><mat-icon aria-hidden="true">badge</mat-icon>{{ p.numeroDossier }}</span>
+            @if (p.ageLibelle) {
+              <span class="puce"><mat-icon aria-hidden="true">cake</mat-icon>{{ p.ageLibelle }}
+                @if (p.dateNaissance) { <small>· {{ p.dateNaissanceEstimee ? 'né(e) vers ' + (p.dateNaissance | date:'yyyy') : (p.dateNaissance | date:'d MMMM yyyy') }}</small> }
+              </span>
+            }
+            @if (p.sexe && p.sexe !== 'AUCUN') { <span class="puce"><mat-icon aria-hidden="true">{{ p.sexe === 'Femme' ? 'female' : 'male' }}</mat-icon>{{ p.sexe }}</span> }
+            @if (p.groupeSanguin) { <span class="puce sang"><mat-icon aria-hidden="true">bloodtype</mat-icon>{{ p.groupeSanguin }}</span> }
+            @if (p.profession) { <span class="puce"><mat-icon aria-hidden="true">work_outline</mat-icon>{{ p.profession }}</span> }
+          </div>
+        </div>
+        <aside class="hero-contacts">
+          @if (p.phone) {
+            <a class="contact" [href]="telephone(p.phone)"><mat-icon aria-hidden="true">call</mat-icon>
+              <span><small>Téléphone</small>{{ p.phone }}</span></a>
+          }
+          @if (p.contactUrgenceNom || p.contactUrgenceTelephone) {
+            <a class="contact urgence" [href]="telephone(p.contactUrgenceTelephone)">
+              <mat-icon aria-hidden="true">contact_emergency</mat-icon>
+              <span><small>Urgence{{ p.contactUrgenceLien ? ' · ' + p.contactUrgenceLien : '' }}</small>
+                {{ p.contactUrgenceNom }} {{ p.contactUrgenceTelephone }}</span></a>
+          } @else {
+            <span class="contact absent"><mat-icon aria-hidden="true">contact_emergency</mat-icon>
+              <span><small>Contact d’urgence</small>Non renseigné</span></span>
+          }
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================================================== Alerte allergies -->
+    @if (allergiesSeveres().length) {
+      <div class="bandeau danger" role="alert">
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        <div><strong>Allergie{{ allergiesSeveres().length > 1 ? 's' : '' }} sévère{{ allergiesSeveres().length > 1 ? 's' : '' }}</strong>
+          @for (a of allergiesSeveres(); track a.id) {
+            <span class="allergene">{{ a.agent }}@if (a.reaction) { <small> ({{ a.reaction }})</small> }</span>
+          }
+        </div>
+      </div>
+    } @else if (allergiesActives().length) {
+      <div class="bandeau attention">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <div><strong>Allergies connues</strong>
+          @for (a of allergiesActives(); track a.id) { <span class="allergene">{{ a.agent }}</span> }
+        </div>
+      </div>
+    } @else {
+      <div class="bandeau calme"><mat-icon aria-hidden="true">verified_user</mat-icon>
+        <div><strong>Aucune allergie connue</strong> <span class="muted">à ce jour dans le dossier</span></div></div>
+    }
+
+    @if (confirmation) { <p class="ui-info toast" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+    <!-- ======================================================== Indicateurs -->
+    <section class="indicateurs" aria-label="Résumé du dossier">
+      <div class="tuile"><mat-icon aria-hidden="true">medical_services</mat-icon>
+        <strong>{{ dossier()!.nombreConsultations }}</strong><span>consultation{{ dossier()!.nombreConsultations > 1 ? 's' : '' }}</span></div>
+      <div class="tuile"><mat-icon aria-hidden="true">event_available</mat-icon>
+        <strong>{{ derniereVisite() ? (derniereVisite() | date:'dd/MM/yy') : '—' }}</strong><span>dernier passage</span></div>
+      <div class="tuile"><mat-icon aria-hidden="true">medical_information</mat-icon>
+        <strong>{{ diagnosticsValides().length }}</strong><span>diagnostic{{ diagnosticsValides().length > 1 ? 's' : '' }} CIM-10</span></div>
+      <div class="tuile"><mat-icon aria-hidden="true">history_edu</mat-icon>
+        <strong>{{ antecedentsActifs().length }}</strong><span>antécédent{{ antecedentsActifs().length > 1 ? 's' : '' }} actif{{ antecedentsActifs().length > 1 ? 's' : '' }}</span></div>
+    </section>
+
+    <!-- ======================================================== Onglets -->
+    <nav class="ui-onglets" role="tablist" aria-label="Sections du dossier">
+      @for (o of onglets; track o.id) {
+        <button type="button" role="tab" [attr.aria-selected]="onglet() === o.id" [class.actif]="onglet() === o.id" (click)="onglet.set(o.id)">
+          <mat-icon aria-hidden="true">{{ o.icone }}</mat-icon><span>{{ o.libelle }}</span>
+          @if (o.id === 'diagnostics' && diagnosticsValides().length) { <em>{{ diagnosticsValides().length }}</em> }
+          @if (o.id === 'constantes' && dossier()!.constantes.length) { <em>{{ dossier()!.constantes.length }}</em> }
+        </button>
+      }
+    </nav>
+
+    <div class="panneau" role="tabpanel">
+      @switch (onglet()) {
+
+        <!-- ================================================== Synthèse -->
+        @case ('synthese') {
+          <div class="synthese">
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">medical_information</mat-icon> Problèmes et diagnostics récents</h2>
+                @if (peutAjouter) { <button class="lien" type="button" (click)="ouvrir('diagnostic')"><mat-icon aria-hidden="true">add</mat-icon> Diagnostic</button> }</header>
+              @for (d of problemesActifs(); track d.id) {
+                <div class="ligne-diag">
+                  <span class="ui-code">{{ d.code }}</span>
+                  <div><strong>{{ d.libelle }}</strong><small>{{ d.date | date:'d MMM yyyy' }} · {{ d.rang === 'PRINCIPAL' ? 'Principal' : 'Secondaire' }}</small></div>
+                  @if (d.certitude === 'SUSPECTE') { <span class="ui-tag warning">Suspecté</span> }
+                </div>
+              } @empty { <p class="vide-texte">Aucun diagnostic codé pour l’instant.</p> }
+            </section>
+
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">monitor_heart</mat-icon> Dernières constantes</h2>
+                @if (derniereConstante(); as c) { <small>{{ c.dateSaisie | date:'d MMM yyyy · HH:mm' }}</small> }</header>
+              @if (derniereConstante(); as c) {
+                <dl class="mini-constantes">
+                  <div><dt>Température</dt><dd>{{ c.temperature ?? '—' }}<small>{{ c.temperature !== null ? ' °C' : '' }}</small></dd></div>
+                  <div><dt>Tension</dt><dd>{{ c.systolique !== null ? c.systolique + '/' + c.diastolique : '—' }}<small>{{ c.systolique !== null ? ' mmHg' : '' }}</small></dd></div>
+                  <div><dt>Pouls</dt><dd>{{ c.pouls ?? '—' }}<small>{{ c.pouls !== null ? ' bpm' : '' }}</small></dd></div>
+                  <div><dt>SpO₂</dt><dd>{{ c.saturation ?? '—' }}<small>{{ c.saturation !== null ? ' %' : '' }}</small></dd></div>
+                  <div><dt>Poids</dt><dd>{{ c.poids ?? '—' }}<small>{{ c.poids !== null ? ' kg' : '' }}</small></dd></div>
+                  <div><dt>IMC</dt><dd>{{ c.imc ?? '—' }}</dd></div>
+                </dl>
+                <button class="lien" type="button" (click)="onglet.set('constantes')">Voir l’évolution <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
+              } @else { <p class="vide-texte">Les constantes apparaîtront ici dès le premier triage.</p> }
+            </section>
+
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">vaccines</mat-icon> Allergies</h2>
+                @if (peutAjouter) { <button class="lien" type="button" (click)="ouvrir('allergie')"><mat-icon aria-hidden="true">add</mat-icon> Allergie</button> }</header>
+              <div class="pastilles">
+                @for (a of allergiesActives(); track a.id) {
+                  <span class="ui-tag" [class]="'ui-tag ' + severiteClasse(a.severite)">{{ a.agent }} · {{ libellesSeverite[a.severite] }}</span>
+                } @empty { <p class="vide-texte">Aucune allergie connue.</p> }
+              </div>
+            </section>
+
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">history_edu</mat-icon> Antécédents</h2>
+                @if (peutAjouter) { <button class="lien" type="button" (click)="ouvrir('antecedent')"><mat-icon aria-hidden="true">add</mat-icon> Antécédent</button> }</header>
+              @for (a of antecedentsActifs().slice(0, 6); track a.id) {
+                <div class="ligne-simple"><span class="cat" [attr.data-cat]="a.categorie">{{ libellesAntecedent[a.categorie] }}</span>
+                  <strong>{{ a.libelle }}</strong>@if (a.depuis) { <small>depuis {{ a.depuis }}</small> }</div>
+              } @empty { <p class="vide-texte">Aucun antécédent renseigné.</p> }
+              @if (antecedentsActifs().length > 6) {
+                <button class="lien" type="button" (click)="onglet.set('antecedents')">Tous les antécédents ({{ antecedentsActifs().length }})</button>
+              }
+            </section>
+          </div>
+        }
+
+        <!-- ================================================== Constantes -->
+        @case ('constantes') {
+          <div class="barre">
+            <p class="muted">Chaque point est la dernière version de la fiche de triage d’un passage. La bande verte indique la norme adulte (pédiatrique avant 12 ans).</p>
+            <button class="ui-button" type="button" (click)="vueTableau.set(!vueTableau())">
+              <mat-icon aria-hidden="true">{{ vueTableau() ? 'show_chart' : 'table_rows' }}</mat-icon> {{ vueTableau() ? 'Voir les courbes' : 'Voir le tableau' }}</button>
+          </div>
+          @if (!dossier()!.constantes.length) {
+            <div class="ui-etat-vide"><mat-icon aria-hidden="true">monitor_heart</mat-icon><h3>Pas encore de constantes</h3>
+              <p>Elles sont saisies lors du triage infirmier de chaque ticket.</p></div>
+          } @else if (vueTableau()) {
+            <div class="data-table-scroll tableau">
+              <table>
+                <thead><tr><th>Date</th><th>Temp.</th><th>TA</th><th>Pouls</th><th>SpO₂</th><th>FR</th><th>Glycémie</th><th>Poids</th><th>Taille</th><th>IMC</th></tr></thead>
+                <tbody>
+                  @for (c of dossier()!.constantes; track c.dateSaisie) {
+                    <tr><td>{{ c.dateSaisie | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ c.temperature ?? '—' }}</td>
+                      <td>{{ c.systolique !== null ? c.systolique + '/' + c.diastolique : '—' }}</td><td>{{ c.pouls ?? '—' }}</td>
+                      <td>{{ c.saturation ?? '—' }}</td><td>{{ c.frequenceRespiratoire ?? '—' }}</td><td>{{ c.glycemie ?? '—' }}</td>
+                      <td>{{ c.poids ?? '—' }}</td><td>{{ c.taille ?? '—' }}</td><td>{{ c.imc ?? '—' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="courbes">
+              @for (c of courbesRenseignees(); track c.cle) {
+                <app-courbe-constante [titre]="c.titre" [unite]="c.unite" [icone]="c.icone" [norme]="c.norme"
+                  [decimales]="c.decimales" [mesures]="c.mesures" />
+              }
+            </div>
+          }
+        }
+
+        <!-- ================================================== Diagnostics -->
+        @case ('diagnostics') {
+          <div class="barre">
+            <label class="bascule"><input type="checkbox" [checked]="afficherRetires()" (change)="afficherRetires.set(!afficherRetires())"> Afficher les diagnostics annulés</label>
+            @if (peutAjouter) { <button class="ui-button primary" type="button" (click)="ouvrir('diagnostic')"><mat-icon aria-hidden="true">add</mat-icon> Nouveau diagnostic</button> }
+          </div>
+          <ol class="ui-chronologie">
+            @for (d of diagnosticsVisibles(); track d.id) {
+              <li [class.annule]="d.annule">
+                <span class="ui-jalon" [attr.data-rang]="d.rang"></span>
+                <article class="diag">
+                  <div class="diag-code"><span>{{ d.code }}</span><small>{{ d.chapitre }}</small></div>
+                  <div class="diag-corps">
+                    <h3>{{ d.libelle }}</h3>
+                    <div class="diag-meta">
+                      <span class="ui-tag" [class.neutral]="d.rang === 'SECONDAIRE'">{{ d.rang === 'PRINCIPAL' ? 'Principal' : 'Secondaire' }}</span>
+                      @if (d.annule) { <span class="ui-tag danger">Annulé</span> }
+                      @else if (d.certitude === 'SUSPECTE') { <span class="ui-tag warning">Suspecté</span> }
+                      @else { <span class="ui-tag">Confirmé</span> }
+                      <small>{{ d.date | date:'d MMMM yyyy' }} · {{ d.auteur }}@if (d.consultationId) { · consultation nº {{ d.consultationId }} }</small>
+                    </div>
+                    @if (d.note) { <p class="note">{{ d.note }}</p> }
+                    @if (d.annule && d.motifAnnulation) { <p class="note retrait">Motif : {{ d.motifAnnulation }}</p> }
+                  </div>
+                  @if (peutModifier && !d.annule) {
+                    <div class="diag-actions">
+                      @if (d.certitude === 'SUSPECTE') { <button class="ui-button" type="button" (click)="confirmer(d)" [disabled]="envoi"><mat-icon aria-hidden="true">task_alt</mat-icon> Confirmer</button> }
+                      <button class="ui-icone ui-button danger" type="button" (click)="demanderRetrait('diagnostic', d)" aria-label="Annuler ce diagnostic"><mat-icon aria-hidden="true">block</mat-icon></button>
+                    </div>
+                  }
+                </article>
+              </li>
+            } @empty {
+              <div class="ui-etat-vide"><mat-icon aria-hidden="true">medical_information</mat-icon><h3>Aucun diagnostic</h3>
+                <p>Codez les diagnostics en CIM-10 pour alimenter les statistiques de morbidité.</p></div>
+            }
+          </ol>
+        }
+
+        <!-- ================================================== Antécédents et allergies -->
+        @case ('antecedents') {
+          <div class="barre">
+            <label class="bascule"><input type="checkbox" [checked]="afficherRetires()" (change)="afficherRetires.set(!afficherRetires())"> Afficher les entrées retirées</label>
+          </div>
+          <div class="deux-colonnes">
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">vaccines</mat-icon> Allergies</h2>
+                @if (peutAjouter) { <button class="ui-button" type="button" (click)="ouvrir('allergie')"><mat-icon aria-hidden="true">add</mat-icon> Ajouter</button> }</header>
+              @for (a of allergiesVisibles(); track a.id) {
+                <article class="entree" [class.retiree]="!a.active" [attr.data-severite]="a.severite">
+                  <div class="entree-tete">
+                    <strong>{{ a.agent }}</strong>
+                    <span [class]="'ui-tag ' + severiteClasse(a.severite)">{{ libellesSeverite[a.severite] }}</span>
+                    <span class="ui-tag neutral">{{ libellesAllergie[a.categorie] }}</span>
+                    @if (peutModifier && a.active) {
+                      <button class="ui-icone ui-button danger retirer" type="button" (click)="demanderRetrait('allergie', a)" aria-label="Retirer cette allergie"><mat-icon aria-hidden="true">remove_circle_outline</mat-icon></button>
+                    }
+                  </div>
+                  @if (a.reaction) { <p>{{ a.reaction }}</p> }
+                  <small>Saisie le {{ a.saisiLe | date:'dd/MM/yyyy' }} par {{ a.auteur }}</small>
+                  @if (!a.active) { <small class="motif">Retirée le {{ a.dateRetrait | date:'dd/MM/yyyy' }} : {{ a.motifRetrait }}</small> }
+                </article>
+              } @empty { <p class="vide-texte">Aucune allergie connue.</p> }
+            </section>
+
+            <section class="carte">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">history_edu</mat-icon> Antécédents</h2>
+                @if (peutAjouter) { <button class="ui-button" type="button" (click)="ouvrir('antecedent')"><mat-icon aria-hidden="true">add</mat-icon> Ajouter</button> }</header>
+              @for (g of groupesAntecedents(); track g.categorie) {
+                <h3 class="groupe"><span class="cat" [attr.data-cat]="g.categorie">{{ g.libelle }}</span></h3>
+                @for (a of g.entrees; track a.id) {
+                  <article class="entree" [class.retiree]="!a.actif">
+                    <div class="entree-tete">
+                      <strong>{{ a.libelle }}</strong>
+                      @if (a.codeCim10) { <span class="ui-code petit">{{ a.codeCim10 }}</span> }
+                      @if (a.depuis) { <span class="ui-tag neutral">{{ a.depuis }}</span> }
+                      @if (peutModifier && a.actif) {
+                        <button class="ui-icone ui-button danger retirer" type="button" (click)="demanderRetrait('antecedent', a)" aria-label="Retirer cet antécédent"><mat-icon aria-hidden="true">remove_circle_outline</mat-icon></button>
+                      }
+                    </div>
+                    @if (a.precisions) { <p>{{ a.precisions }}</p> }
+                    <small>Saisi le {{ a.saisiLe | date:'dd/MM/yyyy' }} par {{ a.auteur }}</small>
+                    @if (!a.actif) { <small class="motif">Retiré le {{ a.dateRetrait | date:'dd/MM/yyyy' }} : {{ a.motifRetrait }}</small> }
+                  </article>
+                }
+              } @empty { <p class="vide-texte">Aucun antécédent renseigné.</p> }
+            </section>
+          </div>
+        }
+
+        <!-- ================================================== Consultations -->
+        @case ('consultations') {
+          <ol class="ui-chronologie">
+            @for (c of dossier()!.consultations; track c.id) {
+              <li>
+                <span class="ui-jalon"></span>
+                <article class="consult">
+                  <div class="consult-date"><strong>{{ c.date | date:'dd' }}</strong><span>{{ c.date | date:'MMM yyyy' }}</span></div>
+                  <div class="diag-corps">
+                    <h3>{{ c.description || 'Consultation' }}</h3>
+                    <div class="diag-meta">
+                      @if (c.medecin) { <small><mat-icon aria-hidden="true">person</mat-icon> {{ c.medecin }}</small> }
+                      <small>nº {{ c.id }}@if (c.ticketId) { · ticket {{ c.ticketId }} }</small>
+                      @for (code of c.diagnostics; track code) { <span class="ui-code petit">{{ code }}</span> }
+                    </div>
+                  </div>
+                </article>
+              </li>
+            } @empty {
+              <div class="ui-etat-vide"><mat-icon aria-hidden="true">medical_services</mat-icon><h3>Aucune consultation</h3>
+                <p>Les consultations du patient s’afficheront ici, de la plus récente à la plus ancienne.</p></div>
+            }
+          </ol>
+          @if (dossier()!.nombreConsultations > dossier()!.consultations.length) {
+            <p class="muted">Les {{ dossier()!.consultations.length }} plus récentes sur {{ dossier()!.nombreConsultations }}.</p>
+          }
+        }
+      }
+    </div>
+  }
+</main>
+
+<!-- ============================================================ Fenêtres de saisie -->
+<app-modale [ouverte]="saisie === 'allergie'" titre="Nouvelle allergie" sousTitre="Elle sera signalée en tête du dossier."
+  icone="vaccines" largeur="38rem" [occupee]="envoi" (fermee)="fermer()">
+  <form id="form-allergie" class="ui-grille" [formGroup]="formAllergie" (ngSubmit)="enregistrerAllergie()">
+    <label class="ui-field large">Allergène <input formControlName="agent" maxlength="150" placeholder="Ex. : Amoxicilline, arachide, latex…" required></label>
+    <fieldset class="large ui-choix-groupe"><legend>Catégorie</legend>
+      @for (c of categoriesAllergie; track c) {
+        <label class="ui-choix"><input type="radio" formControlName="categorie" [value]="c"> {{ libellesAllergie[c] }}</label>
+      }
+    </fieldset>
+    <fieldset class="large ui-choix-groupe"><legend>Sévérité</legend>
+      @for (s of severites; track s) {
+        <label class="ui-choix" [attr.data-severite]="s"><input type="radio" formControlName="severite" [value]="s"> {{ libellesSeverite[s] }}</label>
+      }
+    </fieldset>
+    <label class="ui-field large">Réaction observée (facultatif)<textarea formControlName="reaction" maxlength="300" rows="2" placeholder="Ex. : urticaire, œdème de Quincke…"></textarea></label>
+  </form>
+  @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-allergie" [disabled]="envoi">{{ envoi ? 'Enregistrement…' : 'Ajouter l’allergie' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="saisie === 'antecedent'" titre="Nouvel antécédent" icone="history_edu" largeur="40rem" [occupee]="envoi" (fermee)="fermer()">
+  <form id="form-antecedent" class="ui-grille" [formGroup]="formAntecedent" (ngSubmit)="enregistrerAntecedent()">
+    <label class="ui-field large">Catégorie
+      <select formControlName="categorie">
+        @for (c of categoriesAntecedent; track c) { <option [value]="c">{{ libellesAntecedent[c] }}</option> }
+      </select>
+    </label>
+    <div class="ui-field large">
+      <span>Maladie codée CIM-10 (facultatif)</span>
+      <ng-container *ngTemplateOutlet="cim10" />
+    </div>
+    <label class="ui-field large">Description {{ codeChoisi() ? '(facultatif, remplace le libellé CIM-10)' : '' }}
+      <input formControlName="libelle" maxlength="200" placeholder="Ex. : Appendicectomie, tabagisme 10 paquets-années…"></label>
+    <label class="ui-field">Depuis <input formControlName="depuis" maxlength="40" placeholder="2019, l’enfance…"></label>
+    <label class="ui-field large">Précisions <textarea formControlName="precisions" maxlength="500" rows="2"></textarea></label>
+  </form>
+  @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-antecedent" [disabled]="envoi">{{ envoi ? 'Enregistrement…' : 'Ajouter l’antécédent' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="saisie === 'diagnostic'" titre="Nouveau diagnostic" sousTitre="Codé selon la CIM-10 de l’OMS."
+  icone="medical_information" largeur="42rem" [occupee]="envoi" (fermee)="fermer()">
+  <form id="form-diagnostic" class="ui-grille" [formGroup]="formDiagnostic" (ngSubmit)="enregistrerDiagnostic()">
+    <div class="ui-field large"><span>Code CIM-10 <span aria-hidden="true">*</span></span>
+      <ng-container *ngTemplateOutlet="cim10" />
+    </div>
+    <fieldset class="ui-choix-groupe"><legend>Rang</legend>
+      <label class="ui-choix"><input type="radio" formControlName="rang" value="PRINCIPAL"> Principal</label>
+      <label class="ui-choix"><input type="radio" formControlName="rang" value="SECONDAIRE"> Secondaire</label>
+    </fieldset>
+    <fieldset class="ui-choix-groupe"><legend>Certitude</legend>
+      <label class="ui-choix"><input type="radio" formControlName="certitude" value="CONFIRME"> Confirmé</label>
+      <label class="ui-choix" data-severite="MODEREE"><input type="radio" formControlName="certitude" value="SUSPECTE"> Suspecté</label>
+    </fieldset>
+    <label class="ui-field">Date <input type="date" formControlName="date" [max]="aujourdhui"></label>
+    <label class="ui-field">Consultation liée (facultatif)
+      <select formControlName="consultationId">
+        <option value="">Aucune</option>
+        @for (c of dossier()?.consultations ?? []; track c.id) {
+          <option [value]="c.id">{{ c.date | date:'dd/MM/yyyy' }} · {{ c.description || 'nº ' + c.id }}</option>
+        }
+      </select>
+    </label>
+    <label class="ui-field large">Note clinique (facultatif)<textarea formControlName="note" maxlength="500" rows="2"></textarea></label>
+  </form>
+  @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-diagnostic" [disabled]="envoi || !codeChoisi()">{{ envoi ? 'Enregistrement…' : 'Enregistrer le diagnostic' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="!!retrait" [titre]="retrait?.type === 'diagnostic' ? 'Annuler le diagnostic' : 'Retirer du dossier'"
+  [sousTitre]="retrait?.titre ?? ''" icone="history" ton="danger" largeur="34rem" [occupee]="envoi" (fermee)="fermer()">
+  <p class="muted">Rien n’est effacé : l’entrée reste visible dans l’historique, barrée, avec votre motif et votre nom.</p>
+  <form id="form-motif" [formGroup]="formMotif" (ngSubmit)="validerRetrait()">
+    <label class="ui-field">Motif <textarea formControlName="motif" maxlength="300" rows="3" required
+      placeholder="Ex. : erreur de saisie, test de provocation négatif…"></textarea></label>
+  </form>
+  @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Garder</button>
+    <button class="ui-button primary ui-danger-plein" type="submit" form="form-motif" [disabled]="envoi">{{ envoi ? 'Enregistrement…' : 'Confirmer' }}</button>
+  </ng-container>
+</app-modale>
+
+<!-- Recherche CIM-10 partagée par les fenêtres antécédent et diagnostic -->
+<ng-template #cim10>
+  <div class="ui-recherche-code" [class.choisi]="!!codeChoisi()">
+    <mat-icon aria-hidden="true" class="loupe">{{ codeChoisi() ? 'check_circle' : 'search' }}</mat-icon>
+    <input type="search" [formControl]="recherche" placeholder="Code ou maladie : « palu », « B54 », « diabète »…"
+      autocomplete="off" role="combobox" aria-autocomplete="list" [attr.aria-expanded]="suggestions().length > 0" aria-controls="cim10-liste">
+    @if (rechercheEnCours) { <span class="ui-tourne" aria-hidden="true"></span> }
+  </div>
+  @if (suggestions().length) {
+    <ul class="ui-suggestions" id="cim10-liste" role="listbox">
+      @for (s of suggestions(); track s.code) {
+        <li role="option" [attr.aria-selected]="false">
+          <button type="button" (click)="choisirCode(s)"><span class="ui-code">{{ s.code }}</span>
+            <span><strong>{{ s.libelle }}</strong><small>{{ s.chapitre }}</small></span></button>
+        </li>
+      }
+    </ul>
+  } @else if (recherche.value.trim().length >= 2 && !codeChoisi() && !rechercheEnCours) {
+    <small class="muted">Aucun code trouvé. Essayez un autre mot ou le début du code.</small>
+  }
+</ng-template>

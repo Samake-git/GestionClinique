@@ -40,6 +40,7 @@ const staffRoutes: Routes = [
   {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
     .then(module => module.RapportLaboratoireComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
+  {path: 'dossier/:patientId', loadComponent: () => import('./dossier/dossier-patient.component').then(module => module.DossierPatientComponent), data: {access: ['DOSSIER.READ']}},
   {path: 'role', loadComponent: () => import('./roles/roles.component').then(module => module.RolesComponent), data: {access: 'ADMIN'}},
   {path: 'prescription-detail/:id', loadComponent: () => import('./prescription-detail/prescription-detail.component').then(module => module.PrescriptionDetailComponent), data: {access: ['PRESCRIPTIONS.READ']}},
   {path: 'recu/:id', loadComponent: () => import('./recupayement/recupayement.component').then(module => module.RecupayementComponent), data: {access: ['ACCUEIL.READ', 'CAISSE.READ']}},

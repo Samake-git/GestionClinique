@@ -2,10 +2,10 @@
   <header class="wizard-header">
     <p class="eyebrow">Dossier patient · Étape {{ etape + 1 }} sur 3</p>
     <h2>{{ isEditMode ? 'Modifier le patient' : 'Nouveau patient' }}</h2>
-    <p>Renseignez les informations utiles à l’accueil, puis l’accès au portail patient.</p>
+    <p>{{ isEditMode && data?.numeroDossier ? 'Dossier nº ' + data.numeroDossier + '. ' : '' }}Identité, personne à prévenir, puis accès au portail patient.</p>
     <ol class="steps" aria-label="Progression du formulaire">
       <li [class.active]="etape === 0" [class.done]="etape > 0">1. Identité</li>
-      <li [class.active]="etape === 1" [class.done]="etape > 1">2. Contact</li>
+      <li [class.active]="etape === 1" [class.done]="etape > 1">2. Contact et urgence</li>
       <li [class.active]="etape === 2">3. Accès et compléments</li>
     </ol>
   </header>
@@ -25,9 +25,27 @@
           <option value="Femme">Femme</option><option value="AUCUN">Non renseigné</option>
         </select>
       </label>
-      <label>Âge en années <span aria-hidden="true">*</span>
-        <input formControlName="age" type="number" min="0" max="130" inputmode="numeric" required>
-      </label>
+      <div class="naissance">
+        <span class="libelle">Naissance <span aria-hidden="true">*</span></span>
+        <div class="bascule-naissance" role="radiogroup" aria-label="Date de naissance connue ou non">
+          <label [class.actif]="!dateEstimee"><input type="radio" formControlName="dateNaissanceEstimee" [value]="false"> Date connue</label>
+          <label [class.actif]="dateEstimee"><input type="radio" formControlName="dateNaissanceEstimee" [value]="true"> Âge approximatif</label>
+        </div>
+        <label *ngIf="!dateEstimee" class="sans-titre">
+          <span class="cache">Date de naissance</span>
+          <span class="avec-apercu">
+            <input formControlName="dateNaissance" type="date" [max]="aujourdhui" required>
+            <em *ngIf="apercuAge" class="apercu">{{ apercuAge }}</em>
+          </span>
+        </label>
+        <label *ngIf="dateEstimee" class="sans-titre">
+          <span class="cache">Âge approximatif en années</span>
+          <span class="avec-apercu">
+            <input formControlName="age" type="number" min="0" max="130" inputmode="numeric" placeholder="Âge en années" required>
+            <em class="apercu">ans, environ</em>
+          </span>
+        </label>
+      </div>
     </section>
 
     <section *ngIf="etape === 1" class="form-grid" aria-label="Coordonnées du patient">
@@ -40,6 +58,19 @@
       <label class="wide">Adresse <span aria-hidden="true">*</span>
         <input formControlName="adresse" autocomplete="street-address" maxlength="255" required>
       </label>
+      <label class="wide">Profession (facultatif)
+        <input formControlName="profession" maxlength="120" placeholder="Ex. : commerçante, élève, cultivateur…">
+      </label>
+      <fieldset class="wide urgence">
+        <legend><span class="pastille" aria-hidden="true">!</span> Personne à prévenir en cas d’urgence</legend>
+        <label>Nom complet<input formControlName="contactUrgenceNom" maxlength="120"></label>
+        <label>Téléphone<input formControlName="contactUrgenceTelephone" type="tel" maxlength="30"></label>
+        <label>Lien avec le patient
+          <input formControlName="contactUrgenceLien" maxlength="60" list="liens-urgence" placeholder="Mère, époux…">
+          <datalist id="liens-urgence"><option value="Mère"><option value="Père"><option value="Époux"><option value="Épouse">
+            <option value="Frère"><option value="Sœur"><option value="Enfant"><option value="Tuteur"></datalist>
+        </label>
+      </fieldset>
     </section>
 
     <section *ngIf="etape === 2" class="form-grid" aria-label="Accès et informations complémentaires">
@@ -50,6 +81,14 @@
         {{ isEditMode ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe du portail *' }}
         <input formControlName="motDePasse" type="password" autocomplete="new-password" minlength="7" [required]="!isEditMode">
       </label>
+      <div class="wide groupe">
+        <span class="libelle">Groupe sanguin (facultatif)</span>
+        <div class="groupes" role="radiogroup" aria-label="Groupe sanguin">
+          <label [class.actif]="!patientForm.get('groupeSanguin')?.value"><input type="radio" formControlName="groupeSanguin" value=""> Inconnu</label>
+          <label *ngFor="let g of groupesSanguins" [class.actif]="patientForm.get('groupeSanguin')?.value === g">
+            <input type="radio" formControlName="groupeSanguin" [value]="g"> {{ g }}</label>
+        </div>
+      </div>
       <label>Poids (facultatif)
         <input formControlName="poids" maxlength="30" placeholder="Ex. : 65 kg">
       </label>

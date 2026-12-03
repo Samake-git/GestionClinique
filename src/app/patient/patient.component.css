@@ -1,77 +1,12 @@
-
-.button-container {
-    display: flex;
-    justify-content: flex-end; /* Aligne le bouton à droite */
-    margin-bottom: 20px; /* Espace en bas */
-}
-
-.title {
-    text-align: center; /* Centre le titre */
-    margin: 20px 0; /* Espace autour du titre */
-    font-size: 1.5em; /* Taille de police */
-}
-
-/* Style général */
-.main-container {
-    padding: 20px;
-  }
-  
-  /* Centrage du titre h2 et réduction de sa taille */
-  h2 {
-    font-size: 20px; /* Diminuer la taille du titre */
-    text-align: center; /* Centrer le titre */
-    margin-bottom: 20px; /* Espacement sous le titre */
-  }
-  
- 
-  
-  /* Les champs du formulaire avec une largeur maximale */
-  mat-form-field {
-    width: 100%;
-    margin-bottom: 16px;
-  }
-  
-  /* Style des boutons */
-  button {
-    margin-right: 10px;
-    cursor: pointer;
-  }
-  
-  /* Table des départements */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  
-  th, td {
-    padding: 12px;
-    text-align: center;  /* Centrer les éléments */
-    border-bottom: 1px solid #ddd;  /* Ligne de séparation sous chaque cellule */
-  }
-  
-  /* Style de l'en-tête du tableau */
-  th {
-    background-color: #4CAF50; /* Couleur d'arrière-plan de l'en-tête */
-    color: rgb(19, 18, 18); /* Couleur du texte */
-  }
-  
-  /* Effet de survol pour les lignes du tableau */
-  tr:hover {
-    background-color: #f5f5f5;
-  }
-  
-  /* Conteneur du tableau avec dimension ajustée */
-  .table-container {
-    max-width: 90%;  /* Ajuster la largeur du tableau */
-    margin: 20px auto;  /* Centrer horizontalement et ajouter de l'espace autour */
-    overflow-x: auto;  /* Ajouter un défilement horizontal si nécessaire */
-  }
-  
-  .mat-elevation-z8 {
-    box-shadow: 0px 3px 6px rgba(0, 0, 0, 0.16);
-  }
-  
-button {
-    margin-right: 5px; /* Espace entre les boutons d'action */
-}
-app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
+.personne { display: flex; align-items: center; gap: .75rem; }
+.initiales { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 30%; font-weight: 700; font-size: .85rem;
+  text-transform: uppercase; background: var(--accent-soft); color: #0d4c44; }
+.initiales[data-sexe=Femme] { background: #fbe8f2; color: #85234f; }
+.initiales[data-sexe=Homme] { background: #e3f1fb; color: #134e73; }
+a.table-person { color: var(--ink); text-decoration: none; }
+a.table-person:hover { color: var(--accent); text-decoration: underline; }
+.numero { display: inline-block; margin-top: .2rem; padding: .05rem .45rem; border-radius: 6px; background: #eef4f2; color: #36524e;
+  font: 600 .76rem ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: .02em; }
+.sang { color: #a11c2f; font-weight: 700; }
+.ui-button.dossier { border-color: var(--accent); color: var(--accent); }
+.ui-button.dossier mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }

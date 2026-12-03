@@ -39,7 +39,7 @@ export class PatientService {
     formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
-    formData.append('age', patient.age.toString()); // Convertir en string
+    this.ajouterIdentite(formData, patient);
     formData.append('poids', patient.poids);
     formData.append('ethenie', patient.ethenie);
 
@@ -76,7 +76,7 @@ export class PatientService {
     if (patient.motDePasse) formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
-    formData.append('age', patient.age.toString()); // Convertir en string
+    this.ajouterIdentite(formData, patient);
     formData.append('poids', patient.poids);
     formData.append('ethenie', patient.ethenie);
 
@@ -86,6 +86,16 @@ export class PatientService {
     }
 
     return this.http.put<Patient>(`${this.baseUrl}/modifier/${patient.id}`, formData, { headers: this.getAuthHeaders() });
+  }
+
+  /** Date de naissance (ou âge approximatif), groupe sanguin, profession et contact d'urgence. */
+  private ajouterIdentite(formData: FormData, patient: Patient): void {
+    if (patient.dateNaissance) formData.append('dateNaissance', patient.dateNaissance);
+    else if (patient.age !== null && patient.age !== undefined) formData.append('age', String(patient.age));
+    formData.append('dateNaissanceEstimee', String(!!patient.dateNaissanceEstimee));
+    for (const champ of ['groupeSanguin', 'profession', 'contactUrgenceNom', 'contactUrgenceTelephone', 'contactUrgenceLien'] as const) {
+      formData.append(champ, patient[champ] ?? '');
+    }
   }
 
   // Supprimer un patient

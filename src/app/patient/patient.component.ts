@@ -8,6 +8,7 @@ import { Patient } from '../interfaces/patient.model';
 import { PatientService } from '../service/patient.service';
 import { AjouterPatientComponent } from './ajouter-patient/ajouter-patient.component';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule, MatOption } from '@angular/material/core';
@@ -22,7 +23,7 @@ import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } f
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [TablePagesComponent, CommonModule,
+  imports: [TablePagesComponent, CommonModule, RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -76,6 +77,19 @@ export class PatientComponent {
   }
 
   filtrer(recherche: string): void { this.saisies.next(recherche); }
+
+  get peutVoirDossier(): boolean { return this.auth.hasPermission('DOSSIER.READ'); }
+
+  /** « 8 mois » avant deux ans, sinon en années ; « ≈ » quand la date de naissance est approximative. */
+  libelleAge(patient: Patient): string {
+    if (!patient.dateNaissance) return patient.age ? `${patient.age} ans` : '—';
+    const naissance = new Date(patient.dateNaissance), maintenant = new Date();
+    let mois = (maintenant.getFullYear() - naissance.getFullYear()) * 12 + maintenant.getMonth() - naissance.getMonth();
+    if (maintenant.getDate() < naissance.getDate()) mois--;
+    const prefixe = patient.dateNaissanceEstimee ? '≈ ' : '';
+    if (mois < 1) return 'Nouveau-né';
+    return prefixe + (mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`);
+  }
 
   changerPage(demande: DemandePage): void {
     this.page = demande;

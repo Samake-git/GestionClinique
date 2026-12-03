@@ -38,6 +38,21 @@
             <dd>{{ saisie.pouls !== null ? saisie.pouls + ' bpm' : '—' }}</dd></div>
           <div><dt><mat-icon aria-hidden="true">air</mat-icon> SpO₂</dt>
             <dd>{{ saisie.saturation !== null ? saisie.saturation + ' %' : '—' }}</dd></div>
+          @if (saisie.frequenceRespiratoire !== null) {
+            <div><dt><mat-icon aria-hidden="true">air</mat-icon> Fréq. respiratoire</dt><dd>{{ saisie.frequenceRespiratoire }} /min</dd></div>
+          }
+          @if (saisie.glycemie !== null) {
+            <div><dt><mat-icon aria-hidden="true">opacity</mat-icon> Glycémie</dt><dd>{{ saisie.glycemie }} g/L</dd></div>
+          }
+          @if (saisie.poids !== null) {
+            <div><dt><mat-icon aria-hidden="true">monitor_weight</mat-icon> Poids</dt><dd>{{ saisie.poids }} kg</dd></div>
+          }
+          @if (saisie.taille !== null) {
+            <div><dt><mat-icon aria-hidden="true">height</mat-icon> Taille</dt><dd>{{ saisie.taille }} cm</dd></div>
+          }
+          @if (saisie.imc !== null) {
+            <div><dt><mat-icon aria-hidden="true">accessibility_new</mat-icon> IMC</dt><dd>{{ saisie.imc }}</dd></div>
+          }
         </dl>
         @if (saisie.observations) { <div class="note"><strong>Observations</strong><p>{{ saisie.observations }}</p></div> }
         @if (saisie.soins) { <div class="note"><strong>Soins réalisés</strong><p>{{ saisie.soins }}</p></div> }
@@ -89,6 +104,10 @@
       <label class="ui-field">Tension systolique (mmHg)<input type="number" min="1" formControlName="systolique"></label>
       <label class="ui-field">Tension diastolique (mmHg)<input type="number" min="1" formControlName="diastolique"></label>
       <label class="ui-field">Pouls (bpm)<input type="number" min="1" formControlName="pouls"></label>
+      <label class="ui-field">Fréquence respiratoire (/min)<input type="number" min="1" max="120" formControlName="frequenceRespiratoire"></label>
+      <label class="ui-field">Glycémie capillaire (g/L)<input type="number" min="0.1" max="10" step="0.01" formControlName="glycemie"></label>
+      <label class="ui-field">Poids (kg)<input type="number" min="0.3" max="400" step="0.1" formControlName="poids"></label>
+      <label class="ui-field">Taille (cm)<input type="number" min="20" max="260" formControlName="taille"></label>
       <label class="ui-field large">Observations<textarea formControlName="observations" maxlength="2000" rows="3"></textarea></label>
       <label class="ui-field large">Soins réalisés<textarea formControlName="soins" maxlength="2000" rows="3"></textarea></label>
       @if (derniere) {

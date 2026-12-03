@@ -10,6 +10,10 @@ export interface DemandeTriage {
   diastolique: number | null;
   pouls: number | null;
   saturation: number | null;
+  poids: number | null;
+  taille: number | null;
+  frequenceRespiratoire: number | null;
+  glycemie: number | null;
   observations: string;
   soins: string;
   motifCorrection: string;
@@ -21,6 +25,7 @@ export interface RevisionTriage extends Omit<DemandeTriage, 'observations' | 'so
   motifCorrection: string | null;
   revision: number;
   auteurId: number;
+  imc: number | null;
   dateSaisie: string;
 }
 

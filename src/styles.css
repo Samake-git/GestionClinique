@@ -104,3 +104,64 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .ui-icone.danger:not(:disabled):hover { background: #fdeef0; }
 app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
 .data-table-scroll table thead th { white-space: nowrap; }
+
+/* Éléments partagés du dossier médical : choix en pastilles, codes CIM-10, états vides, recherche de code */
+.ui-choix-groupe { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; border: 0; }
+.ui-choix-groupe legend { margin-bottom: .45rem; font-weight: 600; font-size: .875rem; }
+.ui-choix { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .85rem; border: 1px solid var(--line); border-radius: 99px;
+  cursor: pointer; font-weight: 600; font-size: .9rem; background: #fff; transition: background .12s, border-color .12s; }
+.ui-choix input { accent-color: var(--accent); }
+.ui-choix:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: #14564e; }
+.ui-choix[data-severite=MODEREE]:has(input:checked) { border-color: #d98a00; background: #fff0d5; color: #754800; }
+.ui-choix[data-severite=SEVERE]:has(input:checked) { border-color: #b42335; background: #fde9ec; color: #8f1d2c; }
+.ui-code { display: inline-grid; place-items: center; min-width: 3.6rem; padding: .3rem .5rem; border-radius: 9px; background: #10302e; color: #d7f5ec;
+  font: 700 .85rem ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: .02em; }
+.ui-code.petit { min-width: 0; padding: .1rem .45rem; font-size: .75rem; border-radius: 6px; }
+.ui-etat-vide { display: grid; justify-items: center; gap: .3rem; padding: 2.4rem 1rem; border: 2px dashed var(--line); border-radius: 20px;
+  text-align: center; color: var(--muted); background: #fbfdfc; }
+.ui-etat-vide mat-icon { width: 3.4rem; height: 3.4rem; font-size: 1.9rem; line-height: 3.4rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.ui-etat-vide h3 { margin: .4rem 0 0; color: var(--ink); }
+.ui-etat-vide p { margin: 0; max-width: 28rem; }
+.ui-squelette { display: grid; gap: 1rem; }
+.ui-squelette > div:not(.sq-grille), .ui-squelette .sq-grille > div { border-radius: 20px; background: linear-gradient(90deg, #e8efed 0, #f4f8f7 40%, #e8efed 80%);
+  background-size: 200% 100%; animation: ui-reflet 1.3s linear infinite; }
+.ui-squelette .sq-hero { height: 10rem; }
+.ui-squelette .sq-ligne { height: 3.2rem; }
+.ui-squelette .sq-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
+.ui-squelette .sq-grille > div { height: 5rem; }
+@keyframes ui-reflet { to { background-position: -200% 0; } }
+.ui-recherche-code { position: relative; display: flex; align-items: center; }
+.ui-recherche-code .loupe { position: absolute; left: .7rem; color: var(--muted); pointer-events: none; }
+.ui-recherche-code.choisi .loupe { color: var(--accent); }
+.ui-recherche-code input { width: 100%; padding-left: 2.5rem !important; }
+.ui-recherche-code.choisi input { border-color: var(--accent) !important; background: #f5fbf9 !important; font-weight: 600; }
+.ui-tourne { position: absolute; right: .8rem; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+  animation: ui-tourne .7s linear infinite; }
+@keyframes ui-tourne { to { transform: rotate(1turn); } }
+.ui-suggestions { list-style: none; margin: .3rem 0 0; padding: .3rem; max-height: 16rem; overflow: auto; border: 1px solid var(--line);
+  border-radius: 14px; background: #fff; box-shadow: 0 14px 30px #0f2b2a1c; }
+.ui-suggestions button { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .5rem .55rem; border: 0; border-radius: 10px;
+  background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ui-suggestions button:hover, .ui-suggestions button:focus-visible { background: var(--accent-soft); }
+.ui-suggestions button > span:last-child { display: grid; min-width: 0; }
+.ui-suggestions strong { font-weight: 600; font-size: .9rem; }
+.ui-suggestions small { color: var(--muted); font-size: .74rem; }
+.ui-button.ui-danger-plein { background: #b42335; border-color: #b42335; color: #fff; }
+.ui-button.ui-danger-plein:not(:disabled):hover { background: #8f1d2c; }
+
+/* Barre d'onglets et chronologie verticale (dossier médical) */
+.ui-onglets { display: flex; gap: .3rem; padding: .35rem; border-radius: 16px; background: #e7efed; overflow-x: auto; scrollbar-width: none; }
+.ui-onglets button { display: inline-flex; align-items: center; gap: .4rem; flex: 1 0 auto; justify-content: center; min-height: 44px;
+  padding: .5rem .9rem; border: 0; border-radius: 12px; background: transparent; color: #3c5652; font: inherit; font-weight: 600;
+  cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; white-space: nowrap; }
+.ui-onglets button mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+.ui-onglets button:hover { color: var(--ink); background: #ffffff80; }
+.ui-onglets button.actif { background: #fff; color: var(--accent); box-shadow: 0 2px 8px #0f2b2a18; }
+.ui-onglets em { font-style: normal; min-width: 1.4rem; padding: 0 .4rem; border-radius: 99px; background: var(--accent); color: #fff; font-size: .72rem; line-height: 1.4rem; }
+.ui-chronologie { list-style: none; margin: 0; padding: 0 0 0 1.4rem; position: relative; display: grid; gap: .8rem; }
+.ui-chronologie::before { content: ""; position: absolute; left: .45rem; top: .5rem; bottom: .5rem; width: 2px; border-radius: 2px;
+  background: linear-gradient(var(--accent), #cfe3de); }
+.ui-chronologie li { position: relative; }
+.ui-jalon { position: absolute; left: -1.38rem; top: 1.2rem; width: .95rem; height: .95rem; border-radius: 50%; background: #fff;
+  border: 3px solid var(--accent); box-shadow: 0 0 0 4px var(--canvas); }
+.ui-jalon[data-rang=SECONDAIRE] { border-color: #8aa7a2; }

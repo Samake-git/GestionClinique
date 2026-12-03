@@ -14,6 +14,16 @@ import { MatTableModule } from '@angular/material/table';
 import { AuthService } from '../../service/auth.service';
 import { Patient } from '../../interfaces/patient.model';
 import { finalize } from 'rxjs';
+import { AbstractControl, ValidationErrors } from '@angular/forms';
+
+/** Une date de naissance ne peut être ni future ni antérieure à 130 ans. */
+function dateNonFuture(controle: AbstractControl): ValidationErrors | null {
+  if (!controle.value) return null;
+  const date = new Date(controle.value);
+  const limite = new Date();
+  limite.setFullYear(limite.getFullYear() - 130);
+  return isNaN(date.getTime()) || date > new Date() || date < limite ? {dateNaissance: true} : null;
+}
 
 @Component({
   selector: 'app-ajouter-patient',
@@ -42,9 +52,10 @@ export class AjouterPatientComponent {
   etape = 0;
   envoi = false;
   erreur = '';
+  readonly groupesSanguins = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
   private readonly champsEtapes = [
-    ['nom', 'prenom', 'sexe', 'age'],
-    ['phone', 'email', 'adresse'],
+    ['nom', 'prenom', 'sexe', 'dateNaissance', 'age'],
+    ['phone', 'email', 'adresse', 'contactUrgenceTelephone'],
     ['username', 'motDePasse'],
   ];
 
@@ -61,9 +72,53 @@ export class AjouterPatientComponent {
     this.initForm();
 
     if (this.isEditMode) {
-      this.patientForm.patchValue({ ...this.data, motDePasse: '' });
+      const patient = this.data as Patient;
+      const estimee = !!patient.dateNaissanceEstimee || !patient.dateNaissance;
+      this.patientForm.patchValue({
+        ...patient, motDePasse: '',
+        dateNaissanceEstimee: estimee,
+        dateNaissance: estimee ? '' : patient.dateNaissance,
+        age: estimee ? (patient.ageActuel ?? patient.age ?? null) : null,
+      });
       if (!this.auth.isUserAdmin()) this.patientForm.get('motDePasse')?.disable();
     }
+    this.appliquerModeNaissance();
+    this.patientForm.get('dateNaissanceEstimee')?.valueChanges.subscribe(() => this.appliquerModeNaissance());
+  }
+
+  get dateEstimee(): boolean {
+    return !!this.patientForm.get('dateNaissanceEstimee')?.value;
+  }
+
+  get aujourdhui(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  /** Âge affiché à côté de la date saisie : « 8 mois », « 34 ans ». */
+  get apercuAge(): string {
+    const valeur = this.patientForm.get('dateNaissance')?.value;
+    if (!valeur || this.dateEstimee) return '';
+    const naissance = new Date(valeur), maintenant = new Date();
+    if (isNaN(naissance.getTime()) || naissance > maintenant) return '';
+    let mois = (maintenant.getFullYear() - naissance.getFullYear()) * 12 + maintenant.getMonth() - naissance.getMonth();
+    if (maintenant.getDate() < naissance.getDate()) mois--;
+    if (mois < 1) return 'Nouveau-né';
+    return mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`;
+  }
+
+  /** Date exacte, ou âge approximatif quand la date de naissance est inconnue. */
+  private appliquerModeNaissance(): void {
+    const date = this.patientForm.get('dateNaissance')!;
+    const age = this.patientForm.get('age')!;
+    if (this.dateEstimee) {
+      date.clearValidators();
+      age.setValidators([Validators.required, Validators.min(0), Validators.max(130)]);
+    } else {
+      date.setValidators([Validators.required, dateNonFuture]);
+      age.clearValidators();
+    }
+    date.updateValueAndValidity({emitEvent: false});
+    age.updateValueAndValidity({emitEvent: false});
   }
 
   initForm(): void {
@@ -76,7 +131,14 @@ export class AjouterPatientComponent {
       phone: ['', Validators.required],
       sexe: ['', Validators.required],
       adresse: ['', Validators.required],
-      age: [null, [Validators.required, Validators.min(0), Validators.max(130)]],
+      dateNaissance: [''],
+      dateNaissanceEstimee: [false],
+      age: [null as number | null],
+      groupeSanguin: [''],
+      profession: ['', Validators.maxLength(120)],
+      contactUrgenceNom: ['', Validators.maxLength(120)],
+      contactUrgenceTelephone: ['', Validators.maxLength(30)],
+      contactUrgenceLien: ['', Validators.maxLength(60)],
       poids: [''],
       ethenie: [''],
       photos: [null]
@@ -124,6 +186,8 @@ export class AjouterPatientComponent {
     this.envoi = true;
     this.erreur = '';
     const patient = this.patientForm.value as Patient;
+    if (patient.dateNaissanceEstimee) patient.dateNaissance = null;
+    else patient.age = null as unknown as number;
 
       if (this.isEditMode) {
         patient.id = this.data.id; // Ajoutez l'ID pour la mise à jour
@@ -132,7 +196,7 @@ export class AjouterPatientComponent {
             this.dialogRef.close(true);
           },
           error => {
-            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : 'Modification impossible. Vérifiez les données et la connexion.';
+            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : error.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : 'Modification impossible. Vérifiez les données et la connexion.';
           }
         );
       } else {
@@ -141,7 +205,7 @@ export class AjouterPatientComponent {
             this.dialogRef.close(true);
           },
           error => {
-            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : 'Création impossible. Vérifiez les données et la connexion.';
+            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : error.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : 'Création impossible. Vérifiez les données et la connexion.';
           }
         );
       }
