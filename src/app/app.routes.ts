@@ -42,8 +42,6 @@ const staffRoutes: Routes = [
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
   {path: 'role', loadComponent: () => import('./roles/roles.component').then(module => module.RolesComponent), data: {access: 'ADMIN'}},
   {path: 'prescription-detail/:id', loadComponent: () => import('./prescription-detail/prescription-detail.component').then(module => module.PrescriptionDetailComponent), data: {access: ['PRESCRIPTIONS.READ']}},
-  {path: 'payer-ticket/:id', loadComponent: () => import('./ticketpayement/ticketpayement.component').then(module => module.TicketpayementComponent), data: {access: ['ACCUEIL.READ', 'CAISSE.READ']}},
-  {path: 'payer-analyse/:id', loadComponent: () => import('./analyse-payement/analyse-payement.component').then(module => module.AnalysePayementComponent), data: {access: ['LABORATOIRE.READ', 'CAISSE.READ']}},
   {path: 'recu/:id', loadComponent: () => import('./recupayement/recupayement.component').then(module => module.RecupayementComponent), data: {access: ['ACCUEIL.READ', 'CAISSE.READ']}},
   {path: 'recuAnalyse/:id', loadComponent: () => import('./recu-analyse/recu-analyse.component').then(module => module.RecuAnalyseComponent), data: {access: ['LABORATOIRE.READ', 'CAISSE.READ']}},
   {path: 'rendezvous/:id', loadComponent: () => import('./rendez-vous/rendez-vous.component').then(module => module.RendezVousComponent), data: {access: ['RENDEZ_VOUS.READ']}},

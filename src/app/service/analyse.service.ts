@@ -20,7 +20,6 @@ export class AnalyseService {
 
   private apiUrl1 = '/api/medecin/analyses';
 
-  private apiUrl2 = '/api/receptionniste/analyse';
 
  
 
@@ -82,11 +81,6 @@ export class AnalyseService {
   getTotalAnalyses(): Observable<number> {
     return this.http.get<number>(`${this.apiUrl}/total`, { headers: this.getAuthHeaders() });
   }
-
-    // Nouvelle méthode pour payer une analyse
-    payerAnalyse(analyseId: number): Observable<any> {
-      return this.http.post<any>(`${this.apiUrl2}/payer/${analyseId}`, {}, { headers: this.getAuthHeaders() });
-    }
 
 }
 

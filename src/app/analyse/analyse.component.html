@@ -1,6 +1,6 @@
 <main class="ui-page">
   <header class="ui-heading">
-    <div><h1>Analyses</h1><p>Enregistrez les analyses réalisées et suivez leur paiement.</p></div>
+    <div><h1>Analyses</h1><p>Enregistrez les analyses réalisées. L’encaissement se fait à la caisse, sur la facture de la visite.</p></div>
     @if (peutCreer) {
       <button class="ui-button primary" type="button" (click)="ouvrir(null)">
         <mat-icon aria-hidden="true">add</mat-icon> Nouvelle analyse</button>
@@ -39,9 +39,6 @@
                   @else { <span class="ui-tag warning">{{ a.typeAnalyse.prix | number:'1.0-0' }} FCFA à payer</span> }
                 </td>
                 <td><div class="table-actions">
-                  @if (authService.hasPermission('CAISSE.READ') && authService.hasPermission('CAISSE.CREATE') && !a.estPaye) {
-                    <button class="ui-button" type="button" (click)="payementAnalyse(a)" [disabled]="!!encaissement"><mat-icon aria-hidden="true">payments</mat-icon> Encaisser</button>
-                  }
                   @if (authService.hasPermission('CAISSE.READ') && a.estPaye) {
                     <button class="ui-button ui-icone" type="button" title="Imprimer le reçu" (click)="imprimerRecu(a)"
                             [attr.aria-label]="'Imprimer le reçu de l’analyse nº ' + a.id"><mat-icon aria-hidden="true">print</mat-icon></button>

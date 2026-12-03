@@ -11,7 +11,7 @@ import { PageResultat } from '../shared/table-pages.component';
 export class TicketService {
   private baseUrl = '/api/receptionniste/ticket';
   private baseUrl1 =  '/api/medecin/ticket';
-  private baseUrl2 ='/api/receptionniste/payement/somme';
+  private baseUrl2 ='/api/tableau-de-bord/caisse/total';
 
 
   constructor(private http: HttpClient) {}
@@ -82,11 +82,6 @@ export class TicketService {
 
   getTicketsByCreationDate(): Observable<Record<string, number>> {
     return this.http.get<Record<string, number>>(`${this.baseUrl}/par-date-creation`, {headers: this.getAuthHeaders()});
-  }
-
-   // Nouvelle méthode pour payer un ticket
-   payerTicket(ticketId: number): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/payer/${ticketId}`, {}, { headers: this.getAuthHeaders() });
   }
 
   // Nouvelle méthode pour obtenir un ticket par ID
