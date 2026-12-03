@@ -49,7 +49,8 @@ export class PlateformeComponent implements OnInit {
   private http = inject(HttpClient);
   structures: Structure[] = [];
   modules = [{code: 'ACCUEIL', nom: 'Accueil et caisse'}, {code: 'CONSULTATIONS', nom: 'Consultations'},
-    {code: 'LABORATOIRE', nom: 'Laboratoire'}, {code: 'PHARMACIE', nom: 'Pharmacie'}, {code: 'RENDEZ_VOUS', nom: 'Rendez-vous'}];
+    {code: 'LABORATOIRE', nom: 'Laboratoire'}, {code: 'PHARMACIE', nom: 'Pharmacie'}, {code: 'RENDEZ_VOUS', nom: 'Rendez-vous'},
+    {code: 'HOSPITALISATION', nom: 'Hospitalisation'}];
   tarifs: Record<string, number | null> = {};
   message = ''; busy = false; creation = false; nom = ''; email = ''; password = '';
   ngOnInit(): void { this.charger(); this.chargerTarifs(); }
