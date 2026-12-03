@@ -1,0 +1,265 @@
+<main class="ui-page hospitalisation">
+  <header class="ui-heading">
+    <div><h1>Hospitalisation</h1><p>Plan des lits en temps réel, admissions, séjours et sorties.</p></div>
+    @if (peutAdmettre && onglet !== 'configuration') {
+      <button class="ui-button primary" type="button" (click)="ouvrirAdmission()" [disabled]="!litsLibres.length">
+        <mat-icon aria-hidden="true">person_add</mat-icon> Admettre un patient</button>
+    }
+    @if (peutGerer && onglet === 'configuration') {
+      <button class="ui-button primary" type="button" (click)="ouvrirUnite()">
+        <mat-icon aria-hidden="true">add_business</mat-icon> Nouveau service</button>
+    }
+  </header>
+
+  <nav class="ui-onglets onglets" aria-label="Espace hospitalisation">
+    <button type="button" [class.actif]="onglet === 'plan'" [attr.aria-pressed]="onglet === 'plan'" (click)="changerOnglet('plan')">
+      <mat-icon aria-hidden="true">bed</mat-icon> Plan des lits</button>
+    <button type="button" [class.actif]="onglet === 'sejours'" [attr.aria-pressed]="onglet === 'sejours'" (click)="changerOnglet('sejours')">
+      <mat-icon aria-hidden="true">assignment</mat-icon> Séjours
+      @if (plan?.compteurs?.occupes) { <em>{{ plan?.compteurs?.occupes }}</em> }</button>
+    @if (peutGerer) {
+      <button type="button" [class.actif]="onglet === 'configuration'" [attr.aria-pressed]="onglet === 'configuration'"
+              (click)="changerOnglet('configuration')"><mat-icon aria-hidden="true">tune</mat-icon> Services et chambres</button>
+    }
+  </nav>
+
+  @if (erreur && !admissionOuverte && !modaleUnite && !modaleChambre) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+  @if (onglet === 'plan') {
+    @if (!plan) {
+      <div class="ui-squelette" aria-hidden="true"><div style="height: 6rem"></div><div style="height: 16rem"></div></div>
+    } @else {
+      <section class="compteurs" aria-label="Occupation des lits">
+        <div class="jauge">
+          <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" class="fond"/>
+            <circle cx="18" cy="18" r="15.9" class="valeur" [attr.stroke-dasharray]="plan.compteurs.tauxOccupation + ' 100'"/></svg>
+          <span><strong>{{ plan.compteurs.tauxOccupation }} %</strong><small>occupation</small></span>
+        </div>
+        <div class="compteur libre"><strong>{{ plan.compteurs.libres }}</strong><span>Libres</span></div>
+        <div class="compteur occupe"><strong>{{ plan.compteurs.occupes }}</strong><span>Occupés</span></div>
+        <div class="compteur nettoyage"><strong>{{ plan.compteurs.nettoyage }}</strong><span>À nettoyer</span></div>
+        <div class="compteur hors"><strong>{{ plan.compteurs.horsService }}</strong><span>Hors service</span></div>
+      </section>
+
+      @if (!unitesVisibles.length && filtreUnite === null) {
+        <div class="ui-etat-vide">
+          <mat-icon aria-hidden="true">bed</mat-icon>
+          <h3>Aucun lit configuré</h3>
+          <p>{{ peutGerer ? 'Créez vos services, puis leurs chambres et leurs lits dans « Services et chambres ».'
+            : 'Demandez à l’administrateur de configurer les services et les chambres.' }}</p>
+          @if (peutGerer) { <button class="ui-button primary" type="button" (click)="changerOnglet('configuration')">Configurer</button> }
+        </div>
+      } @else {
+        <div class="filtres" role="group" aria-label="Filtrer par service">
+          <button type="button" class="ui-tag" [class.neutral]="filtreUnite !== null" (click)="filtreUnite = null">Tous les services</button>
+          @for (u of plan.unites; track u.id) {
+            @if (u.actif) {
+              <button type="button" class="ui-tag" [class.neutral]="filtreUnite !== u.id" (click)="filtreUnite = u.id">{{ u.nom }}</button>
+            }
+          }
+        </div>
+        <ul class="legende" aria-label="Légende">
+          @for (e of etatsListe; track e[0]) {
+            <li><span class="pastille-etat" [attr.data-etat]="e[0]"></span>{{ e[1] }}</li>
+          }
+        </ul>
+        @for (unite of unitesVisibles; track unite.id) {
+          <section class="unite" [attr.aria-label]="unite.nom">
+            <header class="unite-tete">
+              <h2>{{ unite.nom }}</h2>
+              <span class="ui-tag neutral">{{ litsOccupes(unite) }} / {{ litsTotal(unite) }} lits occupés</span>
+            </header>
+            <div class="chambres">
+              @for (chambre of unite.chambres; track chambre.id) {
+                @if (chambre.actif) {
+                  <article class="chambre">
+                    <header>
+                      <strong>Chambre {{ chambre.numero }}</strong>
+                      <small>{{ categories[chambre.categorie] }} · {{ fcfa(chambre.tarifNuitee) }} / nuit</small>
+                    </header>
+                    <div class="lits">
+                      @for (lit of chambre.lits; track lit.id) {
+                        <div class="lit-carte">
+                        <button type="button" class="lit" [attr.data-etat]="lit.etat" (click)="ouvrirLit(lit, chambre)"
+                                [attr.aria-label]="'Lit ' + lit.numero + ', ' + etats[lit.etat] + (lit.occupant ? ', ' + lit.occupant.patient : '')">
+                          <span class="lit-tete"><mat-icon aria-hidden="true">{{ lit.etat === 'OCCUPE' ? 'hotel' : lit.etat === 'NETTOYAGE'
+                            ? 'cleaning_services' : lit.etat === 'HORS_SERVICE' ? 'block' : 'bed' }}</mat-icon> Lit {{ lit.numero }}</span>
+                          @if (lit.occupant; as o) {
+                            <span class="occupant"><span class="avatar" aria-hidden="true">{{ initiales(o.patient) }}</span>
+                              <span><strong>{{ o.patient }}</strong><small>J{{ jours(o.entreeLe) }}{{ o.numeroDossier ? ' · ' + o.numeroDossier : '' }}</small></span></span>
+                          } @else {
+                            <span class="etat">{{ etats[lit.etat] }}</span>
+                            @if (lit.etat === 'LIBRE' && peutAdmettre) { <span class="action">Admettre</span> }
+                            @if (lit.etat !== 'LIBRE' && peutModifier) { <span class="action">{{ lit.etat === 'NETTOYAGE' ? 'Marquer propre' : 'Remettre en service' }}</span> }
+                          }
+                        </button>
+                        @if (lit.etat === 'LIBRE' && peutModifier) {
+                          <button type="button" class="btn-hors" [title]="'Mettre le lit ' + lit.numero + ' hors service'"
+                                  [attr.aria-label]="'Mettre le lit ' + lit.numero + ' hors service'" (click)="mettreHorsService(lit, $event)">
+                            <mat-icon aria-hidden="true">build</mat-icon></button>
+                        }
+                        </div>
+                      } @empty { <p class="vide">Aucun lit dans cette chambre.</p> }
+                    </div>
+                  </article>
+                }
+              } @empty { <p class="vide">Aucune chambre dans ce service.</p> }
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+
+  @if (onglet === 'sejours') {
+    <section class="ui-panel" aria-label="Séjours">
+      <form class="ui-toolbar" (ngSubmit)="chargerSejours(0, recherche.trim())">
+        <div class="bascule" role="group" aria-label="Statut des séjours">
+          <button type="button" class="ui-button" [class.primary]="enCours" (click)="basculer(true)">En cours</button>
+          <button type="button" class="ui-button" [class.primary]="!enCours" (click)="basculer(false)">Terminés</button>
+        </div>
+        <label class="ui-field">Rechercher un patient
+          <input name="recherche" type="search" [(ngModel)]="recherche" maxlength="120" placeholder="Nom ou nº de dossier"></label>
+        <button class="ui-button" type="submit" [disabled]="chargementSejours"><mat-icon aria-hidden="true">search</mat-icon> Rechercher</button>
+      </form>
+      @if (chargementSejours && !sejours.length) { <p role="status">Chargement des séjours…</p> }
+      @if (!chargementSejours && !sejours.length) { <p class="vide">Aucun séjour {{ enCours ? 'en cours' : 'terminé' }}.</p> }
+      @if (sejours.length) {
+        <div class="data-table-scroll" tabindex="0" role="region" aria-label="Liste des séjours">
+          <table>
+            <thead><tr><th scope="col">Patient</th><th scope="col">Lit</th><th scope="col">Motif</th>
+              <th scope="col">{{ enCours ? 'Entrée' : 'Sortie' }}</th><th scope="col">Durée</th><th scope="col"><span class="sr-only">Ouvrir</span></th></tr></thead>
+            <tbody>
+              @for (s of sejours; track s.id) {
+                <tr>
+                  <td><span class="table-person">{{ s.patient }}</span><span class="table-secondary">{{ s.numeroDossier || 'Sans nº de dossier' }}</span></td>
+                  <td>{{ s.unite }}<span class="table-secondary">Ch. {{ s.chambre }} · lit {{ s.lit }}</span></td>
+                  <td class="motif">{{ s.motif }}</td>
+                  <td>@if (enCours) { {{ s.entreeLe | date:'dd/MM/yyyy HH:mm' }} }
+                    @else { {{ s.sortieLe | date:'dd/MM/yyyy HH:mm' }}<span class="table-secondary">{{ s.modeSortie ? sorties[s.modeSortie] : '' }}</span> }</td>
+                  <td>{{ s.jours }} j</td>
+                  <td><a class="ui-button" [routerLink]="['/hospitalisation/sejours', s.id]">Ouvrir</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (page > 0 || suite) {
+        <app-server-pages [page]="page" [count]="sejours.length" [hasNext]="suite" [busy]="chargementSejours"
+          label="Séjours" (navigate)="chargerSejours($event)" />
+      }
+    </section>
+  }
+
+  @if (onglet === 'configuration' && plan) {
+    @if (!plan.unites.length) {
+      <div class="ui-etat-vide">
+        <mat-icon aria-hidden="true">add_business</mat-icon>
+        <h3>Commencez par un service</h3>
+        <p>Par exemple « Médecine », « Pédiatrie » ou « Maternité ». Vous y ajouterez ensuite les chambres, leur tarif de nuitée et leurs lits.</p>
+        <button class="ui-button primary" type="button" (click)="ouvrirUnite()">Créer un service</button>
+      </div>
+    }
+    @for (unite of plan.unites; track unite.id) {
+      <section class="ui-panel config" [class.inactif]="!unite.actif" [attr.aria-label]="unite.nom">
+        <header class="unite-tete">
+          <div><h2>{{ unite.nom }} @if (!unite.actif) { <span class="ui-tag neutral">Fermé</span> }</h2>
+            @if (unite.description) { <p class="vide">{{ unite.description }}</p> }</div>
+          <span class="actions">
+            <button class="ui-button" type="button" (click)="ouvrirUnite(unite)"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button>
+            <button class="ui-button primary" type="button" (click)="ouvrirChambre(unite)" [disabled]="!unite.actif">
+              <mat-icon aria-hidden="true">add</mat-icon> Chambre</button>
+          </span>
+        </header>
+        <div class="data-table-scroll" role="region" [attr.aria-label]="'Chambres de ' + unite.nom" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Chambre</th><th scope="col">Catégorie</th><th scope="col">Nuitée</th><th scope="col">Lits</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              @for (c of unite.chambres; track c.id) {
+                <tr [class.inactif]="!c.actif">
+                  <td><strong>{{ c.numero }}</strong> @if (!c.actif) { <span class="ui-tag neutral">Fermée</span> }</td>
+                  <td>{{ categories[c.categorie] }}</td>
+                  <td>{{ fcfa(c.tarifNuitee) }}</td>
+                  <td>{{ litsActifs(c) }} en service / {{ c.lits.length }}</td>
+                  <td class="actions">
+                    <button class="ui-button" type="button" (click)="ajouterLit(c)" [disabled]="occupe || !c.actif">
+                      <mat-icon aria-hidden="true">add</mat-icon> Lit</button>
+                    <button class="ui-button" type="button" (click)="ouvrirChambre(unite, c)"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                  </td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="vide">Aucune chambre.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</main>
+
+<app-modale [ouverte]="admissionOuverte" titre="Admettre un patient" icone="person_add" largeur="38rem"
+  sousTitre="Le lit passe à « occupé » et la première nuitée est due dès l’entrée." [occupee]="occupe" (fermee)="fermerAdmission()">
+  <form id="form-admission" class="ui-grille" (ngSubmit)="admettre()" #admissionForm="ngForm">
+    <app-choix-patient class="large" libelle="Patient à hospitaliser" [patient]="patient" (patientChange)="patient = $event" />
+    <label class="ui-field large">Lit
+      <select name="lit" [(ngModel)]="litAdmission" required>
+        <option [ngValue]="null">Choisir un lit libre</option>
+        @for (l of litsLibres; track l.id) { <option [ngValue]="l.id">{{ l.libelle }} · {{ fcfa(l.tarif) }} / nuit</option> }
+      </select></label>
+    <label class="ui-field large">Motif d’hospitalisation
+      <textarea name="motif" [(ngModel)]="motif" maxlength="300" rows="2" required placeholder="Ex. Paludisme grave, surveillance post-opératoire"></textarea></label>
+    <label class="ui-field">Médecin référent <small class="aide">· facultatif</small>
+      <input name="medecin" [(ngModel)]="medecin" maxlength="160" placeholder="Dr …"></label>
+    <label class="ui-field">Sortie prévue <small class="aide">· facultatif</small>
+      <input name="sortiePrevue" type="date" [(ngModel)]="sortiePrevue" [min]="aujourdhui"></label>
+  </form>
+  @if (erreur && admissionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerAdmission()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-admission" [disabled]="occupe || !patient || !litAdmission || !motif.trim()">
+      {{ occupe ? 'Admission…' : 'Admettre' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modaleUnite" [titre]="uniteEditee ? 'Modifier le service' : 'Nouveau service'" icone="add_business" largeur="32rem"
+  [occupee]="occupe" (fermee)="modaleUnite = occupe">
+  <form id="form-unite" class="ui-grille" (ngSubmit)="enregistrerUnite()">
+    <label class="ui-field large">Nom du service <input name="nom" [(ngModel)]="ficheUnite.nom" maxlength="80" required placeholder="Ex. Pédiatrie"></label>
+    <label class="ui-field large">Description <small class="aide">· facultatif</small>
+      <input name="description" [(ngModel)]="ficheUnite.description" maxlength="200"></label>
+    @if (uniteEditee) {
+      <label class="case large"><input type="checkbox" name="actif" [(ngModel)]="ficheUnite.actif"> Service ouvert aux admissions</label>
+    }
+  </form>
+  @if (erreur && modaleUnite) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="modaleUnite = false" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-unite" [disabled]="occupe || !ficheUnite.nom.trim()">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modaleChambre" [titre]="chambreEditee ? 'Modifier la chambre' : 'Nouvelle chambre'" icone="meeting_room" largeur="34rem"
+  [sousTitre]="uniteChambre?.nom || ''" [occupee]="occupe" (fermee)="modaleChambre = occupe">
+  <form id="form-chambre" class="ui-grille" (ngSubmit)="enregistrerChambre()">
+    <label class="ui-field">Numéro <input name="numero" [(ngModel)]="ficheChambre.numero" maxlength="30" required placeholder="Ex. 101"></label>
+    <label class="ui-field">Catégorie
+      <select name="categorie" [(ngModel)]="ficheChambre.categorie">
+        @for (c of categoriesListe; track c[0]) { <option [ngValue]="c[0]">{{ c[1] }}</option> }
+      </select></label>
+    <label class="ui-field">Tarif de la nuitée (FCFA)
+      <input name="tarif" type="number" inputmode="numeric" [(ngModel)]="ficheChambre.tarifNuitee" min="0" required></label>
+    @if (!chambreEditee) {
+      <label class="ui-field">Nombre de lits <input name="lits" type="number" [(ngModel)]="ficheChambre.nombreLits" min="0" max="40" required></label>
+    } @else {
+      <label class="case large"><input type="checkbox" name="actif" [(ngModel)]="ficheChambre.actif"> Chambre en service</label>
+      <p class="aide large">Un nouveau tarif s’applique aux prochains placements ; les patients déjà installés gardent leur tarif.</p>
+    }
+  </form>
+  @if (erreur && modaleChambre) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="modaleChambre = false" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-chambre"
+            [disabled]="occupe || !ficheChambre.numero.trim() || ficheChambre.tarifNuitee === null">Enregistrer</button>
+  </ng-container>
+</app-modale>

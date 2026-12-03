@@ -1,6 +1,6 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE';
-type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION';
+type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER';
 
 export type Permission = `${Service}.${Action}`;
 
@@ -15,6 +15,7 @@ export const permissionServiceLabels: Record<string, string> = {
   TRIAGE: 'Triage et soins infirmiers',
   DOSSIER: 'Dossier médical (allergies, antécédents, diagnostics)',
   PHARMACIE: 'Pharmacie et stock',
+  HOSPITALISATION: 'Hospitalisation et lits',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -29,6 +30,9 @@ export const permissionActionLabels: Record<string, string> = {
   'PHARMACIE.CREATE': 'Délivrer sur ordonnance',
   'PHARMACIE.UPDATE': 'Annuler une erreur de délivrance',
   'PHARMACIE.STOCK': 'Réceptionner des lots',
+  'HOSPITALISATION.CREATE': 'Admettre un patient',
+  'HOSPITALISATION.UPDATE': 'Transférer, faire sortir, facturer des actes, gérer l’état des lits',
+  'HOSPITALISATION.GERER': 'Configurer les services, chambres, tarifs et lits',
   'DOSSIER.CREATE': 'Ajouter allergies, antécédents et diagnostics',
   'DOSSIER.UPDATE': 'Retirer, confirmer ou annuler une entrée',
 };

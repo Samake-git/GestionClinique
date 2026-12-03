@@ -20,6 +20,7 @@ export const staffNavigation = [
   {path: 'analyse', label: 'Analyses', icon: 'science', access: ['LABORATOIRE.READ']},
   {path: 'laboratoire', label: 'Demandes du laboratoire', icon: 'biotech', access: ['LABORATOIRE.READ']},
   {path: 'pharmacie', label: 'Pharmacie et stock', icon: 'medication', access: ['PHARMACIE.READ']},
+  {path: 'hospitalisation', label: 'Hospitalisation et lits', icon: 'bed', access: ['HOSPITALISATION.READ']},
   {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: ['LABORATOIRE.READ']},
   {path: 'emplois', label: 'Rendez-vous et planning', icon: 'calendar_today', access: ['RENDEZ_VOUS.READ']},
   {path: 'motifconsultation', label: 'Motifs de consultation', icon: 'assignment', access: ['ACCUEIL.READ']},
