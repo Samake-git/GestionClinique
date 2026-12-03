@@ -1,6 +1,6 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES';
-type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS';
+type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE';
 
 export type Permission = `${Service}.${Action}`;
 
@@ -12,11 +12,12 @@ export const permissionServiceLabels: Record<string, string> = {
   LABORATOIRE: 'Laboratoire',
   RENDEZ_VOUS: 'Rendez-vous et planning',
   CAISSE: 'Caisse',
-  TRIAGE: 'Triage et soins infirmiers',
+  TRIAGE: 'Triage (constantes d’accueil)',
   DOSSIER: 'Dossier médical (allergies, antécédents, diagnostics)',
   PHARMACIE: 'Pharmacie et stock',
   HOSPITALISATION: 'Hospitalisation et lits',
   ASSURANCES: 'Assurances et tiers payant',
+  SOINS: 'Soins infirmiers',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -36,6 +37,8 @@ export const permissionActionLabels: Record<string, string> = {
   'HOSPITALISATION.GERER': 'Configurer les services, chambres, tarifs et lits',
   'ASSURANCES.CREATE': 'Enregistrer les couvertures et appliquer le tiers payant',
   'ASSURANCES.GERER': 'Gérer organismes, conventions et bordereaux',
+  'SOINS.CREATE': 'Enregistrer les prises, constantes et transmissions',
+  'SOINS.PRESCRIRE': 'Établir et arrêter le plan de traitement',
   'DOSSIER.CREATE': 'Ajouter allergies, antécédents et diagnostics',
   'DOSSIER.UPDATE': 'Retirer, confirmer ou annuler une entrée',
 };

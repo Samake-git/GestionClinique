@@ -19,6 +19,9 @@
         @if (auth.hasPermission('DOSSIER.READ')) {
           <a class="ui-button" [routerLink]="['/dossier', sejour.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
         }
+        @if (auth.hasPermission('SOINS.READ')) {
+          <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id]"><mat-icon aria-hidden="true">vaccines</mat-icon> Fiche de soins</a>
+        }
         @if (peutModifier) {
           <button class="ui-button" type="button" (click)="ouvrir('transfert')"><mat-icon aria-hidden="true">swap_horiz</mat-icon> Transférer</button>
           <button class="ui-button primary" type="button" (click)="ouvrir('sortie')"><mat-icon aria-hidden="true">logout</mat-icon> Sortie</button>

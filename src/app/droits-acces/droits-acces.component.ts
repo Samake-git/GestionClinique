@@ -15,6 +15,7 @@ const libellesRoles: Record<string, string> = {
   RECEPTIONNISTE: 'Réception',
   MEDECIN: 'Médecin',
   LABORANTIN: 'Laborantin',
+  INFIRMIER: 'Infirmier',
 };
 
 @Component({

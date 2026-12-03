@@ -26,7 +26,7 @@ export class AppComponent {
   readonly groups = [
     {label: 'Vue d’ensemble', paths: ['dashboard']},
     {label: 'Parcours patient', paths: ['tickets', 'patient', 'consultation', 'prescription', 'emplois']},
-    {label: 'Services', paths: ['laboratoire', 'analyse', 'resultatExamen', 'pharmacie', 'hospitalisation', 'caisse', 'assurances']},
+    {label: 'Services', paths: ['laboratoire', 'analyse', 'resultatExamen', 'pharmacie', 'hospitalisation', 'soins', 'caisse', 'assurances']},
     {label: 'Administration', paths: ['plateforme', 'plateforme/facturation', 'abonnement', 'structure', 'utilisateurs', 'droits-acces', 'departement', 'motifconsultation', 'categorie', 'typeAnalyse']},
   ].map(group => ({label: group.label, items: group.paths.map(path => staffNavigation.find(item => item.path === path)!)}));
 

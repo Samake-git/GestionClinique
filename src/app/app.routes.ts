@@ -22,6 +22,7 @@ const menuComponents = {
   pharmacie: () => import('./pharmacie/pharmacie.component').then(module => module.PharmacieComponent),
   hospitalisation: () => import('./hospitalisation/hospitalisation.component').then(module => module.HospitalisationComponent),
   assurances: () => import('./assurances/assurances.component').then(module => module.AssurancesComponent),
+  soins: () => import('./soins/soins.component').then(module => module.SoinsComponent),
   categorie: () => import('./categorie-analyse/categorie-analyse.component').then(module => module.CategorieAnalyseComponent),
   resultatExamen: () => import('./resultat-examen/resultat-examen.component').then(module => module.ResultatExamenComponent),
   emplois: () => import('./emplois-du-temps/emplois-du-temps.component').then(module => module.EmploisDuTempsComponent),
@@ -42,6 +43,7 @@ const staffRoutes: Routes = [
   {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
     .then(module => module.RapportLaboratoireComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
+  {path: 'soins/sejours/:id', loadComponent: () => import('./soins/fiche-soins.component').then(module => module.FicheSoinsComponent), data: {access: ['SOINS.READ']}},
   {path: 'hospitalisation/sejours/:id', loadComponent: () => import('./hospitalisation/sejour.component').then(module => module.SejourComponent), data: {access: ['HOSPITALISATION.READ']}},
   {path: 'dossier/:patientId', loadComponent: () => import('./dossier/dossier-patient.component').then(module => module.DossierPatientComponent), data: {access: ['DOSSIER.READ']}},
   {path: 'role', loadComponent: () => import('./roles/roles.component').then(module => module.RolesComponent), data: {access: 'ADMIN'}},
