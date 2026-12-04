@@ -80,3 +80,8 @@ td small { display: block; color: var(--muted); }
 .delai-fiche { color: var(--muted); font-size: .9rem; }
 .delai-fiche.retard { color: #b91c1c; font-weight: 600; }
 .renseignements mat-icon, .delai-fiche mat-icon { flex: none; font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+.appareil-saisie { display: grid; gap: .35rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #f8fbfa; }
+.appareil-bloque, .appareil-alerte { display: flex; gap: .35rem; align-items: flex-start; margin: 0; font-size: .84rem; }
+.appareil-bloque { color: #8f1d2c; }
+.appareil-alerte { color: #754800; }
+.appareil-bloque mat-icon, .appareil-alerte mat-icon { flex: none; font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }

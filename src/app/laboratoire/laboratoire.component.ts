@@ -15,6 +15,7 @@ import {
   libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation,
 } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
+import { AppareilDisponible, etatsControle, QualiteLaboService } from '../service/qualite-labo.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 
 @Component({
@@ -28,6 +29,10 @@ export class LaboratoireComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly labo = inject(LaboratoireService);
   private readonly types = inject(TypeAnalyseService);
+  private readonly qualite = inject(QualiteLaboService);
+  readonly etatsControle = etatsControle;
+  appareilsSaisie: AppareilDisponible[] = [];
+  appareilSaisie: number | null = null;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -223,7 +228,7 @@ export class LaboratoireComponent implements OnInit {
     const options: Record<ActionLabo, object> = {
       prelever: {code: this.codeEchantillon, nature: this.natureEchantillon},
       reception: {accepte: this.action !== 'refuser', motif: this.texte},
-      saisir: {mesures: this.mesures},
+      saisir: {mesures: this.mesures, appareilId: this.appareilSaisie},
       annuler: {texte: this.texte},
       retour: {motif: this.texte, saisiLe: this.saisieExaminee},
       valider: {saisiLe: this.saisieExaminee, communication: this.communication, conclusion: this.conclusion},
@@ -255,14 +260,22 @@ export class LaboratoireComponent implements OnInit {
     this.erreurSaisie = '';
     this.contexteSaisie = null;
     this.anteriorites.clear();
+    this.appareilsSaisie = [];
+    this.appareilSaisie = null;
     this.saisieEnChargement = true;
     forkJoin({
+      appareils: action === 'saisir' ? this.qualite.disponibles(fiche.typeId).pipe(catchError(() => of([]))) : of([]),
       references: this.labo.references(fiche.typeId),
       contexte: this.labo.contexte(fiche.id).pipe(catchError(() => of(null))),
       publication: action === 'rectifier' && fiche.versionRapport ? this.labo.rapport(fiche.id, fiche.versionRapport) : of(null),
     }).pipe(finalize(() => this.saisieEnChargement = false)).subscribe({
-      next: ({references, contexte, publication}) => {
+      next: ({appareils, references, contexte, publication}) => {
         if (this.selection?.id !== fiche.id || this.action !== action) return;
+        // Appareil proposé : celui déjà utilisé, sinon le premier disponible dont le contrôle est conforme.
+        this.appareilsSaisie = appareils;
+        const libres = appareils.filter(a => !a.bloque);
+        this.appareilSaisie = libres.find(a => a.id === fiche.appareilId)?.id
+          ?? (libres.find(a => a.etatControle === 'CONFORME' || a.etatControle === 'ALERTE') ?? libres[0])?.id ?? null;
         this.conclusion = publication?.rapport.conclusion ?? '';
         this.contexteSaisie = contexte;
         this.anteriorites = new Map((contexte?.anteriorites ?? []).map(a => [this.cle({parametre: a.parametre} as ReferenceLaboratoire), a]));

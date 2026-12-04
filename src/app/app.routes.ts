@@ -41,6 +41,8 @@ const staffRoutes: Routes = [
   {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
   {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')
     .then(module => module.SuivisCritiquesComponent), data: {access: ['LABORATOIRE.READ']}},
+  {path: 'laboratoire/qualite', loadComponent: () => import('./laboratoire/qualite-labo.component')
+    .then(module => module.QualiteLaboComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/etiquettes', loadComponent: () => import('./laboratoire/etiquettes.component')
     .then(module => module.EtiquettesComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/comptes-rendus/:consultationId', loadComponent: () => import('./laboratoire/compte-rendu.component')

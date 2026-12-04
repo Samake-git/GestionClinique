@@ -242,6 +242,8 @@ export interface DemandeAnalyse {
   bilan?: string | null;
   renseignements?: string | null;
   echantillonAttendu?: string | null;
+  appareilId?: number | null;
+  appareil?: string | null;
 }
 
 @Injectable({providedIn: 'root'})

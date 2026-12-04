@@ -1,0 +1,402 @@
+<main class="ui-page qualite">
+  <header class="ui-heading">
+    <div><h1>Contrôle de qualité et appareils</h1>
+      <p>Passez les contrôles internes avant les séries patients, suivez les règles de Westgard et l’état de chaque automate.</p></div>
+    <div class="table-actions">
+      <a class="ui-button" routerLink="/laboratoire"><mat-icon aria-hidden="true">arrow_back</mat-icon> Laboratoire</a>
+      @if (peutGerer) {
+        @if (onglet === 'appareils') {
+          <button type="button" class="ui-button primary" (click)="nouvelAppareil()"><mat-icon aria-hidden="true">add</mat-icon> Nouvel appareil</button>
+        } @else {
+          <button type="button" class="ui-button primary" (click)="nouveauControle()" [disabled]="!appareilsActifs.length">
+            <mat-icon aria-hidden="true">add</mat-icon> Nouveau contrôle</button>
+        }
+      }
+    </div>
+  </header>
+
+  <section class="tuiles" aria-label="Situation du jour">
+    <div class="tuile" [class.attention]="aPasser"><strong>{{ aPasser }}</strong><span>contrôle(s) à passer aujourd’hui</span></div>
+    <div class="tuile" [class.danger]="rejetes"><strong>{{ rejetes }}</strong><span>contrôle(s) rejeté(s) · résultats bloqués</span></div>
+    <div class="tuile" [class.attention]="actionsAttendues"><strong>{{ actionsAttendues }}</strong><span>action(s) corrective(s) à documenter</span></div>
+    <div class="tuile" [class.danger]="arretes"><strong>{{ arretes }}</strong><span>appareil(s) en panne ou en maintenance</span></div>
+    <div class="tuile" [class.attention]="echeancesDepassees"><strong>{{ echeancesDepassees }}</strong><span>maintenance ou étalonnage en retard</span></div>
+    <div class="tuile" [class.attention]="lotsAPrevoir"><strong>{{ lotsAPrevoir }}</strong><span>lot(s) périmé(s) ou périmant sous 30 jours</span></div>
+  </section>
+
+  <nav class="ui-onglets" role="tablist" aria-label="Qualité du laboratoire">
+    <button type="button" role="tab" [class.actif]="onglet === 'controles'" [attr.aria-selected]="onglet === 'controles'" (click)="onglet = 'controles'">
+      <mat-icon aria-hidden="true">insights</mat-icon> Contrôles internes <em>{{ actifs.length }}</em></button>
+    <button type="button" role="tab" [class.actif]="onglet === 'appareils'" [attr.aria-selected]="onglet === 'appareils'" (click)="onglet = 'appareils'">
+      <mat-icon aria-hidden="true">biotech</mat-icon> Appareils <em>{{ appareils.length }}</em></button>
+  </nav>
+
+  @if (message) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ message }}</p> }
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (chargement) { <p role="status">Chargement…</p> }
+
+  @if (onglet === 'controles') {
+    <section class="ui-panel" aria-label="Contrôles internes">
+      <div class="entete-section">
+        <p class="muted">Un contrôle rejeté (1-3s, 2-2s, R-4s, 4-1s, 10x) bloque la saisie et la validation des résultats de cet examen sur
+          l’appareil, jusqu’à un nouveau passage conforme.</p>
+        <label class="case"><input type="checkbox" [(ngModel)]="afficherInactifs"> Afficher les lots retirés</label>
+      </div>
+      @for (g of groupes; track g.appareil) {
+        <h2 class="groupe"><mat-icon aria-hidden="true">biotech</mat-icon> {{ g.appareil }}
+          @if (g.statut && g.statut !== 'EN_SERVICE') { <span class="ui-tag danger">{{ statutsAppareil[g.statut] }}</span> }</h2>
+        <div class="data-table-scroll" tabindex="0" role="region" [attr.aria-label]="'Contrôles de ' + g.appareil">
+          <table class="controles">
+            <thead><tr><th scope="col">Examen · paramètre</th><th scope="col">Niveau · lot</th><th scope="col">Cible ± ET</th>
+              <th scope="col">Dernier passage</th><th scope="col">État</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              @for (c of g.controles; track c.id) {
+                <tr [class.inactif]="!c.actif">
+                  <th scope="row">{{ c.parametre }}<small>{{ c.examen }}</small></th>
+                  <td>{{ c.niveau }}<small>Lot {{ c.lot }}@if (c.peremption) { · exp. {{ c.peremption | date:'dd/MM/yyyy' }} }
+                    @if (c.perime) { <span class="ui-tag danger">Périmé</span> } @else if (c.peremptionProche) { <span class="ui-tag warning">Bientôt périmé</span> }</small></td>
+                  <td class="nombre">{{ c.cible }} ± {{ c.ecartType }} <small>{{ c.unite }}</small></td>
+                  <td>
+                    @if (c.derniere; as d) {
+                      <span class="valeur">{{ d.valeur }}</span> <small>z = {{ d.z | number:'1.2-2' }} · {{ d.mesureLe | date:'dd/MM HH:mm' }}</small>
+                      @if (d.regles) { <small class="regles">{{ d.regles }}</small> }
+                      @if (d.statut !== 'ACCEPTE' && !d.actionCorrective) { <small class="action-due">Action corrective à documenter</small> }
+                    } @else { <small class="muted">Jamais passé</small> }
+                  </td>
+                  <td>@if (c.actif && c.etat) { <span class="ui-tag" [class]="'ui-tag ' + classeEtat(c.etat)">{{ etatsControle[c.etat] }}</span> }
+                    @else if (!c.actif) { <span class="ui-tag neutral">Retiré</span> }</td>
+                  <td><div class="actions">
+                    @if (peutPasser && c.actif) {
+                      <button type="button" class="ui-button primary" (click)="ouvrirPassage(c)" [disabled]="c.perime || c.statutAppareil === 'HORS_SERVICE'">
+                        <mat-icon aria-hidden="true">science</mat-icon> Passer</button>
+                    }
+                    <button type="button" class="ui-button" (click)="ouvrirSerie(c)"><mat-icon aria-hidden="true">show_chart</mat-icon> Graphique</button>
+                    @if (peutGerer) { <button type="button" class="ui-button" (click)="modifierControle(c)">Modifier</button> }
+                  </div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @empty {
+        @if (!chargement) {
+          <div class="vide">
+            <mat-icon aria-hidden="true">insights</mat-icon>
+            <p>Aucun contrôle interne n’est encore suivi.
+              @if (!appareils.length) { Commencez par déclarer vos appareils et les examens qu’ils réalisent. }
+              @else { Ajoutez un contrôle par paramètre et par niveau (normal, pathologique) avec la cible et l’écart-type du lot. }</p>
+            @if (peutGerer && !appareils.length) { <button type="button" class="ui-button primary" (click)="onglet = 'appareils'; nouvelAppareil()">Déclarer un appareil</button> }
+          </div>
+        }
+      }
+    </section>
+  }
+
+  @if (onglet === 'appareils') {
+    <section class="appareils" aria-label="Appareils">
+      @for (a of appareils; track a.id) {
+        <article class="ui-panel appareil" [class.arrete]="a.statut !== 'EN_SERVICE'">
+          <header>
+            <div>
+              <h2>{{ a.nom }}</h2>
+              <small>{{ [a.fabricant, a.modele].join(' ').trim() || 'Modèle non renseigné' }}@if (a.numeroSerie) { · nº {{ a.numeroSerie }} }@if (a.section) { · {{ a.section }} }</small>
+            </div>
+            <span class="ui-tag" [class.danger]="a.statut === 'EN_PANNE' || a.statut === 'HORS_SERVICE'" [class.warning]="a.statut === 'MAINTENANCE'">{{ statutsAppareil[a.statut] }}</span>
+          </header>
+          <dl>
+            <div><dt>Contrôle</dt><dd><span [class]="'ui-tag ' + classeEtat(a.etatControle)">{{ etatsControle[a.etatControle] }}</span>
+              @if (a.controlesActifs) { <small>{{ a.controlesActifs }} lot(s) suivi(s)</small> }</dd></div>
+            <div><dt>Maintenance</dt><dd [class.retard]="a.maintenanceEnRetard">
+              @if (a.prochaineMaintenance) { {{ a.maintenanceEnRetard ? 'En retard depuis le' : 'Prochaine le' }} {{ a.prochaineMaintenance | date:'dd/MM/yyyy' }} }
+              @else { Non planifiée }
+              @if (a.derniereMaintenance) { <small>Dernière le {{ a.derniereMaintenance | date:'dd/MM/yyyy' }}</small> }</dd></div>
+            <div><dt>Étalonnage</dt><dd [class.retard]="a.etalonnageEnRetard">
+              @if (a.prochainEtalonnage) { {{ a.etalonnageEnRetard ? 'En retard depuis le' : 'Prochain le' }} {{ a.prochainEtalonnage | date:'dd/MM/yyyy' }} }
+              @else { Non planifié }
+              @if (a.dernierEtalonnage) { <small>Dernier le {{ a.dernierEtalonnage | date:'dd/MM/yyyy' }}</small> }</dd></div>
+          </dl>
+          <p class="examens"><strong>{{ a.examens.length }} examen(s)</strong> ·
+            {{ a.examens.length ? nomsExamens(a) : 'aucun examen rattaché' }}</p>
+          @if (a.notes) { <p class="notes">{{ a.notes }}</p> }
+          <div class="boutons">
+            @if (peutPasser) {
+              @if (a.statut === 'EN_SERVICE') {
+                <button type="button" class="ui-button danger-texte" (click)="ouvrirIntervention(a, 'PANNE')"><mat-icon aria-hidden="true">report</mat-icon> Déclarer une panne</button>
+              }
+              <button type="button" class="ui-button" (click)="ouvrirIntervention(a)"><mat-icon aria-hidden="true">build</mat-icon> Intervention</button>
+            }
+            <button type="button" class="ui-button" (click)="ouvrirHistorique(a)"><mat-icon aria-hidden="true">history</mat-icon> Historique</button>
+            @if (peutGerer) {
+              <button type="button" class="ui-button" (click)="modifierAppareil(a)">Modifier</button>
+              @if (a.statut !== 'HORS_SERVICE' && a.examens.length) {
+                <button type="button" class="ui-button" (click)="onglet = 'controles'; nouveauControle(a)"><mat-icon aria-hidden="true">add</mat-icon> Contrôle</button>
+              }
+            }
+          </div>
+        </article>
+      } @empty {
+        @if (!chargement) {
+          <div class="ui-panel vide"><mat-icon aria-hidden="true">biotech</mat-icon>
+            <p>Aucun appareil déclaré. Déclarez vos automates et lecteurs pour suivre leur maintenance et leurs contrôles.</p></div>
+        }
+      }
+    </section>
+  }
+</main>
+
+<!-- Passage d’un contrôle -->
+<app-modale [ouverte]="!!passage" titre="Passer un contrôle" icone="science" largeur="34rem" [occupee]="envoi" (fermee)="passage = null"
+  [sousTitre]="passage ? passage.controle.appareil + ' · ' + passage.controle.parametre + ' · ' + passage.controle.niveau + ' (lot ' + passage.controle.lot + ')' : ''">
+  @if (passage; as p) {
+    <form id="form-passage" class="pile" (ngSubmit)="passer()">
+      <p class="cible">Cible <strong>{{ p.controle.cible }} {{ p.controle.unite }}</strong> · écart-type {{ p.controle.ecartType }}
+        · zone acceptable {{ p.controle.cible - 2 * p.controle.ecartType | number:'1.0-4' }} à {{ p.controle.cible + 2 * p.controle.ecartType | number:'1.0-4' }}</p>
+      @if (!p.resultat) {
+        <label class="ui-field">Valeur obtenue @if (p.controle.unite) { ({{ p.controle.unite }}) }
+          <input type="number" step="any" name="valeur" [(ngModel)]="p.valeur" required autofocus></label>
+        <label class="ui-field">Commentaire (facultatif)
+          <input name="commentaire" [(ngModel)]="p.commentaire" maxlength="300" placeholder="Ex. réactif ouvert ce matin"></label>
+      } @else {
+        <div class="verdict" [class]="'verdict ' + p.resultat.statut.toLowerCase()">
+          <mat-icon aria-hidden="true">{{ p.resultat.statut === 'ACCEPTE' ? 'check_circle' : p.resultat.statut === 'ALERTE' ? 'warning' : 'block' }}</mat-icon>
+          <div>
+            <strong>{{ statutsMesure[p.resultat.statut] }} · {{ p.resultat.valeur }} (z = {{ p.resultat.z | number:'1.2-2' }})</strong>
+            @for (r of regles(p.resultat); track r) { <p><b>{{ r }}</b> · {{ reglesWestgard[r] }}</p> }
+            @if (p.resultat.statut === 'REJETE') {
+              <p>Les résultats de cet examen sur cet appareil sont bloqués. Recherchez la cause (réactif, calibration, matériel de contrôle),
+                corrigez, documentez l’action corrective puis repassez le contrôle.</p>
+            } @else if (p.resultat.statut === 'ALERTE') {
+              <p>La série reste acceptée. Surveillez le prochain passage : un deuxième dépassement du même côté rejettera la série.</p>
+            } @else { <p>La série est acceptée : vous pouvez rendre les résultats patients.</p> }
+          </div>
+        </div>
+      }
+      @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (passage?.resultat) {
+      <button type="button" class="ui-button" (click)="passage = null">Fermer</button>
+      @if (passage?.resultat?.statut !== 'ACCEPTE') {
+        <button type="button" class="ui-button" (click)="ouvrirSerie(passage!.controle); passage = null">Voir le graphique</button>
+      }
+      <button type="button" class="ui-button primary" (click)="passerSuivant()">Contrôle suivant</button>
+    } @else {
+      <button type="button" class="ui-button" (click)="passage = null" [disabled]="envoi">Annuler</button>
+      <button type="submit" form="form-passage" class="ui-button primary" [disabled]="envoi || passage?.valeur === null || passage?.valeur === undefined">
+        {{ envoi ? 'Évaluation…' : 'Évaluer le contrôle' }}</button>
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Graphique de Levey-Jennings -->
+<app-modale [ouverte]="!!serieControle" titre="Graphique de Levey-Jennings" icone="show_chart" largeur="60rem" [occupee]="envoi" (fermee)="fermerSerie()"
+  [sousTitre]="serieControle ? serieControle.appareil + ' · ' + serieControle.examen + ' · ' + serieControle.parametre + ' · ' + serieControle.niveau + ' (lot ' + serieControle.lot + ')' : ''">
+  <div class="pile">
+    <div class="entete-section">
+      <label class="ui-field periode">Période
+        <select [(ngModel)]="jours" (ngModelChange)="chargerSerie()">
+          <option [ngValue]="30">30 derniers jours</option><option [ngValue]="90">90 derniers jours</option><option [ngValue]="365">12 derniers mois</option>
+        </select></label>
+      @if (serie; as s) {
+        <dl class="stats">
+          <div><dt>Passages retenus</dt><dd>{{ s.statistiques.n }}</dd></div>
+          <div><dt>Moyenne observée</dt><dd>{{ s.statistiques.moyenne ?? '—' }}</dd></div>
+          <div><dt>Écart-type observé</dt><dd>{{ s.statistiques.ecartType ?? '—' }}</dd></div>
+          <div><dt>CV</dt><dd>{{ s.statistiques.cv !== null ? s.statistiques.cv + ' %' : '—' }}</dd></div>
+          <div><dt>Biais / cible</dt><dd>{{ s.statistiques.biais !== null ? s.statistiques.biais + ' %' : '—' }}</dd></div>
+        </dl>
+      }
+    </div>
+    @if (chargementSerie) { <p role="status">Chargement de la série…</p> }
+    @if (serie; as s) {
+      @if (s.mesures.length) {
+        <svg class="lj" [attr.viewBox]="'0 0 ' + largeur + ' ' + hauteur" role="img"
+             [attr.aria-label]="'Graphique de Levey-Jennings : ' + s.mesures.length + ' passages'">
+          @for (l of lignes; track l.libelle) {
+            <line [attr.x1]="gauche" [attr.x2]="largeur - droite" [attr.y1]="l.y" [attr.y2]="l.y" [class]="l.classe" />
+            <text [attr.x]="gauche - 6" [attr.y]="l.y + 4" text-anchor="end" class="axe">{{ l.libelle }} · {{ l.valeur | number:'1.0-3' }}</text>
+          }
+          <polyline [attr.points]="trace" class="trace" />
+          @for (p of points; track p.mesure.id) {
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" r="5" [class]="'point ' + p.mesure.statut.toLowerCase()">
+              <title>{{ p.mesure.mesureLe | date:'dd/MM/yyyy HH:mm' }} · {{ p.mesure.valeur }} (z = {{ p.mesure.z }}){{ p.mesure.regles ? ' · ' + p.mesure.regles : '' }}</title>
+            </circle>
+          }
+          @for (d of datesAxe; track $index) { <text [attr.x]="d.x" [attr.y]="hauteur - 8" text-anchor="middle" class="axe">{{ d.texte }}</text> }
+        </svg>
+        <p class="legende"><span class="pastille accepte"></span> Conforme <span class="pastille alerte"></span> Alerte 1-2s
+          <span class="pastille rejete"></span> Rejeté (exclu des statistiques)</p>
+      } @else { <p class="muted">Aucun passage sur cette période.</p> }
+
+      <div class="data-table-scroll" tabindex="0" role="region" aria-label="Passages du contrôle">
+        <table class="passages">
+          <thead><tr><th scope="col">Date</th><th scope="col">Valeur</th><th scope="col">z</th><th scope="col">Verdict</th>
+            <th scope="col">Commentaire · action corrective</th></tr></thead>
+          <tbody>
+            @for (m of s.mesures.slice().reverse(); track m.id) {
+              <tr>
+                <td>{{ m.mesureLe | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td class="nombre">{{ m.valeur }}</td>
+                <td class="nombre">{{ m.z | number:'1.2-2' }}</td>
+                <td><span class="ui-tag" [class.warning]="m.statut === 'ALERTE'" [class.danger]="m.statut === 'REJETE'">{{ statutsMesure[m.statut] }}</span>
+                  @if (m.regles) { <small class="regles">{{ m.regles }}</small> }</td>
+                <td>
+                  @if (m.commentaire) { <small>{{ m.commentaire }}</small> }
+                  @if (m.actionCorrective) { <small class="action-faite"><mat-icon aria-hidden="true">task_alt</mat-icon> {{ m.actionCorrective }}</small> }
+                  @if (m.statut !== 'ACCEPTE' && peutPasser) {
+                    @if (actionMesure?.id === m.id) {
+                      <form class="action-form" (ngSubmit)="enregistrerAction()">
+                        <input name="action" [(ngModel)]="texteAction" maxlength="500" placeholder="Cause trouvée et correction apportée" aria-label="Action corrective">
+                        <button type="submit" class="ui-button primary" [disabled]="envoi || texteAction.trim().length < 3">Enregistrer</button>
+                        <button type="button" class="ui-button" (click)="actionMesure = null">Annuler</button>
+                      </form>
+                    } @else {
+                      <button type="button" class="ui-button lien" (click)="ouvrirAction(m)">{{ m.actionCorrective ? 'Modifier l’action' : 'Documenter l’action corrective' }}</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+  </div>
+  <ng-container actions>
+    <button type="button" class="ui-button" (click)="fermerSerie()" [disabled]="envoi">Fermer</button>
+  </ng-container>
+</app-modale>
+
+<!-- Matériel de contrôle -->
+<app-modale [ouverte]="!!editionControle" [titre]="editionControle?.id ? 'Modifier le contrôle' : 'Nouveau contrôle interne'" icone="insights"
+  largeur="44rem" [occupee]="envoi" (fermee)="editionControle = null"
+  sousTitre="Un contrôle par appareil, paramètre et niveau. Reprenez la cible et l’écart-type de la notice du lot, ou ceux établis sur vos 20 premiers passages.">
+  @if (editionControle; as e) {
+    <form id="form-controle" class="grille" (ngSubmit)="enregistrerControle()">
+      @if (e.avecMesures) {
+        <p class="ui-info plein">Ce lot a déjà des passages : seuls le fabricant, la péremption et le retrait peuvent changer. Pour une autre cible, créez un nouveau lot.</p>
+      }
+      <label class="ui-field">Appareil
+        <select name="appareil" [(ngModel)]="e.saisie.appareilId" (ngModelChange)="changerAppareilControle()" required [disabled]="e.avecMesures">
+          <option [ngValue]="null" disabled>Choisir…</option>
+          @for (a of appareilsActifs; track a.id) { <option [ngValue]="a.id">{{ a.nom }}</option> }
+        </select></label>
+      <label class="ui-field">Examen
+        <select name="type" [(ngModel)]="e.saisie.typeId" (ngModelChange)="chargerParametres()" required [disabled]="e.avecMesures || !e.saisie.appareilId">
+          <option [ngValue]="null" disabled>Choisir…</option>
+          @for (x of examensAppareil; track x.id) { <option [ngValue]="x.id">{{ x.nom }}</option> }
+        </select></label>
+      @if (e.parametres.length) {
+        <label class="ui-field">Paramètre
+          <select name="parametre" [(ngModel)]="e.saisie.parametre" (ngModelChange)="appliquerUnite()" required [disabled]="e.avecMesures">
+            <option value="" disabled>Choisir…</option>
+            @for (p of e.parametres; track p.parametre) { <option [value]="p.parametre">{{ p.parametre }}</option> }
+          </select></label>
+        <label class="ui-field">Unité <input name="unite" [ngModel]="e.saisie.unite" disabled></label>
+      } @else {
+        <label class="ui-field">Paramètre <input name="parametre" [(ngModel)]="e.saisie.parametre" maxlength="100" required [disabled]="e.avecMesures"></label>
+        <label class="ui-field">Unité <input name="unite" [(ngModel)]="e.saisie.unite" maxlength="30" [disabled]="e.avecMesures"></label>
+      }
+      <label class="ui-field">Niveau
+        <input name="niveau" [(ngModel)]="e.saisie.niveau" maxlength="40" required list="niveaux" [disabled]="e.avecMesures">
+        <datalist id="niveaux"><option value="Normal"></option><option value="Pathologique bas"></option><option value="Pathologique haut"></option>
+          <option value="Niveau 1"></option><option value="Niveau 2"></option><option value="Niveau 3"></option></datalist></label>
+      <label class="ui-field">Numéro de lot <input name="lot" [(ngModel)]="e.saisie.lot" maxlength="40" required [disabled]="e.avecMesures"></label>
+      <label class="ui-field">Valeur cible <input type="number" step="any" name="cible" [(ngModel)]="e.saisie.cible" required [disabled]="e.avecMesures"></label>
+      <label class="ui-field">Écart-type <input type="number" step="any" min="0" name="et" [(ngModel)]="e.saisie.ecartType" required [disabled]="e.avecMesures"></label>
+      <label class="ui-field">Fabricant du contrôle <input name="fabricant" [(ngModel)]="e.saisie.fabricant" maxlength="80"></label>
+      <label class="ui-field">Péremption <input type="date" name="peremption" [(ngModel)]="e.saisie.peremption"></label>
+      @if (e.saisie.cible !== null && e.saisie.ecartType) {
+        <p class="muted plein">Zone acceptable (± 2 ET) : {{ e.saisie.cible - 2 * e.saisie.ecartType | number:'1.0-4' }} à {{ e.saisie.cible + 2 * e.saisie.ecartType | number:'1.0-4' }}
+          · rejet au-delà de {{ e.saisie.cible - 3 * e.saisie.ecartType | number:'1.0-4' }} / {{ e.saisie.cible + 3 * e.saisie.ecartType | number:'1.0-4' }}</p>
+      }
+      @if (e.id) { <label class="case plein"><input type="checkbox" name="actif" [(ngModel)]="e.saisie.actif"> Lot en cours d’utilisation</label> }
+      @if (erreurModale) { <p class="ui-alerte plein" role="alert">{{ erreurModale }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button type="button" class="ui-button" (click)="editionControle = null" [disabled]="envoi">Annuler</button>
+    <button type="submit" form="form-controle" class="ui-button primary" [disabled]="envoi || !controleValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- Appareil -->
+<app-modale [ouverte]="!!editionAppareil" [titre]="editionAppareil?.id ? 'Modifier l’appareil' : 'Nouvel appareil'" icone="biotech" largeur="52rem"
+  [occupee]="envoi" (fermee)="editionAppareil = null" sousTitre="Rattachez les examens réalisés : seul un appareil en service peut produire leurs résultats.">
+  @if (editionAppareil; as e) {
+    <form id="form-appareil" class="grille" (ngSubmit)="enregistrerAppareil()">
+      <label class="ui-field plein">Nom <input name="nom" [(ngModel)]="e.saisie.nom" maxlength="120" required placeholder="Ex. Automate de biochimie"></label>
+      <label class="ui-field">Fabricant <input name="fabricant" [(ngModel)]="e.saisie.fabricant" maxlength="80"></label>
+      <label class="ui-field">Modèle <input name="modele" [(ngModel)]="e.saisie.modele" maxlength="80"></label>
+      <label class="ui-field">Numéro de série <input name="serie" [(ngModel)]="e.saisie.numeroSerie" maxlength="80"></label>
+      <label class="ui-field">Section <input name="section" [(ngModel)]="e.saisie.section" maxlength="60" placeholder="Biochimie, hématologie…"></label>
+      <label class="ui-field">Mise en service <input type="date" name="miseEnService" [(ngModel)]="e.saisie.miseEnService"></label>
+      <label class="ui-field">Maintenance tous les (jours) <input type="number" min="1" max="3650" name="fm" [(ngModel)]="e.saisie.frequenceMaintenance"></label>
+      <label class="ui-field">Étalonnage tous les (jours) <input type="number" min="1" max="3650" name="fe" [(ngModel)]="e.saisie.frequenceEtalonnage"></label>
+      <label class="ui-field plein">Notes <input name="notes" [(ngModel)]="e.saisie.notes" maxlength="500" placeholder="Contrat de maintenance, contact du technicien…"></label>
+      <fieldset class="plein examens-choix">
+        <legend>Examens réalisés ({{ e.typeIds.size }})</legend>
+        <input class="recherche" name="recherche" [(ngModel)]="e.recherche" placeholder="Rechercher un examen ou une discipline" aria-label="Rechercher un examen">
+        <div class="liste">
+          @for (t of typesFiltres; track t.id) {
+            <label [class.coche]="e.typeIds.has(t.id)"><input type="checkbox" [checked]="e.typeIds.has(t.id)" (change)="basculerType(t.id)" [name]="'t' + t.id">
+              <span>{{ t.nom }}</span> <small>{{ t.discipline }}</small></label>
+          }
+        </div>
+      </fieldset>
+      @if (erreurModale) { <p class="ui-alerte plein" role="alert">{{ erreurModale }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button type="button" class="ui-button" (click)="editionAppareil = null" [disabled]="envoi">Annuler</button>
+    <button type="submit" form="form-appareil" class="ui-button primary" [disabled]="envoi || (editionAppareil?.saisie?.nom ?? '').trim().length < 2">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- Intervention -->
+<app-modale [ouverte]="!!intervention" titre="Intervention sur l’appareil" icone="build" largeur="36rem" [occupee]="envoi" (fermee)="intervention = null"
+  [sousTitre]="intervention ? intervention.appareil.nom + ' · ' + statutsAppareil[intervention.appareil.statut] : ''">
+  @if (intervention; as i) {
+    <form id="form-intervention" class="grille" (ngSubmit)="enregistrerIntervention()">
+      <label class="ui-field">Nature
+        <select name="nature" [(ngModel)]="i.nature">
+          @for (n of naturesPossibles; track n) { <option [value]="n">{{ naturesIntervention[n] }}</option> }
+        </select></label>
+      <label class="ui-field">Date <input type="date" name="date" [(ngModel)]="i.date"></label>
+      <label class="ui-field plein">Description <textarea name="description" rows="3" [(ngModel)]="i.description" maxlength="500" required
+        placeholder="Ex. Changement de la lampe, nettoyage des aiguilles"></textarea></label>
+      <label class="ui-field plein">Intervenant (facultatif) <input name="intervenant" [(ngModel)]="i.intervenant" maxlength="120" placeholder="Technicien, société"></label>
+      @if (i.nature === 'PANNE' || i.nature === 'MISE_HORS_SERVICE') {
+        <p class="ui-info plein">L’appareil ne pourra plus produire de résultats patients jusqu’à sa réparation ou sa remise en service.</p>
+      }
+      @if (exigeControle) {
+        <p class="ui-info plein">Après cette intervention, les contrôles de l’appareil devront être repassés avant de rendre des résultats.</p>
+      }
+      @if (erreurModale) { <p class="ui-alerte plein" role="alert">{{ erreurModale }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button type="button" class="ui-button" (click)="intervention = null" [disabled]="envoi">Annuler</button>
+    <button type="submit" form="form-intervention" class="ui-button primary" [disabled]="envoi || (intervention?.description ?? '').trim().length < 3">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- Historique -->
+<app-modale [ouverte]="!!historique" titre="Historique de l’appareil" icone="history" largeur="40rem" (fermee)="historique = null"
+  [sousTitre]="historique?.appareil?.nom ?? ''">
+  @if (historique; as h) {
+    <ol class="historique">
+      @for (x of h.liste; track x.id) {
+        <li [class]="x.nature.toLowerCase()">
+          <strong>{{ naturesIntervention[x.nature] }}</strong> <small>{{ x.date | date:'dd/MM/yyyy' }}@if (x.intervenant) { · {{ x.intervenant }} }</small>
+          <p>{{ x.description }}</p>
+        </li>
+      } @empty { <li class="muted">Aucune intervention enregistrée.</li> }
+    </ol>
+  }
+  <ng-container actions>
+    <button type="button" class="ui-button" (click)="historique = null">Fermer</button>
+  </ng-container>
+</app-modale>

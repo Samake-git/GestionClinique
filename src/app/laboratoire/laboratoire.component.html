@@ -10,6 +10,8 @@
             <mat-icon aria-hidden="true">add</mat-icon> Nouvelle demande</button>
         }
       } @else {
+        <a class="ui-button" routerLink="/laboratoire/qualite">
+          <mat-icon aria-hidden="true">insights</mat-icon> Qualité et appareils</a>
         <a class="ui-button" routerLink="/laboratoire/suivis-critiques">
           <mat-icon aria-hidden="true">priority_high</mat-icon> Suivis critiques
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
@@ -135,6 +137,9 @@
         </span>
       </p>
 
+      @if (fiche.appareil) {
+        <p class="renseignements"><mat-icon aria-hidden="true">biotech</mat-icon> <span><strong>Appareil</strong> · {{ fiche.appareil }}</span></p>
+      }
       @if (fiche.codeEchantillon) {
         <div class="sample">
           <mat-icon aria-hidden="true">colorize</mat-icon>
@@ -311,6 +316,23 @@
   <form id="form-action" class="pile" (ngSubmit)="executer($any(action))">
     @if (saisieEnChargement) { <p role="status">Chargement des références…</p> }
     @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+    @if (action === 'saisir' && appareilsSaisie.length) {
+      <div class="appareil-saisie">
+        <label class="ui-field">Appareil utilisé
+          <select name="appareil" [(ngModel)]="appareilSaisie" (ngModelChange)="reinitialiserClassement()">
+            <option [ngValue]="null">Sans appareil (technique manuelle)</option>
+            @for (a of appareilsSaisie; track a.id) {
+              <option [ngValue]="a.id" [disabled]="a.bloque">{{ a.nom }} · {{ a.bloque ? 'indisponible' : etatsControle[a.etatControle] }}</option>
+            }
+          </select></label>
+        @for (a of appareilsSaisie; track a.id) {
+          @if (a.bloque) { <p class="appareil-bloque"><mat-icon aria-hidden="true">block</mat-icon> {{ a.message }}</p> }
+          @else if (a.id === appareilSaisie && a.etatControle === 'A_FAIRE') {
+            <p class="appareil-alerte"><mat-icon aria-hidden="true">schedule</mat-icon> Le contrôle de qualité du jour n’est pas encore passé sur {{ a.nom }}.</p>
+          }
+        }
+      </div>
+    }
     @if (mesures.length) {
       @if (contexteSaisie) {
         <p class="profil-normes"><mat-icon aria-hidden="true">person_search</mat-icon>
