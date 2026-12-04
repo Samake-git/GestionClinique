@@ -1,5 +1,5 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE';
 type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE';
 
 export type Permission = `${Service}.${Action}`;
@@ -18,6 +18,7 @@ export const permissionServiceLabels: Record<string, string> = {
   HOSPITALISATION: 'Hospitalisation et lits',
   ASSURANCES: 'Assurances et tiers payant',
   SOINS: 'Soins infirmiers',
+  MATERNITE: 'Maternité',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -39,6 +40,8 @@ export const permissionActionLabels: Record<string, string> = {
   'ASSURANCES.GERER': 'Gérer organismes, conventions et bordereaux',
   'SOINS.CREATE': 'Enregistrer les prises, constantes et transmissions',
   'SOINS.PRESCRIRE': 'Établir et arrêter le plan de traitement',
+  'MATERNITE.CREATE': 'Ouvrir un suivi, saisir CPN, accouchements et suites de couches',
+  'MATERNITE.UPDATE': 'Modifier une grossesse, annuler une CPN, clore un suivi',
   'DOSSIER.CREATE': 'Ajouter allergies, antécédents et diagnostics',
   'DOSSIER.UPDATE': 'Retirer, confirmer ou annuler une entrée',
 };

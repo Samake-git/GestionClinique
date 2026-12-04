@@ -50,7 +50,8 @@ export class PlateformeComponent implements OnInit {
   structures: Structure[] = [];
   modules = [{code: 'ACCUEIL', nom: 'Accueil et caisse'}, {code: 'CONSULTATIONS', nom: 'Consultations'},
     {code: 'LABORATOIRE', nom: 'Laboratoire'}, {code: 'PHARMACIE', nom: 'Pharmacie'}, {code: 'RENDEZ_VOUS', nom: 'Rendez-vous'},
-    {code: 'HOSPITALISATION', nom: 'Hospitalisation'}, {code: 'ASSURANCES', nom: 'Assurances et tiers payant'}, {code: 'SOINS', nom: 'Soins infirmiers'}];
+    {code: 'HOSPITALISATION', nom: 'Hospitalisation'}, {code: 'ASSURANCES', nom: 'Assurances et tiers payant'}, {code: 'SOINS', nom: 'Soins infirmiers'},
+    {code: 'MATERNITE', nom: 'Maternité'}];
   tarifs: Record<string, number | null> = {};
   message = ''; busy = false; creation = false; nom = ''; email = ''; password = '';
   ngOnInit(): void { this.charger(); this.chargerTarifs(); }

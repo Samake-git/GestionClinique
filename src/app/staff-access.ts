@@ -22,6 +22,7 @@ export const staffNavigation = [
   {path: 'pharmacie', label: 'Pharmacie et stock', icon: 'medication', access: ['PHARMACIE.READ']},
   {path: 'hospitalisation', label: 'Hospitalisation et lits', icon: 'bed', access: ['HOSPITALISATION.READ']},
   {path: 'soins', label: 'Soins infirmiers', icon: 'vaccines', access: ['SOINS.READ']},
+  {path: 'maternite', label: 'Maternité', icon: 'pregnant_woman', access: ['MATERNITE.READ']},
   {path: 'assurances', label: 'Assurances et tiers payant', icon: 'verified_user', access: ['ASSURANCES.READ']},
   {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: ['LABORATOIRE.READ']},
   {path: 'emplois', label: 'Rendez-vous et planning', icon: 'calendar_today', access: ['RENDEZ_VOUS.READ']},

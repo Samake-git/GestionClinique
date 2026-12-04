@@ -1,0 +1,115 @@
+<main class="ui-page maternite">
+  <header class="ui-heading">
+    <div><h1>Maternité</h1><p>Suivi prénatal, accouchements et suites de couches.</p></div>
+    @if (peutCreer) {
+      <button class="ui-button primary" type="button" (click)="ouvrir()"><mat-icon aria-hidden="true">pregnant_woman</mat-icon> Nouvelle grossesse</button>
+    }
+  </header>
+
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  @if (!tableau) {
+    @if (!erreur) {
+      <div class="ui-squelette" aria-hidden="true"><div class="sq-grille"><div></div><div></div><div></div><div></div></div><div style="height: 16rem"></div></div>
+    }
+  } @else {
+    <section class="indicateurs" aria-label="Chiffres de la maternité">
+      <div class="ind suivies"><span>Grossesses suivies</span><strong>{{ tableau.indicateurs.enCours }}</strong></div>
+      <div class="ind terme"><span>Terme sous 14 jours</span><strong>{{ tableau.indicateurs.termeProche }}</strong></div>
+      <div class="ind risque"><span>Alertes graves</span><strong>{{ tableau.indicateurs.aRisque }}</strong></div>
+      <div class="ind rdv"><span>CPN prévues aujourd’hui</span><strong>{{ tableau.indicateurs.rendezVousDuJour }}</strong></div>
+      <div class="ind naissances"><span>Accouchements du mois</span><strong>{{ tableau.indicateurs.accouchementsDuMois }}</strong>
+        <small>{{ tableau.indicateurs.naissancesVivantes }} naissance(s) vivante(s) · {{ tableau.indicateurs.cesariennesDuMois }} césarienne(s)</small></div>
+    </section>
+
+    <nav class="ui-onglets onglets" aria-label="Listes de la maternité">
+      <button type="button" [class.actif]="onglet === 'enCours'" [attr.aria-pressed]="onglet === 'enCours'" (click)="onglet = 'enCours'">
+        <mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesses en cours <em>{{ tableau.enCours.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'recentes'" [attr.aria-pressed]="onglet === 'recentes'" (click)="onglet = 'recentes'">
+        <mat-icon aria-hidden="true">child_friendly</mat-icon> Issues des 60 derniers jours</button>
+    </nav>
+
+    <div class="outils">
+      <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="recherche" placeholder="Patiente, nº de dossier, téléphone…" aria-label="Rechercher une patiente"></label>
+      @if (onglet === 'enCours') {
+        <div class="ui-choix-groupe" role="radiogroup" aria-label="Filtrer">
+          <label class="ui-choix"><input type="radio" name="filtre" value="toutes" [(ngModel)]="filtre"> Toutes</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="risque" [(ngModel)]="filtre"> Alertes graves</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="terme" [(ngModel)]="filtre"> Terme proche</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="manque" [(ngModel)]="filtre"> RDV manqué</label>
+        </div>
+      }
+    </div>
+
+    @if (!visibles.length) {
+      <div class="ui-etat-vide"><mat-icon aria-hidden="true">{{ onglet === 'enCours' ? 'pregnant_woman' : 'child_friendly' }}</mat-icon>
+        <h3>{{ onglet === 'enCours' ? 'Aucune grossesse à afficher' : 'Aucune issue récente' }}</h3>
+        <p>{{ onglet === 'enCours' ? 'Ouvrez un suivi avec « Nouvelle grossesse » dès la première consultation prénatale.'
+          : 'Les accouchements et interruptions des 60 derniers jours apparaissent ici.' }}</p></div>
+    } @else if (onglet === 'enCours') {
+      <div class="grossesses">
+        @for (g of visibles; track g.id) {
+          <a class="grossesse" [routerLink]="['/maternite/grossesses', g.id]" [attr.data-niveau]="pire(g)">
+            <header>
+              <span class="avatar" aria-hidden="true">{{ (g.patiente ?? '?').slice(0, 1) }}</span>
+              <span class="identite"><strong>{{ g.patiente }}</strong>
+                <small>{{ g.numeroDossier ?? 'Sans nº' }}@if (g.age !== null) { · {{ g.age }} ans } · G{{ g.gestite }}P{{ g.parite }}</small></span>
+              <span class="sa"><strong>{{ sa(g.ageGestationnel) }}</strong><small>{{ trimestre(g) }}</small></span>
+            </header>
+            <div class="frise" role="img" [attr.aria-label]="'Grossesse à ' + sa(g.ageGestationnel) + ' sur 41'">
+              <span class="remplie" [style.width.%]="progression(g)"></span>
+              <span class="repere t1"></span><span class="repere t2"></span><span class="repere terme"></span>
+            </div>
+            <dl>
+              <div><dt>Terme prévu</dt><dd>{{ g.termePrevu | date:'d MMM y':'':'fr' }}
+                @if (joursAvantTerme(g) >= 0) { <small>(J−{{ joursAvantTerme(g) }})</small> } @else { <small class="depasse">dépassé de {{ -joursAvantTerme(g) }} j</small> }</dd></div>
+              <div><dt>CPN</dt><dd>{{ g.consultations }}@if (g.derniereConsultation) { <small>· dernière {{ g.derniereConsultation | date:'d MMM':'':'fr' }}</small> }</dd></div>
+              <div><dt>Prochain RDV</dt><dd [class.depasse]="g.prochainRendezVous && g.prochainRendezVous < tableau.jour">
+                {{ g.prochainRendezVous ? (g.prochainRendezVous | date:'EEE d MMM':'':'fr') : '—' }}</dd></div>
+            </dl>
+            @if (g.alertes.length) {
+              <ul class="alertes">
+                @for (a of g.alertes.slice(0, 3); track $index) { <li [attr.data-niveau]="a.niveau">{{ a.texte }}</li> }
+                @if (g.alertes.length > 3) { <li class="plus">+ {{ g.alertes.length - 3 }} autre(s)</li> }
+              </ul>
+            }
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="ui-panel tableau">
+        <table>
+          <thead><tr><th>Date</th><th>Patiente</th><th>Issue</th><th>Enfants vivants</th><th>Points d’attention</th></tr></thead>
+          <tbody>
+            @for (g of visibles; track g.id) {
+              <tr [routerLink]="['/maternite/grossesses', g.id]" class="cliquable">
+                <td class="sans-coupure">{{ g.finLe | date:'d MMM y':'':'fr' }}</td>
+                <td><a [routerLink]="['/maternite/grossesses', g.id]">{{ g.patiente }}</a><small>{{ g.numeroDossier }}</small></td>
+                <td>{{ g.statut === 'ACCOUCHEE' ? (g.modeAccouchement ? modes[g.modeAccouchement] : 'Accouchement') : statuts[g.statut] }}
+                  <small>à {{ sa(g.ageGestationnel) }}</small></td>
+                <td>{{ g.statut === 'ACCOUCHEE' ? g.enfantsVivants : '—' }}</td>
+                <td>
+                  @for (a of g.alertes; track $index) { <span class="puce" [attr.data-niveau]="a.niveau">{{ a.texte }}</span> }
+                  @empty { <span class="ok">Sans complication notée</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</main>
+
+<app-modale [ouverte]="ouverture" titre="Nouvelle grossesse" icone="pregnant_woman" largeur="44rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-grossesse" class="formulaire" (ngSubmit)="enregistrer()">
+    <app-choix-patient [patient]="patiente" libelle="Patiente" (patientChange)="patiente = $event" />
+    <app-formulaire-grossesse [fiche]="fiche" />
+    @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-grossesse" [disabled]="occupe || !ficheValide">Ouvrir le suivi</button>
+  </ng-container>
+</app-modale>

@@ -1,0 +1,141 @@
+.retour { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .8rem; color: var(--muted); font-weight: 600; text-decoration: none; }
+.retour:hover { color: #8a2452; }
+.retour mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+.sans-coupure { white-space: nowrap; }
+.formulaire { display: grid; gap: 1rem; }
+.formulaire fieldset { display: grid; gap: .7rem; margin: 0; padding: .8rem 1rem 1rem; border: 1px solid var(--line); border-radius: 14px; }
+.formulaire legend { display: flex; align-items: center; gap: .5rem; padding: 0 .35rem; font-weight: 700; }
+.ui-field.large { grid-column: 1 / -1; }
+.facultatif { color: var(--muted); font-weight: 400; }
+.aide, .vide { color: var(--muted); }
+.vide { margin: .4rem 0; }
+.alerte, b.alerte, td.alerte { color: #b42318 !important; font-weight: 700; }
+
+/* ---------- En-tête */
+.entete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; align-items: start; margin-bottom: 1rem;
+  border-top: 5px solid #b8467a; }
+.identite h1 { margin: 0 0 .25rem; font: 700 1.6rem/1.2 var(--title-font); }
+.identite p { margin: .15rem 0; color: var(--muted); }
+.identite .obstetrique { color: inherit; font-weight: 600; }
+.sang { display: inline-block; padding: 0 .4rem; border-radius: 6px; background: #fdecec; color: #b42318; font-weight: 700; }
+.risques { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.risques span { padding: .15rem .6rem; border-radius: 99px; background: #fff0e8; color: #9a3412; font-size: .8rem; font-weight: 600; }
+.terme { display: grid; gap: .15rem; min-width: 13rem; padding: .8rem 1rem; border-radius: 14px; background: #fbe4ee; color: #5b1638; text-align: right; }
+.terme strong { font: 700 1.5rem/1.2 var(--title-font); color: #8a2452; }
+.terme small { color: #8a5670; }
+.terme[data-statut=ACCOUCHEE] { background: #e6f5ee; color: #14532d; }
+.terme[data-statut=ACCOUCHEE] strong { color: #1d6b49; }
+.terme[data-statut=INTERROMPUE] { background: #f1f2f2; color: #3c4744; }
+.terme[data-statut=INTERROMPUE] strong { color: #3c4744; }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* ---------- Alertes */
+.alertes { display: grid; gap: .4rem; margin-bottom: 1rem; }
+.alertes p { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .55rem .85rem; border-radius: 12px;
+  background: var(--fond, #eef5fc); color: var(--texte, #1f4f7a); font-weight: 600; }
+.alertes mat-icon { flex: none; font-size: 1.2rem; width: 1.2rem; height: 1.2rem; color: var(--point); }
+[data-niveau=DANGER] { --point: #c2410c; --fond: #fff0e8; --texte: #9a3412; }
+[data-niveau=ATTENTION] { --point: #d9a400; --fond: #fff9e3; --texte: #6b5000; }
+[data-niveau=INFO] { --point: #1f5f99; --fond: #eef5fc; --texte: #1f4f7a; }
+
+.onglets { margin-bottom: 1rem; }
+.ui-info { display: flex; align-items: center; gap: .4rem; }
+
+/* ---------- Blocs */
+.bloc { display: grid; gap: 1rem; }
+.bloc h2 { margin: 0; font: 700 1.15rem/1.3 var(--title-font); }
+.bloc h3 { margin: .3rem 0 0; font-size: 1rem; }
+.bloc-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+
+/* Courbe de hauteur utérine */
+.courbe { margin: 0; max-width: 34rem; }
+.courbe svg { width: 100%; height: auto; display: block; }
+.courbe .zone { fill: #fbe4ee; }
+.courbe .grille { stroke: #e6ecea; stroke-width: .6; }
+.courbe .axe { fill: #6b7a76; font-size: 8px; text-anchor: middle; }
+.courbe .axe.fin { text-anchor: end; }
+.courbe .trace { fill: none; stroke: #8a2452; stroke-width: 1.6; stroke-linejoin: round; }
+.courbe .point { fill: #fff; stroke: #8a2452; stroke-width: 1.6; }
+.courbe figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: .3rem; color: var(--muted); font-size: .8rem; }
+.cle { display: inline-block; width: .9rem; height: .6rem; border-radius: 3px; }
+.cle.zone { background: #fbe4ee; }
+.cle.trace { height: 3px; background: #8a2452; }
+
+/* Tableau des CPN */
+.tableau { overflow: auto; }
+.tableau table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tableau th, .tableau td { padding: .55rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tableau td { white-space: nowrap; }
+.tableau tr.note td, .tableau td.preventions { white-space: normal; }
+.tableau th { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.tableau td small { display: block; color: var(--muted); font-size: .78rem; }
+.tableau tr.note td { padding-top: 0; border-top: 0; color: var(--muted); font-size: .85rem; }
+.tableau tr:has(+ tr.note) td { border-bottom: 0; }
+.tableau tr.note span + span::before { content: ' · '; }
+.tableau tr.annulee td { color: #9aa7a4; text-decoration: line-through; }
+.tableau tr.note.annulee td { text-decoration: none; font-style: italic; }
+.preventions { min-width: 9rem; }
+.preventions span { display: inline-block; margin: 0 .25rem .25rem 0; padding: .05rem .4rem; border-radius: 6px; background: #eef7f3; color: #1d6b49; font-size: .76rem; font-weight: 700; white-space: nowrap; }
+
+/* Accouchement */
+.faits { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .7rem; margin: 0; }
+.faits div, .enfant dl div { display: grid; gap: .1rem; }
+.faits dt, .enfant dt { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; }
+.faits dd, .enfant dd { margin: 0; font-weight: 600; }
+.faits .alerte dd, .enfant .alerte dd { color: #b42318; }
+.faits .alerte dt, .enfant .alerte dt { color: #b42318; font-weight: 400; }
+.complications { margin: 0; padding: .6rem .8rem; border-radius: 10px; background: #fff0e8; color: #9a3412; }
+.enfants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .8rem; }
+.enfant { display: grid; gap: .7rem; align-content: start; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.enfant header { display: flex; align-items: center; gap: .65rem; }
+.enfant header > span:last-child { display: grid; }
+.enfant header small { color: var(--muted); }
+.pastille { display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #f1f2f2; color: #3c4744; }
+.enfant[data-sexe=F] .pastille { background: #fbe4ee; color: #8a2452; }
+.enfant[data-sexe=M] .pastille { background: #e4effa; color: #1f5f99; }
+.enfant.deces { background: #f8f9f9; }
+.enfant.deces .pastille { background: #e9ecec; color: #5c6a67; }
+.enfant dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.soins { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.soins li { padding: .12rem .55rem; border-radius: 99px; background: #f1f2f2; color: #8a9693; font-size: .78rem; text-decoration: line-through; }
+.soins li.fait { background: #e6f5ee; color: #1d6b49; font-weight: 600; text-decoration: none; }
+.soins li.attention { background: #fff0e8; color: #9a3412; }
+.obs { margin: 0; color: var(--muted); font-size: .88rem; }
+.enfant .ui-button { justify-self: start; }
+.lien-sejour { justify-self: start; }
+
+/* Suites de couches */
+.suites { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.suites li { display: flex; gap: .9rem; padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
+.suites li:last-child { border-bottom: 0; padding-bottom: 0; }
+.suites .jour { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 12px; background: #fbe4ee; color: #8a2452; font-weight: 700; }
+.suites strong { display: inline-block; }
+.suites strong::first-letter { text-transform: uppercase; }
+.suites small { color: var(--muted); }
+.suites p { margin: .2rem 0 0; }
+
+.autres { margin: 0; padding-left: 1.2rem; }
+.autres a { color: #8a2452; font-weight: 600; }
+
+/* Modales */
+.calcul { align-self: end; padding-bottom: .55rem; color: var(--muted); }
+.calcul strong { color: #8a2452; }
+.carte-enfant { background: #fdf8fa; }
+.carte-enfant legend .ui-button { padding: .1rem; min-height: 0; }
+.carte-enfant select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; }
+.mesures { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .6rem; }
+.dossier-enfant { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.dossier-enfant .ui-choix { flex: none; white-space: nowrap; }
+.dossier-enfant input { flex: 1 1 14rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.ajouter { justify-self: start; }
+
+@media (max-width: 720px) {
+  .entete { grid-template-columns: 1fr; }
+  .terme { text-align: left; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .entete, .bloc { box-shadow: none; border: 0; }
+  .tableau tr { break-inside: avoid; }
+}
