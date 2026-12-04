@@ -1,0 +1,99 @@
+<app-modale [ouverte]="ouvert()" titre="Bilans et délais de rendu" icone="fact_check" largeur="62rem" [occupee]="envoi" (fermee)="fermer()"
+  sousTitre="Préparez les bilans prescrits en un clic et fixez, pour chaque examen, le délai de rendu visé après réception de l’échantillon.">
+  <div class="organisation">
+    <div class="onglets" role="tablist">
+      <button type="button" role="tab" [attr.aria-selected]="onglet === 'bilans'" [class.actif]="onglet === 'bilans'" (click)="onglet = 'bilans'">
+        <mat-icon aria-hidden="true">playlist_add_check</mat-icon> Bilans <span class="compte">{{ bilans.length }}</span></button>
+      <button type="button" role="tab" [attr.aria-selected]="onglet === 'delais'" [class.actif]="onglet === 'delais'" (click)="onglet = 'delais'">
+        <mat-icon aria-hidden="true">timer</mat-icon> Délais de rendu</button>
+    </div>
+    @if (chargement) { <p role="status">Chargement…</p> }
+
+    @if (onglet === 'bilans') {
+      @if (edition; as e) {
+        <form class="edition" (ngSubmit)="enregistrer()">
+          <h3>{{ e.id ? 'Modifier le bilan' : 'Nouveau bilan' }}</h3>
+          <div class="ligne">
+            <label class="ui-field">Nom du bilan <input name="nom" [(ngModel)]="e.nom" maxlength="120" required placeholder="Ex. Bilan de grossesse 3e trimestre"></label>
+            <label class="case-actif"><input type="checkbox" name="actif" [(ngModel)]="e.actif"> Proposé à la prescription</label>
+          </div>
+          <div class="choix-examens">
+            @for (type of types; track type.id) {
+              <label [class.coche]="e.typeIds.has(type.id)"><input type="checkbox" [checked]="e.typeIds.has(type.id)" (change)="basculer(type.id)"
+                     [name]="'t' + type.id"> <span>{{ type.nom }}</span> <small>{{ type.prix | number }} FCFA</small></label>
+            }
+          </div>
+          <p class="total">{{ e.typeIds.size }} examen(s) · {{ totalEdition | number }} FCFA</p>
+          <div class="boutons">
+            <button type="button" class="ui-button" (click)="edition = null" [disabled]="envoi">Annuler</button>
+            <button type="submit" class="ui-button primary" [disabled]="envoi || e.nom.trim().length < 2 || e.typeIds.size < 2">Enregistrer le bilan</button>
+          </div>
+        </form>
+      } @else {
+        <div class="entete-liste">
+          <p class="muted">Un bilan regroupe plusieurs examens ; chaque examen garde son tarif et son compte rendu.</p>
+          <button type="button" class="ui-button primary" (click)="nouveauBilan()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau bilan</button>
+        </div>
+        @for (b of bilans; track b.id) {
+          <article class="bilan" [class.inactif]="!b.actif">
+            <div>
+              <strong>{{ b.nom }}</strong> @if (!b.actif) { <span class="ui-tag neutral">Masqué</span> }
+              <small>{{ b.examens.length }} examens · {{ b.total | number }} FCFA</small>
+              <p>@for (ex of b.examens; track ex.typeId; let dernier = $last) { {{ ex.nom }}@if (!dernier) { · } }</p>
+            </div>
+            <div class="boutons">
+              <button type="button" class="ui-button" (click)="modifier(b)" [disabled]="envoi">Modifier</button>
+              <button type="button" class="ui-button danger-texte" (click)="supprimer(b)" [disabled]="envoi">Supprimer</button>
+            </div>
+          </article>
+        } @empty { @if (!chargement) { <p class="vide">Aucun bilan pour l’instant. Ajoutez-en un ou reprenez un bilan proposé ci-dessous.</p> } }
+
+        @if (suggestions.length) {
+          <h3 class="sous-titre">Bilans proposés par Keneyaso</h3>
+          <div class="suggestions">
+            @for (s of suggestions; track s.code) {
+              <article class="suggestion">
+                <strong>{{ s.nom }}</strong>
+                <small>{{ s.examens.join(' · ') }}</small>
+                @if (s.manquants.length) {
+                  <p class="manque"><mat-icon aria-hidden="true">info</mat-icon>
+                    À ajouter d’abord depuis le catalogue de référence : {{ s.manquants.join(', ') }}</p>
+                } @else {
+                  <button type="button" class="ui-button" (click)="importer(s)" [disabled]="envoi">
+                    <mat-icon aria-hidden="true">add</mat-icon> Ajouter ce bilan</button>
+                }
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+
+    @if (onglet === 'delais') {
+      <p class="muted">Délai visé entre la réception de l’échantillon et la publication du résultat. Un changement s’applique aux prochaines demandes.</p>
+      <div class="data-table-scroll" tabindex="0" role="region" aria-label="Délais de rendu">
+        <table class="delais">
+          <thead><tr><th scope="col">Examen</th><th scope="col">Routine</th><th scope="col">Urgence</th><th scope="col">Unité</th><th scope="col"></th></tr></thead>
+          <tbody>
+            @for (l of delais; track l.type.id) {
+              <tr>
+                <th scope="row">{{ l.type.nom }}</th>
+                <td><input type="number" min="1" step="1" [(ngModel)]="l.routine" [name]="'r' + l.type.id" [attr.aria-label]="'Délai en routine pour ' + l.type.nom"></td>
+                <td><input type="number" min="1" step="1" [(ngModel)]="l.urgence" [name]="'u' + l.type.id" [attr.aria-label]="'Délai en urgence pour ' + l.type.nom"></td>
+                <td><select [(ngModel)]="l.unite" [name]="'d' + l.type.id" [attr.aria-label]="'Unité pour ' + l.type.nom">
+                  <option value="min">minutes</option><option value="h">heures</option></select></td>
+                <td><button type="button" class="ui-button" (click)="enregistrerDelai(l)" [disabled]="envoi || !l.routine || !l.urgence">Enregistrer</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (message) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ message }}</p> }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </div>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Fermer</button>
+  </ng-container>
+</app-modale>

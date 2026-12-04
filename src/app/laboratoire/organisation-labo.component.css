@@ -1,0 +1,38 @@
+.organisation { display: grid; gap: .9rem; }
+.onglets { display: flex; gap: .4rem; border-bottom: 1px solid var(--line); }
+.onglets button { display: inline-flex; align-items: center; gap: .35rem; padding: .55rem .9rem; border: 0; border-bottom: 3px solid transparent;
+  background: none; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.onglets button.actif { color: var(--primary, #0f766e); border-bottom-color: var(--primary, #0f766e); }
+.compte { padding: 0 .45rem; border-radius: 999px; background: var(--accent-soft, #e6f4f1); font-size: .78rem; }
+.entete-liste { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.entete-liste p { margin: 0; }
+.bilan { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .7rem; padding: .7rem .9rem; border: 1px solid var(--line);
+  border-radius: 14px; background: #fff; }
+.bilan > div:first-child { display: grid; gap: .15rem; min-width: 0; flex: 1 1 24rem; }
+.bilan small { color: var(--muted); }
+.bilan p { margin: .15rem 0 0; font-size: .86rem; }
+.bilan.inactif { opacity: .7; }
+.boutons { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.sous-titre { margin: .6rem 0 0; font-size: .95rem; }
+.suggestions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .6rem; }
+.suggestion { display: grid; gap: .35rem; align-content: start; padding: .7rem .85rem; border: 1px dashed var(--line); border-radius: 14px; }
+.suggestion small { color: var(--muted); }
+.suggestion .ui-button { justify-self: start; }
+.manque { display: flex; gap: .35rem; margin: 0; font-size: .82rem; color: #6b5000; }
+.manque mat-icon { flex: none; font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+.edition { display: grid; gap: .7rem; }
+.edition h3 { margin: 0; }
+.ligne { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-end; }
+.ligne .ui-field { flex: 1 1 22rem; }
+.case-actif { display: inline-flex; gap: .4rem; align-items: center; padding-bottom: .5rem; }
+.choix-examens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .2rem .8rem;
+  max-height: 18rem; overflow: auto; padding: .4rem; border: 1px solid var(--line); border-radius: 12px; }
+.choix-examens label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .45rem; align-items: center; padding: .3rem .4rem;
+  border-radius: 8px; cursor: pointer; }
+.choix-examens label.coche { background: var(--accent-soft, #e6f4f1); }
+.choix-examens small { color: var(--muted); white-space: nowrap; }
+.total { margin: 0; font-weight: 600; }
+.vide { margin: 0; color: var(--muted); }
+.delais { width: 100%; }
+.delais input { width: 6rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.delais select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; }

@@ -1,0 +1,45 @@
+<main class="ui-page etiquettes-page report-page" [class.planche]="format === 'planche'">
+  <header class="ui-heading outils">
+    <div><h1>Étiquettes d’échantillon</h1>
+      <p>Collez une étiquette par tube, code-barres dans le sens de la longueur. Les examens d’un même type d’échantillon partagent un tube.</p></div>
+    <div class="table-actions">
+      @if (consultationId) {
+        <a class="ui-button" [routerLink]="['/laboratoire/consultation', consultationId]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Demande</a>
+      }
+      <button class="ui-button primary" type="button" [disabled]="!etiquettes.length" (click)="imprimer()">
+        <mat-icon aria-hidden="true">print</mat-icon> Imprimer {{ feuilles.length }} étiquette(s)</button>
+    </div>
+  </header>
+
+  <section class="ui-panel reglages outils" aria-label="Réglages d’impression">
+    <label class="ui-field">Format
+      <select [(ngModel)]="format" (ngModelChange)="changerFormat()">
+        <option value="rouleau">Imprimante d’étiquettes (50 × 30 mm)</option>
+        <option value="planche">Planche A4 (3 colonnes)</option>
+      </select></label>
+    <label class="ui-field">Exemplaires par tube
+      <input type="number" min="1" max="5" [(ngModel)]="copies"></label>
+  </section>
+
+  @if (chargement) { <p role="status">Préparation des étiquettes…</p> }
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  <div class="feuille">
+    @for (e of feuilles; track $index) {
+      <article class="etiquette" [class.urgent]="e.urgent">
+        <div class="ligne-haut">
+          <strong class="nom">{{ e.patient }}</strong>
+          @if (e.urgent) { <span class="urgence">URGENT</span> }
+        </div>
+        <div class="identite">{{ e.numeroDossier || '—' }} · {{ sexe(e) }}@if (e.age !== null) { · {{ e.age }} ans }
+          @if (e.dateNaissance) { · {{ e.dateNaissance | date:'dd/MM/yyyy' }} }</div>
+        <svg class="code-barres" [attr.viewBox]="'0 0 ' + e.largeur + ' 30'" preserveAspectRatio="none" role="img" [attr.aria-label]="'Code-barres ' + e.code">
+          @for (b of e.barres; track $index) { <rect [attr.x]="b.x" y="0" [attr.width]="b.largeur" height="30" /> }
+        </svg>
+        <div class="code">{{ e.code }}</div>
+        <div class="examens">{{ e.nature }} · {{ e.examens.join(', ') }}</div>
+        <div class="date">Prélevé le {{ e.preleveLe | date:'dd/MM/yy HH:mm' }}</div>
+      </article>
+    }
+  </div>
+</main>

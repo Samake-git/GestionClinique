@@ -58,3 +58,25 @@ td small { display: block; color: var(--muted); }
 .calculees ul { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .calculees li { display: grid; grid-template-columns: minmax(10rem, 1.4fr) minmax(6rem, .8fr) minmax(6rem, .8fr) auto; gap: .6rem; align-items: center; }
 .calculees small { color: var(--muted); }
+
+.delais-bandeau { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .6rem; }
+.indicateurs > * { display: grid; gap: .1rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  text-align: left; font: inherit; }
+.indicateurs span { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.indicateurs small { color: var(--muted); }
+.indicateur-bouton { cursor: pointer; }
+.indicateur-bouton:disabled { cursor: default; }
+.indicateur-bouton[aria-pressed="true"] { border-color: #b91c1c; box-shadow: 0 0 0 1px #b91c1c inset; }
+.indicateur-bouton.alerte span { color: #b91c1c; }
+.retards { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.retards li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .35rem .6rem; border-radius: 10px; background: #fff5f5; }
+.retards small { color: var(--muted); }
+.lien { padding: 0; border: 0; background: none; color: var(--primary, #0f766e); font: inherit; font-weight: 600; cursor: pointer; }
+.filtre-urgent { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+.hors-delai { color: #9a3412; }
+.renseignements, .delai-fiche { display: flex; gap: .45rem; align-items: flex-start; margin: .2rem 0; }
+.renseignements { padding: .55rem .8rem; border-radius: 12px; background: #eef5fc; color: #1f4f7a; }
+.delai-fiche { color: var(--muted); font-size: .9rem; }
+.delai-fiche.retard { color: #b91c1c; font-weight: 600; }
+.renseignements mat-icon, .delai-fiche mat-icon { flex: none; font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }

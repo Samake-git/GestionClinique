@@ -8,4 +8,6 @@ export interface TypeAnalyse {
     codeCatalogue?: string | null;
     echantillon?: string | null;
     loinc?: string | null;
+    delaiRoutine?: number | null;
+    delaiUrgence?: number | null;
   }

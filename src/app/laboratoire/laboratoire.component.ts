@@ -2,22 +2,25 @@ import { CommonModule } from '@angular/common';
 import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ModaleComponent } from '../shared/modale.component';
-import { catchError, finalize, forkJoin, Observable, of } from 'rxjs';
+import { catchError, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { CatalogueReferenceComponent } from './catalogue-reference.component';
+import { OrganisationLaboComponent } from './organisation-labo.component';
+import { PrescriptionLaboComponent } from './prescription-labo.component';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
 import {
-  ActionLabo, Anteriorite, classements, ContexteSaisie, DemandeAnalyse, EtapeAnalyse, LaboratoireService, libelleReference,
-  libellesJournal, MesureLaboratoire, ReferenceLaboratoire, valeursPossibles, variation,
+  ActionLabo, Anteriorite, classements, ContexteSaisie, DemandeAnalyse, duree, EtapeAnalyse, LaboratoireService, libelleReference,
+  libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation,
 } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent,
+    PrescriptionLaboComponent, OrganisationLaboComponent],
   templateUrl: './laboratoire.component.html',
   styleUrl: './laboratoire.component.css',
 })
@@ -26,6 +29,7 @@ export class LaboratoireComponent implements OnInit {
   private readonly labo = inject(LaboratoireService);
   private readonly types = inject(TypeAnalyseService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly ficheElement = viewChild<ElementRef<HTMLElement>>('ficheElement');
   readonly etapes: Record<EtapeAnalyse, string> = {
@@ -39,6 +43,11 @@ export class LaboratoireComponent implements OnInit {
   contexteSaisie: ContexteSaisie | null = null;
   anteriorites = new Map<string, Anteriorite>();
   catalogueReferenceOuvert = false;
+  organisationOuverte = false;
+  urgentes = false;
+  tableauDelais: TableauDelais | null = null;
+  retardsOuverts = false;
+  readonly duree = duree;
   consultation?: number;
   etape: EtapeAnalyse | '' = '';
   page = 0;
@@ -92,7 +101,10 @@ export class LaboratoireComponent implements OnInit {
     }
     this.chargerTypes();
     this.charger();
-    if (!this.consultation) this.chargerSuivis();
+    if (!this.consultation) {
+      this.chargerSuivis();
+      this.chargerDelais();
+    }
     const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
     if (demande > 0 && Number.isSafeInteger(demande)) {
       this.labo.fiche(demande).subscribe({
@@ -111,6 +123,52 @@ export class LaboratoireComponent implements OnInit {
     }
   }
 
+  chargerDelais(): void {
+    if (this.consultation) return;
+    this.labo.delais().subscribe({next: tableau => this.tableauDelais = tableau, error: () => this.tableauDelais = null});
+  }
+
+  /** Après la prescription : confirmation, et mention des examens déjà en cours non prescrits à nouveau. */
+  prescrit(prescription: Prescription): void {
+    this.demandeOuverte = false;
+    const creees = prescription.creees.length;
+    this.confirmation = (creees ? `${creees} examen(s) prescrit(s).` : 'Aucun nouvel examen prescrit.')
+      + (prescription.ignorees.length ? ` Déjà en cours, non prescrit(s) à nouveau : ${prescription.ignorees.join(', ')}.` : '');
+    if (creees) this.choisir(prescription.creees[0]);
+    this.charger(0);
+  }
+
+  changerPriorite(fiche: DemandeAnalyse): void {
+    this.enregistrer(this.labo.changerPriorite(fiche.id, fiche.priorite === 'URGENT' ? 'ROUTINE' : 'URGENT'),
+      fiche.priorite === 'URGENT' ? 'Demande repassée en routine.' : 'Demande passée en urgence.');
+  }
+
+  /** Prélève en une fois tous les examens à prélever de la même demande, puis ouvre leurs étiquettes. */
+  preleverTout(fiche: DemandeAnalyse): void {
+    if (this.envoi) return;
+    this.envoi = true;
+    this.erreur = '';
+    this.labo.lister(0, fiche.consultationId).pipe(
+      map(({items}) => items.filter(d => d.etape === 'DEMANDEE').map(d => d.id).sort((a, b) => a - b)),
+      switchMap(ids => this.labo.prelevementGroupe(ids.length ? ids : [fiche.id]).pipe(map(etiquettes => ({ids, etiquettes})))),
+      finalize(() => this.envoi = false),
+    ).subscribe({
+      next: ({ids}) => this.router.navigate(['/laboratoire/etiquettes'], {queryParams: {ids: ids.join(',')}}),
+      error: erreur => this.erreur = erreur.error?.detail || 'Impossible d’enregistrer le prélèvement.',
+    });
+  }
+
+  imprimerEtiquette(fiche: DemandeAnalyse): void {
+    this.router.navigate(['/laboratoire/etiquettes'], {queryParams: {ids: fiche.id}});
+  }
+
+  filtrerUrgentes(): void {
+    this.page = 0;
+    this.selection = undefined;
+    if (this.urgentes) this.etape = '';
+    this.charger();
+  }
+
   private chargerSuivis(): void {
     this.labo.totalSuivisCritiques().subscribe({
       next: total => this.suivisEnAttente = total,
@@ -121,7 +179,7 @@ export class LaboratoireComponent implements OnInit {
   charger(page = this.page): void {
     this.chargement = true;
     this.erreur = '';
-    this.labo.lister(page, this.consultation, this.etape || undefined)
+    this.labo.lister(page, this.consultation, this.etape || undefined, this.urgentes && !this.consultation)
       .pipe(finalize(() => this.chargement = false)).subscribe({
         next: ({items, suite}) => {
           this.page = page;
@@ -172,8 +230,13 @@ export class LaboratoireComponent implements OnInit {
       rectifier: {revision: this.versionExaminee, mesures: this.mesures, texte: this.valeurLibre,
         motif: this.texte, communication: this.communication, conclusion: this.conclusion},
     };
-    this.enregistrer(this.labo.enregistrer(this.selection.id, action, options[action]),
-      securiserPublication ? 'Compte rendu publié.' : 'Demande mise à jour.');
+    const fiche = this.selection;
+    // Réception par tube : tous les examens qui partagent ce code d’échantillon sont acceptés ou refusés ensemble.
+    const requete = action === 'reception' && fiche.codeEchantillon
+      ? this.labo.recevoirTube(fiche.codeEchantillon, this.action !== 'refuser', this.texte)
+        .pipe(map(demandes => demandes.find(d => d.id === fiche.id) ?? demandes[0]))
+      : this.labo.enregistrer(fiche.id, action, options[action]);
+    this.enregistrer(requete, securiserPublication ? 'Compte rendu publié.' : 'Demande mise à jour.');
   }
 
   ouvrirSaisie(fiche: DemandeAnalyse, action: 'saisir' | 'rectifier' = 'saisir'): void {
@@ -467,7 +530,10 @@ export class LaboratoireComponent implements OnInit {
         this.choisir(demande);
         this.confirmation = confirmation;
         this.charger();
-        if (!this.consultation) this.chargerSuivis();
+        if (!this.consultation) {
+          this.chargerSuivis();
+          this.chargerDelais();
+        }
       },
       error: erreur => this.erreur = erreur.error?.detail ||
         'Impossible d’enregistrer. Vérifiez les informations et vos droits.',

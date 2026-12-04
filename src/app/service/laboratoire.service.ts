@@ -136,8 +136,38 @@ export interface MesureLaboratoire {
 export const libellesJournal: Record<string, string> = {
   PRELEVEMENT: 'Prélèvement enregistré', RECEPTION: 'Échantillon accepté', REFUS_ECHANTILLON: 'Échantillon refusé',
   SAISIE: 'Résultat transmis pour validation', RETOUR_SAISIE: 'Résultat renvoyé pour correction',
-  PUBLICATION: 'Compte rendu publié', RECTIFICATIF: 'Compte rendu rectifié',
+  PUBLICATION: 'Compte rendu publié', RECTIFICATIF: 'Compte rendu rectifié', PRIORITE: 'Priorité modifiée',
 };
+
+export type Priorite = 'ROUTINE' | 'URGENT';
+
+export interface ExamenBilan { typeId: number; nom: string; prix: number; echantillon: string | null; }
+export interface BilanLabo { id: number; nom: string; codeCatalogue: string | null; actif: boolean; examens: ExamenBilan[]; total: number; }
+export interface SuggestionBilan { code: string; nom: string; examens: string[]; manquants: string[]; codesManquants: string[]; importe: boolean; }
+export interface Prescription { creees: DemandeAnalyse[]; ignorees: string[]; }
+export interface Etiquette {
+  code: string; nature: string | null; patient: string; numeroDossier: string | null; sexe: 'M' | 'F' | null; age: number | null;
+  dateNaissance: string | null; examens: string[]; preleveLe: string | null; urgent: boolean; consultationId: number;
+}
+export interface DelaiExamen {
+  typeId: number; examen: string; validees: number; medianeMinutes: number | null; pourcentageDansDelais: number | null;
+  cibleRoutine: number; cibleUrgence: number;
+}
+export interface TableauDelais {
+  enCours: number; aPrelever: number; urgentes: number; enRetard: number; retards: DemandeAnalyse[];
+  valideesSur30Jours: number; pourcentageDansDelais: number | null; medianeMinutes: number | null; examens: DelaiExamen[];
+}
+
+/** Durée lisible : 45 min, 4 h, 1 h 30, 2 j. */
+export function duree(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return '—';
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440 || minutes % 1440) {
+    const h = Math.floor(minutes / 60), m = minutes % 60;
+    return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+  }
+  return `${minutes / 1440} j`;
+}
 
 export interface RapportLaboratoire {
   analyseId: number;
@@ -203,6 +233,15 @@ export interface DemandeAnalyse {
   recuLe?: string;
   versionRapport?: number;
   journal?: {action: string; date: string; auteurId: number; detail: string | null}[];
+  priorite?: Priorite;
+  demandeLe?: string | null;
+  delaiMinutes?: number | null;
+  echeance?: string | null;
+  enRetard?: boolean;
+  dansLesDelais?: boolean | null;
+  bilan?: string | null;
+  renseignements?: string | null;
+  echantillonAttendu?: string | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -210,8 +249,9 @@ export class LaboratoireService {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/laboratoire/demandes';
 
-  lister(page: number, consultation?: number, etape?: EtapeAnalyse) {
+  lister(page: number, consultation?: number, etape?: EtapeAnalyse, urgentes = false) {
     let params = new HttpParams().set('page', page);
+    if (urgentes) params = params.set('urgentes', true);
     if (consultation !== undefined) params = params.set('consultation', consultation);
     if (etape) params = params.set('etape', etape);
     return this.http.get<DemandeAnalyse[]>(this.url, {...this.options(), params, observe: 'response'}).pipe(
@@ -245,6 +285,45 @@ export class LaboratoireService {
 
   compteRendu(consultationId: number) {
     return this.http.get<CompteRendu>(`/api/laboratoire/comptes-rendus/${consultationId}`, this.options());
+  }
+
+  bilans() { return this.http.get<BilanLabo[]>('/api/laboratoire/bilans', this.options()); }
+
+  enregistrerBilan(bilan: {nom: string; typeIds: number[]; actif: boolean}, id?: number) {
+    return id ? this.http.put<BilanLabo>(`/api/laboratoire/bilans/${id}`, bilan, this.options())
+      : this.http.post<BilanLabo>('/api/laboratoire/bilans', bilan, this.options());
+  }
+
+  supprimerBilan(id: number) { return this.http.delete<void>(`/api/laboratoire/bilans/${id}`, this.options()); }
+
+  suggestionsBilans() { return this.http.get<SuggestionBilan[]>('/api/laboratoire/bilans/suggestions', this.options()); }
+
+  importerBilan(code: string) { return this.http.post<BilanLabo>(`/api/laboratoire/bilans/suggestions/${code}`, {}, this.options()); }
+
+  prescrire(lot: {consultationId: number; typeIds: number[]; bilanId: number | null; priorite: Priorite; renseignements: string}) {
+    return this.http.post<Prescription>(`${this.url}/lot`, lot, this.options());
+  }
+
+  changerPriorite(id: number, priorite: Priorite) {
+    return this.http.put<DemandeAnalyse>(`${this.url}/${id}/priorite`, {priorite}, this.options());
+  }
+
+  prelevementGroupe(ids: number[]) {
+    return this.http.post<Etiquette[]>(`${this.url}/prelever-lot`, {ids}, this.options());
+  }
+
+  recevoirTube(code: string, accepte: boolean, motif: string) {
+    return this.http.post<DemandeAnalyse[]>('/api/laboratoire/echantillons/reception', {code, accepte, motif}, this.options());
+  }
+
+  etiquettes(ids: number[]) {
+    return this.http.get<Etiquette[]>('/api/laboratoire/etiquettes', {...this.options(), params: {ids: ids.join(',')}});
+  }
+
+  delais() { return this.http.get<TableauDelais>('/api/laboratoire/delais', this.options()); }
+
+  modifierDelais(typeId: number, routine: number, urgence: number) {
+    return this.http.put<unknown>(`/api/laboratoire/types/${typeId}/delais`, {routine, urgence}, this.options());
   }
 
   catalogueReference() {

@@ -15,6 +15,8 @@
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
         </a>
         @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+          <button type="button" class="ui-button" (click)="organisationOuverte = true">
+            <mat-icon aria-hidden="true">fact_check</mat-icon> Bilans et délais</button>
           <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
             <mat-icon aria-hidden="true">tune</mat-icon> Valeurs de référence</button>
           <button type="button" class="ui-button primary" (click)="catalogueReferenceOuvert = true">
@@ -27,17 +29,46 @@
   @if (erreur && !action && !demandeOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
 
+  @if (!consultation && tableauDelais; as t) {
+    <section class="ui-panel delais-bandeau" aria-label="Suivi des délais de rendu">
+      <div class="indicateurs">
+        <div><span>{{ t.enCours }}</span><small>en cours</small></div>
+        <div><span>{{ t.aPrelever }}</span><small>à prélever</small></div>
+        <button type="button" class="indicateur-bouton" [class.alerte]="t.urgentes" (click)="urgentes = !urgentes; filtrerUrgentes()"
+                [attr.aria-pressed]="urgentes"><span>{{ t.urgentes }}</span><small>urgente(s)</small></button>
+        <button type="button" class="indicateur-bouton" [class.alerte]="t.enRetard" (click)="retardsOuverts = !retardsOuverts"
+                [attr.aria-expanded]="retardsOuverts" [disabled]="!t.enRetard"><span>{{ t.enRetard }}</span><small>en retard</small></button>
+        <div><span>{{ t.pourcentageDansDelais === null ? '—' : t.pourcentageDansDelais + ' %' }}</span>
+          <small>rendus dans les délais · 30 j ({{ t.valideesSur30Jours }})</small></div>
+        <div><span>{{ duree(t.medianeMinutes) }}</span><small>délai médian de rendu</small></div>
+      </div>
+      @if (retardsOuverts && t.retards.length) {
+        <ul class="retards">
+          @for (r of t.retards; track r.id) {
+            <li><button type="button" class="lien" (click)="ouvrirFiche(r)">{{ r.examen }} · {{ r.patient }}</button>
+              @if (r.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+              <small>attendu à {{ r.echeance | date:'dd/MM HH:mm' }} · {{ etapes[r.etape] }}</small></li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
   <section class="ui-panel" aria-label="Demandes du laboratoire">
     <div class="ui-toolbar">
       @if (!consultation) {
         <label class="ui-field">État de la demande
-          <select [(ngModel)]="etape" (ngModelChange)="page = 0; selection = undefined; charger()" [disabled]="chargement">
+          <select [(ngModel)]="etape" (ngModelChange)="page = 0; selection = undefined; urgentes = false; charger()" [disabled]="chargement">
             <option value="">Tous les états</option>
             @for (item of etapes | keyvalue; track item.key) { <option [value]="item.key">{{ item.value }}</option> }
           </select>
         </label>
       }
-      <button class="ui-button" type="button" [disabled]="chargement || envoi" (click)="charger()">
+      @if (!consultation) {
+        <label class="filtre-urgent"><input type="checkbox" [(ngModel)]="urgentes" (ngModelChange)="filtrerUrgentes()" [disabled]="chargement">
+          Urgentes en cours</label>
+      }
+      <button class="ui-button" type="button" [disabled]="chargement || envoi" (click)="charger(); chargerDelais()">
         <mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
     </div>
     @if (chargement) { <p role="status">Chargement des demandes…</p> }
@@ -52,11 +83,17 @@
             @for (demande of demandes; track demande.id) {
               <tr [class.current-request]="selection?.id === demande.id">
                 <td><span class="table-person">{{ demande.patient }}</span><span class="table-secondary">Demande nº {{ demande.id }}</span></td>
-                <td>{{ demande.examen }}</td>
+                <td>{{ demande.examen }}
+                  @if (demande.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+                  @if (demande.bilan) { <span class="table-secondary">{{ demande.bilan }}</span> }</td>
                 <td><span class="ui-tag" [class.waiting]="demande.etape === 'A_VALIDER'" [class.neutral]="demande.etape === 'ANNULEE'">
                   {{ demande.etape === 'PRELEVEE' && demande.codeEchantillon
                       ? (demande.recuLe ? 'À saisir' : 'À réceptionner') : etapes[demande.etape] }}
-                </span></td>
+                </span>
+                  @if (demande.enRetard) { <span class="ui-tag alert-tag">En retard</span> }
+                  @else if (demande.echeance && (demande.etape === 'PRELEVEE' || demande.etape === 'A_VALIDER')) {
+                    <span class="table-secondary">à rendre avant {{ demande.echeance | date:'dd/MM HH:mm' }}</span> }
+                  @if (demande.dansLesDelais === false) { <span class="table-secondary hors-delai">rendu hors délai</span> }</td>
                 <td><button class="ui-button" type="button" [attr.aria-label]="'Ouvrir la demande ' + demande.id"
                             (click)="ouvrirFiche(demande)" [disabled]="envoi">Ouvrir</button></td>
               </tr>
@@ -79,8 +116,24 @@
           <h2 id="titre-fiche">{{ fiche.examen }} · Demande nº {{ fiche.id }}</h2>
           <p>{{ fiche.patient }} · Visite nº {{ fiche.ticketId }}</p>
         </div>
+        @if (fiche.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
         <span class="ui-tag" [class.waiting]="fiche.etape === 'A_VALIDER'">{{ etapes[fiche.etape] }}</span>
       </div>
+      @if (fiche.renseignements) {
+        <p class="renseignements"><mat-icon aria-hidden="true">assignment</mat-icon> <span><strong>Renseignements cliniques</strong> · {{ fiche.renseignements }}</span></p>
+      }
+      <p class="delai-fiche" [class.retard]="fiche.enRetard">
+        <mat-icon aria-hidden="true">{{ fiche.enRetard ? 'alarm' : 'timer' }}</mat-icon>
+        <span>
+          @if (fiche.bilan) { {{ fiche.bilan }} · }
+          {{ fiche.priorite === 'URGENT' ? 'Urgent' : 'Routine' }} · rendu visé sous {{ duree(fiche.delaiMinutes) }}
+          @if (fiche.echeance && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
+            · {{ fiche.enRetard ? 'en retard depuis' : 'à rendre avant' }} {{ fiche.echeance | date:'dd/MM/yyyy HH:mm' }}
+          } @else if (!fiche.echeance && fiche.etape === 'DEMANDEE') { · le délai court à la réception de l’échantillon }
+          @if (fiche.dansLesDelais === true) { · rendu dans les délais }
+          @if (fiche.dansLesDelais === false) { · rendu hors délai }
+        </span>
+      </p>
 
       @if (fiche.codeEchantillon) {
         <div class="sample">
@@ -135,8 +188,13 @@
       <div class="actions-fiche">
         @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
           @if (fiche.etape === 'DEMANDEE') {
-            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction('prelever')">
-              <mat-icon aria-hidden="true">colorize</mat-icon> Enregistrer le prélèvement</button>
+            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="preleverTout(fiche)">
+              <mat-icon aria-hidden="true">colorize</mat-icon> Prélever toute la demande et imprimer les étiquettes</button>
+            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('prelever')">Prélever cet examen seul</button>
+          }
+          @if (fiche.codeEchantillon) {
+            <button class="ui-button" type="button" (click)="imprimerEtiquette(fiche)">
+              <mat-icon aria-hidden="true">qr_code_2</mat-icon> Étiquette</button>
           }
           @if (fiche.etape === 'PRELEVEE' && fiche.codeEchantillon && !fiche.recuLe) {
             <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction(null); executer('reception')">
@@ -158,6 +216,12 @@
             <button class="ui-button" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche, 'rectifier')">
               <mat-icon aria-hidden="true">history_edu</mat-icon> Préparer un rectificatif</button>
           }
+        }
+        @if ((auth.hasPermission('LABORATOIRE.CREATE') || auth.hasPermission('LABORATOIRE.UPDATE') || auth.hasPermission('LABORATOIRE.VALIDER'))
+             && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
+          <button class="ui-button" type="button" [disabled]="envoi" (click)="changerPriorite(fiche)">
+            <mat-icon aria-hidden="true">{{ fiche.priorite === 'URGENT' ? 'schedule' : 'bolt' }}</mat-icon>
+            {{ fiche.priorite === 'URGENT' ? 'Repasser en routine' : 'Passer en urgence' }}</button>
         }
         @if (auth.hasPermission('LABORATOIRE.UPDATE') && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
           <button class="ui-button danger-texte" type="button" [disabled]="envoi" (click)="ouvrirAction('annuler')">Annuler la demande</button>
@@ -188,7 +252,8 @@
     @switch (action) {
       @case ('prelever') {
         <form id="form-action" class="ui-grille" (ngSubmit)="executer('prelever')">
-          <label class="ui-field">Code de l’échantillon <input name="code" [(ngModel)]="codeEchantillon" maxlength="60" required></label>
+          <label class="ui-field">Code de l’échantillon <input name="code" [(ngModel)]="codeEchantillon" maxlength="60"
+            placeholder="Laisser vide pour le générer"></label>
           <label class="ui-field">Nature de l’échantillon <input name="nature" [(ngModel)]="natureEchantillon" maxlength="120" required placeholder="Ex. Sang veineux"></label>
         </form>
       }
@@ -216,7 +281,7 @@
     <button class="ui-button" type="button" (click)="fermerAction()" [disabled]="envoi || classementEnCours">Fermer</button>
     @switch (action) {
       @case ('prelever') {
-        <button class="ui-button primary" type="submit" form="form-action" [disabled]="envoi || !codeEchantillon.trim() || !natureEchantillon.trim()">
+        <button class="ui-button primary" type="submit" form="form-action" [disabled]="envoi || !natureEchantillon.trim()">
           {{ envoi ? 'Enregistrement…' : 'Enregistrer le prélèvement' }}</button>
       }
       @case ('valider') {
@@ -366,24 +431,11 @@
   </label>
 </ng-template>
 
-<!-- Nouvelle demande depuis une consultation -->
-<app-modale [ouverte]="demandeOuverte" titre="Nouvelle demande d’analyse" icone="add_circle" largeur="34rem"
-  [occupee]="envoi" (fermee)="fermerDemande()">
-  <form id="form-demande" class="pile" (ngSubmit)="demander()">
-    <label class="ui-field">Type d’analyse
-      <select name="type" [(ngModel)]="typeId" required>
-        <option [ngValue]="null">Choisir un examen</option>
-        @for (type of catalogue; track type.id) { <option [ngValue]="type.id">{{ type.nom }} · {{ type.prix | number }} FCFA</option> }
-      </select>
-    </label>
-  </form>
-  @if (erreur && demandeOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
-  <ng-container actions>
-    <button class="ui-button" type="button" (click)="fermerDemande()" [disabled]="envoi">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-demande" [disabled]="!typeId || envoi">
-      {{ envoi ? 'Enregistrement…' : 'Créer la demande' }}</button>
-  </ng-container>
-</app-modale>
+<!-- Prescription depuis une consultation : bilans, examens, priorité -->
+@if (consultation) {
+  <app-prescription-labo [ouvert]="demandeOuverte" [consultationId]="consultation" [types]="catalogue"
+                         (fermee)="fermerDemande()" (prescrit)="prescrit($event)" />
+}
 
 <!-- Catalogue des valeurs de référence -->
 <app-modale [ouverte]="catalogueOuvert" titre="Valeurs de référence du laboratoire" icone="tune" largeur="60rem"
@@ -502,3 +554,4 @@
 </ng-template>
 
 <app-catalogue-reference [ouvert]="catalogueReferenceOuvert" (fermee)="catalogueReferenceOuvert = false" (importe)="chargerTypes()" />
+<app-organisation-labo [ouvert]="organisationOuverte" (fermee)="organisationOuverte = false; chargerTypes()" />
