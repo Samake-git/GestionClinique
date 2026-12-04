@@ -87,9 +87,14 @@
         <p class="etat" role="status">{{ messageAnalyse }}</p>
       }
     </div>
-    <label class="ui-field large">Nom de l’examen <input formControlName="nomExamen" maxlength="150"></label>
+    <label class="ui-field large">Nom de l’examen <input formControlName="nomExamen" maxlength="150" list="examens-connus" autocomplete="off" (change)="completerExamen()">
+      <datalist id="examens-connus">
+        @for (p of dictionnaire?.parametres ?? []; track p.parametre) { <option [value]="p.parametre">{{ p.unite ? p.unite + ' · ' : '' }}{{ p.examen }}</option> }
+        @for (e of examensCatalogue; track e) { <option [value]="e">Examen du catalogue</option> }
+      </datalist></label>
     <label class="ui-field">Résultat <input formControlName="resultat" maxlength="150"></label>
-    <label class="ui-field">Unité <input formControlName="unite" maxlength="40" placeholder="Ex. g/dL"></label>
+    <label class="ui-field">Unité <input formControlName="unite" maxlength="40" placeholder="Ex. g/dL" list="unites-resultat" autocomplete="off">
+      <datalist id="unites-resultat">@for (u of dictionnaire?.unites ?? []; track u) { <option [value]="u"></option> }</datalist></label>
     <label class="ui-field large">Valeurs normales <input formControlName="norme" maxlength="120" placeholder="Ex. 12 – 16"></label>
     <label class="ui-field large">Commentaire <textarea formControlName="commentaire" rows="3" maxlength="1000"></textarea></label>
   </form>

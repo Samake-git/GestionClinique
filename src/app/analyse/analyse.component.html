@@ -66,12 +66,12 @@
   <form id="form-analyse" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
     <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection" (patientChange)="patient = $event" />
     <label class="ui-field">Type d’analyse
-      <select formControlName="typeAnalyseId">
+      <select formControlName="typeAnalyseId" (change)="categorieDuType()">
         <option [ngValue]="0" disabled>Choisir</option>
         @for (t of typeAnalyses; track t.id) { <option [ngValue]="t.id">{{ t.nom }} · {{ t.prix | number:'1.0-0' }} FCFA</option> }
       </select>
     </label>
-    <label class="ui-field">Catégorie
+    <label class="ui-field">Catégorie <small class="muted">(remplie selon l’examen)</small>
       <select formControlName="categorieId">
         <option [ngValue]="0">Aucune</option>
         @for (c of categoriesAnalyse; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }

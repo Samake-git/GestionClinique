@@ -17,6 +17,8 @@ export interface ChampReferentiel {
   maxLength?: number;
   /** Affiché comme colonne du tableau (par défaut : oui). */
   colonne?: boolean;
+  /** Valeurs connues proposées à la saisie (liste de suggestions, la saisie libre reste possible). */
+  suggestions?: () => string[];
 }
 
 /** Opérations d'un référentiel ; une opération absente masque le bouton correspondant. */
@@ -116,7 +118,13 @@ export interface ConfigReferentiel<T extends {id?: number}> {
                        [attr.min]="champ.type === 'nombre' || champ.type === 'montant' ? 0 : null"
                        [attr.inputmode]="champ.type === 'montant' ? 'numeric' : null"
                        [attr.maxlength]="champ.type === 'nombre' || champ.type === 'montant' ? null : (champ.maxLength || 255)"
+                       [attr.list]="champ.suggestions ? 'suggestions-' + champ.cle : null" [attr.autocomplete]="champ.suggestions ? 'off' : null"
                        [placeholder]="champ.placeholder || ''">
+                @if (champ.suggestions) {
+                  <datalist [id]="'suggestions-' + champ.cle">
+                    @for (suggestion of champ.suggestions(); track suggestion) { <option [value]="suggestion"></option> }
+                  </datalist>
+                }
               }
               @if (f.controls[champ.cle].invalid && f.controls[champ.cle].touched) {
                 <small class="erreur">{{ champ.type === 'nombre' || champ.type === 'montant' ? 'Indiquez un nombre positif.' : 'Ce champ est requis.' }}</small>

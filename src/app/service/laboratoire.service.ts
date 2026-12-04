@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map } from 'rxjs';
+import { map, Observable, shareReplay } from 'rxjs';
+import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
 
 export type EtapeAnalyse = 'DEMANDEE' | 'PRELEVEE' | 'A_VALIDER' | 'VALIDEE' | 'ANNULEE';
 export type ActionLabo = 'prelever' | 'reception' | 'saisir' | 'valider' | 'annuler' | 'retour' | 'rectifier';
@@ -34,6 +35,83 @@ export interface ReferenceLaboratoire {
   calcul?: string | null;
   decimales?: number | null;
   delta?: string | null;
+}
+
+/** Paramètre connu du catalogue : de quoi préremplir unité, type de résultat et norme générale. */
+export interface ParametreConnu {
+  parametre: string; code: string | null; loinc: string | null; unite: string | null;
+  typeReference: 'QUANTITATIVE' | 'QUALITATIVE' | null; borneBasse: string | null; borneHaute: string | null;
+  critiqueBasse: string | null; critiqueHaute: string | null; attendu: string | null; valeurs: string | null; norme: string | null;
+  decimales: number | null; source: string | null; examen: string; discipline: string;
+  /** Toutes les normes du catalogue pour ce paramètre (par âge, sexe, grossesse…). */
+  references: ReferenceLaboratoire[];
+}
+
+/** Patient pour qui la référence est choisie, quand le paramètre a des normes selon l’âge ou le sexe. */
+export interface PatientReference { sexe: 'M' | 'F' | null; ageJours: number | null; enceinte: boolean; }
+export interface DictionnaireLabo { parametres: ParametreConnu[]; unites: string[]; disciplines: string[]; echantillons: string[]; }
+
+/** Retrouve un paramètre connu par son nom, sans tenir compte des majuscules ni des accents. */
+export function parametreConnu(dictionnaire: DictionnaireLabo | null, nom: string | null | undefined): ParametreConnu | undefined {
+  const cle = cleTexte(nom);
+  return cle ? dictionnaire?.parametres.find(p => cleTexte(p.parametre) === cle || cleTexte(p.code) === cle) : undefined;
+}
+
+/** Paramètre unique d’un examen du catalogue désigné par son nom (ex. « Glycémie à jeun » → glucose à jeun). */
+export function parametreDExamen(dictionnaire: DictionnaireLabo | null, examen: string | null | undefined): ParametreConnu | undefined {
+  const cle = cleTexte(examen);
+  const parametres = cle ? dictionnaire?.parametres.filter(p => cleTexte(p.examen) === cle) ?? [] : [];
+  return parametres.length === 1 ? parametres[0] : undefined;
+}
+
+export function cleTexte(valeur: string | null | undefined): string {
+  return (valeur ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+}
+
+/**
+ * Complète une référence saisie à la main avec ce que le catalogue connaît du paramètre : nom exact, unité, type,
+ * bornes ou valeurs attendues. Ne remplace jamais ce que le laborantin a déjà renseigné.
+ */
+export function completerReference(reference: ReferenceLaboratoire, dictionnaire: DictionnaireLabo | null, patient?: PatientReference | null): boolean {
+  const connu = parametreConnu(dictionnaire, reference.parametre);
+  if (!connu) return false;
+  reference.parametre = connu.parametre;
+  if (!reference.unite) reference.unite = connu.unite ?? '';
+  if (!reference.code) reference.code = connu.code;
+  if (!reference.loinc) reference.loinc = connu.loinc;
+  const vide = !reference.typeReference && !reference.norme && !reference.borneBasse && !reference.borneHaute;
+  if (!vide) return true;
+  const adaptee = connu.typeReference ? null : referencePatient(connu.references, patient);
+  if (adaptee) {
+    Object.assign(reference, {typeReference: adaptee.typeReference, borneBasse: adaptee.borneBasse, borneHaute: adaptee.borneHaute,
+      critiqueBasse: adaptee.critiqueBasse, critiqueHaute: adaptee.critiqueHaute, attendu: adaptee.attendu, valeurs: adaptee.valeurs,
+      decimales: adaptee.decimales, norme: '', contexte: reference.contexte || adaptee.contexte, source: reference.source || adaptee.source});
+    return true;
+  }
+  reference.typeReference = connu.typeReference;
+  reference.borneBasse = connu.borneBasse;
+  reference.borneHaute = connu.borneHaute;
+  reference.critiqueBasse = connu.critiqueBasse;
+  reference.critiqueHaute = connu.critiqueHaute;
+  if (!reference.source) reference.source = connu.source;
+  reference.attendu = connu.attendu;
+  reference.valeurs = connu.valeurs;
+  reference.decimales = connu.decimales;
+  reference.norme = connu.typeReference ? '' : connu.norme ?? '';
+  return true;
+}
+
+/** Norme du catalogue qui correspond au patient (âge, sexe, grossesse), la plus précise d’abord. */
+export function referencePatient(references: ReferenceLaboratoire[], patient?: PatientReference | null): ReferenceLaboratoire | null {
+  if (!patient) return null;
+  const age = patient.ageJours;
+  const candidates = references.filter(r =>
+    (!r.sexe || r.sexe === patient.sexe)
+    && (r.grossesse == null || r.grossesse === patient.enceinte)
+    && (r.ageMinJours == null || (age != null && age >= r.ageMinJours))
+    && (r.ageMaxJours == null || (age != null && age < r.ageMaxJours)));
+  const precision = (r: ReferenceLaboratoire) => (r.grossesse ? 4 : 0) + (r.sexe ? 2 : 0) + (r.ageMinJours != null || r.ageMaxJours != null ? 1 : 0);
+  return candidates.sort((x, y) => precision(y) - precision(x))[0] ?? null;
 }
 
 export function valeursPossibles(reference: ReferenceLaboratoire): string[] {
@@ -244,6 +322,7 @@ export interface DemandeAnalyse {
   echantillonAttendu?: string | null;
   appareilId?: number | null;
   appareil?: string | null;
+  categorie?: string | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -290,6 +369,18 @@ export class LaboratoireService {
   }
 
   bilans() { return this.http.get<BilanLabo[]>('/api/laboratoire/bilans', this.options()); }
+
+  private dictionnaireCache?: Observable<DictionnaireLabo>;
+
+  /** Paramètres, unités, disciplines et échantillons connus ; chargé une fois par session. */
+  dictionnaire(): Observable<DictionnaireLabo> {
+    this.dictionnaireCache ??= this.http.get<DictionnaireLabo>('/api/laboratoire/dictionnaire', this.options())
+      .pipe(shareReplay({bufferSize: 1, refCount: false}));
+    return this.dictionnaireCache;
+  }
+
+  /** Crée les catégories usuelles qui manquent (disciplines du laboratoire) et renvoie toutes les catégories. */
+  categoriesUsuelles() { return this.http.post<CategorieAnalyse[]>('/api/laboratoire/categories/usuelles', {}, this.options()); }
 
   enregistrerBilan(bilan: {nom: string; typeIds: number[]; actif: boolean}, id?: number) {
     return id ? this.http.put<BilanLabo>(`/api/laboratoire/bilans/${id}`, bilan, this.options())

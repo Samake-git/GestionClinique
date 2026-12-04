@@ -4,14 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ModaleComponent } from '../shared/modale.component';
-import { catchError, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, concatMap, finalize, forkJoin, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 import { CatalogueReferenceComponent } from './catalogue-reference.component';
 import { OrganisationLaboComponent } from './organisation-labo.component';
 import { PrescriptionLaboComponent } from './prescription-labo.component';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
 import {
-  ActionLabo, Anteriorite, classements, ContexteSaisie, DemandeAnalyse, duree, EtapeAnalyse, LaboratoireService, libelleReference,
+  ActionLabo, Anteriorite, classements, completerReference, parametreConnu, ContexteSaisie, DemandeAnalyse, DictionnaireLabo, duree, EtapeAnalyse,
+  LaboratoireService, libelleReference,
   libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation,
 } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
@@ -93,8 +94,17 @@ export class LaboratoireComponent implements OnInit {
   envoi = false;
   erreur = '';
   confirmation = '';
+  dictionnaire: DictionnaireLabo | null = null;
+  serieOuverte = false;
+  serieChargement = false;
+  serieEnvoi = false;
+  serie: DemandeAnalyse[] = [];
+  serieChoix = new Set<number>();
+  serieErreurs: string[] = [];
+  serieRelu = false;
 
   ngOnInit(): void {
+    this.labo.dictionnaire().subscribe({next: dictionnaire => this.dictionnaire = dictionnaire, error: () => this.dictionnaire = null});
     const parametre = this.route.snapshot.paramMap.get('consultationId');
     if (parametre !== null) {
       const id = Number(parametre);
@@ -379,6 +389,77 @@ export class LaboratoireComponent implements OnInit {
   ajouterMesure(): void {
     this.mesures.push({reference: this.referenceVide(), valeur: '', commentaire: ''});
     this.reinitialiserClassement();
+  }
+
+  /** Paramètre reconnu : unité, type de résultat, valeurs possibles et norme générale sont proposés automatiquement. */
+  completerParametre(reference: ReferenceLaboratoire): void {
+    if (completerReference(reference, this.dictionnaire, this.contexteSaisie)) this.reinitialiserClassement();
+  }
+
+  /** Éditeur des références : un paramètre aux normes multiples (âge, sexe, grossesse) reçoit toutes celles du catalogue. */
+  completerLigne(reference: ReferenceLaboratoire): void {
+    const connu = parametreConnu(this.dictionnaire, reference.parametre);
+    const vide = !reference.typeReference && !reference.norme && !reference.borneBasse && !reference.borneHaute;
+    const index = this.references.indexOf(reference);
+    if (connu && vide && !connu.typeReference && connu.references.length > 1 && index >= 0) {
+      this.references.splice(index, 1, ...connu.references.map(norme => ({...norme})));
+      this.messageReferences = `${connu.references.length} normes du catalogue ajoutées pour « ${connu.parametre} » (selon l’âge, le sexe ou la grossesse). Retirez celles que votre laboratoire n’utilise pas.`;
+      return;
+    }
+    completerReference(reference, this.dictionnaire);
+  }
+
+  /** Demandes à valider dont toutes les mesures sont dans la référence : le biologiste peut les publier en une fois. */
+  ouvrirSerie(): void {
+    this.serieOuverte = true;
+    this.serieChargement = true;
+    this.serieErreurs = [];
+    this.serieRelu = false;
+    this.serie = [];
+    this.serieChoix.clear();
+    from([0, 1, 2, 3, 4]).pipe(
+      concatMap(page => this.labo.lister(page, undefined, 'A_VALIDER')),
+      toArray(), finalize(() => this.serieChargement = false),
+    ).subscribe({
+      next: pages => {
+        const vues = new Map<number, DemandeAnalyse>();
+        for (const {items} of pages) for (const fiche of items) vues.set(fiche.id, fiche);
+        this.serie = [...vues.values()].filter(fiche => this.normale(fiche));
+        this.serie.forEach(fiche => this.serieChoix.add(fiche.id));
+      },
+      error: () => this.serieErreurs = ['Impossible de charger les résultats à valider.'],
+    });
+  }
+
+  normale(fiche: DemandeAnalyse): boolean {
+    return fiche.etape === 'A_VALIDER' && !!fiche.mesures?.length && fiche.mesures.every(m => m.classement === 'DANS_REFERENCE');
+  }
+
+  basculerSerie(id: number, coche: boolean): void {
+    if (coche) this.serieChoix.add(id); else this.serieChoix.delete(id);
+  }
+
+  validerSerie(): void {
+    const choisies = this.serie.filter(fiche => this.serieChoix.has(fiche.id));
+    if (!choisies.length || !this.serieRelu || this.serieEnvoi) return;
+    this.serieEnvoi = true;
+    this.serieErreurs = [];
+    from(choisies).pipe(
+      concatMap(fiche => this.labo.enregistrer(fiche.id, 'valider', {saisiLe: fiche.saisiLe, communication: '', conclusion: ''}).pipe(
+        map(() => null),
+        catchError(erreur => of(`${fiche.examen} · ${fiche.patient} : ${erreur.error?.detail || 'validation impossible'}`)))),
+      toArray(), finalize(() => this.serieEnvoi = false),
+    ).subscribe(resultats => {
+      this.serieErreurs = resultats.filter((r): r is string => !!r);
+      const publiees = choisies.length - this.serieErreurs.length;
+      this.confirmation = publiees ? `${publiees} compte(s) rendu(s) publié(s) en série.` : '';
+      if (!this.serieErreurs.length) this.serieOuverte = false;
+      else this.serie = this.serie.filter(fiche => this.serieErreurs.some(e => e.startsWith(`${fiche.examen} · ${fiche.patient} :`)));
+      this.serieChoix = new Set(this.serie.map(fiche => fiche.id));
+      this.serieRelu = false;
+      this.charger();
+      this.chargerDelais();
+    });
   }
 
   reinitialiserClassement(): void {

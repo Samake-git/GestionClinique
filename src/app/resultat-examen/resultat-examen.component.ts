@@ -10,6 +10,7 @@ import { ResultatExamen } from '../interfaces/resultatexamen.model';
 import { AnalyseService } from '../service/analyse.service';
 import { AuthService } from '../service/auth.service';
 import { ResultatExamenService } from '../service/resultatExamen.service';
+import { DictionnaireLabo, LaboratoireService, libelleReference, parametreConnu, parametreDExamen, referencePatient } from '../service/laboratoire.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
@@ -30,6 +31,10 @@ export class ResultatExamenComponent implements OnInit {
   private readonly resultats = inject(ResultatExamenService);
   private readonly analyses = inject(AnalyseService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly labo = inject(LaboratoireService);
+  dictionnaire: DictionnaireLabo | null = null;
+  /** Examens du catalogue à un seul paramètre, proposés aussi par leur nom. */
+  examensCatalogue: string[] = [];
 
   readonly liste = new ListePaginee<ResultatExamen>((q, page, taille) => this.resultats.getResultatsPage(q, page, taille), inject(DestroyRef));
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -70,7 +75,40 @@ export class ResultatExamenComponent implements OnInit {
   get peutCreer(): boolean { return this.authService.hasPermission('LABORATOIRE.CREATE'); }
   get peutModifier(): boolean { return this.authService.hasPermission('LABORATOIRE.UPDATE'); }
 
-  ngOnInit(): void { this.liste.charger(); }
+  ngOnInit(): void {
+    this.liste.charger();
+    this.labo.dictionnaire().subscribe({
+      next: dictionnaire => {
+        this.dictionnaire = dictionnaire;
+        const parExamen = new Map<string, number>();
+        for (const p of dictionnaire.parametres) parExamen.set(p.examen, (parExamen.get(p.examen) ?? 0) + 1);
+        const noms = new Set(dictionnaire.parametres.map(p => p.parametre));
+        this.examensCatalogue = [...parExamen].filter(([nom, n]) => n === 1 && !noms.has(nom)).map(([nom]) => nom);
+      },
+      error: () => this.dictionnaire = null,
+    });
+  }
+
+  /** Paramètre connu : unité et valeurs normales générales sont proposées si elles sont vides. */
+  completerExamen(): void {
+    const c = this.form.controls;
+    const parametre = parametreConnu(this.dictionnaire, c.nomExamen.value);
+    const connu = parametre ?? parametreDExamen(this.dictionnaire, c.nomExamen.value);
+    if (!connu) return;
+    c.nomExamen.setValue(parametre ? connu.parametre : connu.examen);
+    if (!c.unite.value && connu.unite) c.unite.setValue(connu.unite);
+    if (!c.norme.value) {
+      const patient = this.analyse?.patient;
+      const sexe = /^f/i.test(patient?.sexe ?? '') ? 'F' : /^[mh]/i.test(patient?.sexe ?? '') ? 'M' : null;
+      const ans = patient?.ageActuel ?? patient?.age;
+      const adaptee = connu.typeReference || !patient ? null
+        : referencePatient(connu.references, {sexe, ageJours: ans == null ? null : Math.floor(ans * 365.25), enceinte: false});
+      const norme = adaptee ? `${libelleReference(adaptee)} (${adaptee.contexte})`
+        : connu.typeReference ? libelleReference({parametre: connu.parametre, unite: connu.unite, norme: connu.norme, contexte: '',
+          typeReference: connu.typeReference, borneBasse: connu.borneBasse, borneHaute: connu.borneHaute, attendu: connu.attendu}) : connu.norme;
+      if (norme && norme !== '—') c.norme.setValue(norme.slice(0, 120));
+    }
+  }
 
   chercherAnalyse(valeur: string): void {
     this.termeAnalyse = valeur;
@@ -83,7 +121,10 @@ export class ResultatExamenComponent implements OnInit {
     this.analysesTrouvees = [];
     this.messageAnalyse = '';
     this.saisiesAnalyse.next('');
-    if (a?.typeAnalyse?.nom && !this.form.controls.nomExamen.value) this.form.controls.nomExamen.setValue(a.typeAnalyse.nom);
+    if (a?.typeAnalyse?.nom && !this.form.controls.nomExamen.value) {
+      this.form.controls.nomExamen.setValue(a.typeAnalyse.nom);
+      this.completerExamen();
+    }
   }
 
   ouvrir(resultat: ResultatExamen | null): void {

@@ -13,6 +13,7 @@ import { AnalyseService } from '../service/analyse.service';
 import { AuthService } from '../service/auth.service';
 import { CategorieAnalyseService } from '../service/categorieAnalyse.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
+import { LaboratoireService } from '../service/laboratoire.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
@@ -32,6 +33,7 @@ export class AnalyseComponent implements OnInit {
   private readonly analyses = inject(AnalyseService);
   private readonly types = inject(TypeAnalyseService);
   private readonly categories = inject(CategorieAnalyseService);
+  private readonly labo = inject(LaboratoireService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -62,8 +64,19 @@ export class AnalyseComponent implements OnInit {
     this.liste.charger();
     if (this.peutCreer || this.peutModifier) {
       this.types.getAllTypeAnalyses().subscribe({next: t => this.typeAnalyses = t});
-      this.categories.getAllCategoriesAnalyse().subscribe({next: c => this.categoriesAnalyse = c});
+      const categories = this.authService.hasPermission('LABORATOIRE.CREATE')
+        ? this.labo.categoriesUsuelles() : this.categories.getAllCategoriesAnalyse();
+      categories.subscribe({next: c => this.categoriesAnalyse = c});
     }
+  }
+
+  /** La catégorie suit la discipline du type d’analyse choisi. */
+  categorieDuType(): void {
+    const type = this.typeAnalyses.find(t => t.id === Number(this.form.controls.typeAnalyseId.value));
+    const discipline = type?.discipline?.trim().toLocaleLowerCase('fr');
+    if (!discipline) return;
+    const categorie = this.categoriesAnalyse.find(c => c.nom?.trim().toLocaleLowerCase('fr') === discipline);
+    if (categorie) this.form.controls.categorieId.setValue(categorie.id);
   }
 
   ouvrir(analyse: Analyse | null): void {

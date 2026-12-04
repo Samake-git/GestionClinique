@@ -85,3 +85,12 @@ td small { display: block; color: var(--muted); }
 .appareil-bloque { color: #8f1d2c; }
 .appareil-alerte { color: #754800; }
 .appareil-bloque mat-icon, .appareil-alerte mat-icon { flex: none; font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+.aide-auto { display: flex; align-items: center; gap: .3rem; margin: .1rem 0 .3rem; font-size: .86rem; }
+.aide-auto mat-icon { font-size: 1rem; width: 1rem; height: 1rem; color: var(--accent); }
+.serie { display: grid; gap: .35rem; max-height: 22rem; overflow: auto; margin: .6rem 0; padding: 0; list-style: none; }
+.serie label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: start; padding: .5rem .65rem;
+  border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.serie input { margin-top: .2rem; }
+.serie small { font-size: .78rem; }
+.mesures-serie { display: block; margin-top: .15rem; }
+.relecture { display: flex; gap: .5rem; align-items: flex-start; margin-top: .4rem; font-weight: 600; }

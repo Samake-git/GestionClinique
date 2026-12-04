@@ -17,6 +17,8 @@
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
         </a>
         @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+          <button type="button" class="ui-button" (click)="ouvrirSerie()">
+            <mat-icon aria-hidden="true">done_all</mat-icon> Valider en série</button>
           <button type="button" class="ui-button" (click)="organisationOuverte = true">
             <mat-icon aria-hidden="true">fact_check</mat-icon> Bilans et délais</button>
           <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
@@ -365,10 +367,19 @@
           }
         } @else {
           <div class="ui-grille">
-            <label class="ui-field">Nom du paramètre <input [(ngModel)]="mesure.reference.parametre" [name]="'parametre' + i" maxlength="100" required></label>
-            <label class="ui-field">Unité <input [(ngModel)]="mesure.reference.unite" [name]="'unite' + i" maxlength="30"></label>
-            <label class="ui-field large">Référence textuelle <input [(ngModel)]="mesure.reference.norme" [name]="'norme' + i" maxlength="255"></label>
+            <label class="ui-field">Nom du paramètre <input [(ngModel)]="mesure.reference.parametre" [name]="'parametre' + i" maxlength="100" required
+                list="parametres-connus" autocomplete="off" (change)="completerParametre(mesure.reference)"></label>
+            <label class="ui-field">Unité <input [(ngModel)]="mesure.reference.unite" [name]="'unite' + i" maxlength="30" list="unites-connues" autocomplete="off"></label>
+            @if (!mesure.reference.typeReference) {
+              <label class="ui-field large">Référence textuelle <input [(ngModel)]="mesure.reference.norme" [name]="'norme' + i" maxlength="255"></label>
+            }
           </div>
+          @if (mesure.reference.typeReference) {
+            <p class="muted aide-auto"><mat-icon aria-hidden="true">auto_awesome</mat-icon>
+              Référence proposée : {{ libelleReference(mesure.reference) }} {{ mesure.reference.unite }}
+              @if (mesure.reference.contexte) { · {{ mesure.reference.contexte }} }
+              @if (mesure.reference.source) { · {{ mesure.reference.source }} }</p>
+          }
         }
         <div class="ui-grille">
           @if (valeursPossibles(mesure.reference); as possibles) {
@@ -544,8 +555,9 @@
 
 <ng-template #champsReference let-reference>
   <div class="ui-grille">
-    <label class="ui-field">Paramètre <input [(ngModel)]="reference.parametre" [ngModelOptions]="{standalone: true}" maxlength="100" required></label>
-    <label class="ui-field">Unité <input [(ngModel)]="reference.unite" [ngModelOptions]="{standalone: true}" maxlength="30"></label>
+    <label class="ui-field">Paramètre <input [(ngModel)]="reference.parametre" [ngModelOptions]="{standalone: true}" maxlength="100" required
+      list="parametres-connus" autocomplete="off" (change)="completerLigne(reference)"></label>
+    <label class="ui-field">Unité <input [(ngModel)]="reference.unite" [ngModelOptions]="{standalone: true}" maxlength="30" list="unites-connues" autocomplete="off"></label>
     <label class="ui-field">Type de référence
       <select [(ngModel)]="reference.typeReference" [ngModelOptions]="{standalone: true}">
         <option [ngValue]="null">Texte libre · sans classement</option>
@@ -574,6 +586,46 @@
     }
   </div>
 </ng-template>
+
+<datalist id="parametres-connus">
+  @for (parametre of dictionnaire?.parametres ?? []; track parametre.parametre) {
+    <option [value]="parametre.parametre">{{ parametre.unite ? parametre.unite + ' · ' : '' }}{{ parametre.examen }}</option>
+  }
+</datalist>
+<datalist id="unites-connues">
+  @for (unite of dictionnaire?.unites ?? []; track unite) { <option [value]="unite"></option> }
+</datalist>
+
+<app-modale [ouverte]="serieOuverte" titre="Valider en série les résultats normaux" icone="done_all" largeur="46rem"
+  [occupee]="serieEnvoi" (fermee)="serieOuverte = false">
+  <p class="muted">Seules les demandes dont <strong>tous les paramètres sont dans la référence</strong> sont proposées.
+    Les résultats anormaux, critiques ou non classés restent à valider un par un.</p>
+  @if (serieChargement) { <p role="status">Recherche des résultats normaux…</p> }
+  @if (!serieChargement && !serie.length && !serieErreurs.length) {
+    <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon><p>Aucun résultat entièrement normal n’attend de validation.</p></div>
+  }
+  @if (serie.length) {
+    <ul class="serie">
+      @for (fiche of serie; track fiche.id) {
+        <li><label>
+          <input type="checkbox" [checked]="serieChoix.has(fiche.id)" (change)="basculerSerie(fiche.id, $any($event.target).checked)" [disabled]="serieEnvoi">
+          <span><strong>{{ fiche.examen }}</strong> · {{ fiche.patient }} <small class="muted">nº {{ fiche.id }}</small>
+            <small class="muted mesures-serie">
+              @for (m of fiche.mesures; track $index) { {{ m.reference.parametre }} {{ m.valeur }} {{ m.reference.unite }}@if (!$last) {, } }
+            </small></span>
+        </label></li>
+      }
+    </ul>
+    <label class="relecture"><input type="checkbox" [(ngModel)]="serieRelu" [disabled]="serieEnvoi">
+      J’ai relu ces {{ serieChoix.size }} résultat(s) et j’en assume la validation biologique.</label>
+  }
+  @for (message of serieErreurs; track message) { <p class="ui-alerte" role="alert">{{ message }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="serieOuverte = false" [disabled]="serieEnvoi">Fermer</button>
+    <button class="ui-button primary" type="button" (click)="validerSerie()" [disabled]="serieEnvoi || !serieRelu || !serieChoix.size">
+      {{ serieEnvoi ? 'Publication…' : 'Publier ' + serieChoix.size + ' compte(s) rendu(s)' }}</button>
+  </ng-container>
+</app-modale>
 
 <app-catalogue-reference [ouvert]="catalogueReferenceOuvert" (fermee)="catalogueReferenceOuvert = false" (importe)="chargerTypes()" />
 <app-organisation-labo [ouvert]="organisationOuverte" (fermee)="organisationOuverte = false; chargerTypes()" />
