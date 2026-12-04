@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { AlerteOrdonnance, ContexteOrdonnance, MedicamentSuggere, Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
 import { Patient } from '../interfaces/patient.model';
 import { PageResultat } from '../shared/table-pages.component';
 
@@ -42,6 +42,32 @@ export class PrescriptionService {
   /** Une page de prescriptions, filtrée côté serveur. */
   getPrescriptionsPage(q: string, page: number, taille: number): Observable<PageResultat<Prescription>> {
     return this.http.get<PageResultat<Prescription>>(`${this.apiUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
+  }
+
+  /** Âge, poids le plus récent et allergies du patient, à afficher pendant la rédaction. */
+  contexte(patientId: number): Observable<ContexteOrdonnance> {
+    return this.http.get<ContexteOrdonnance>(`${this.apiUrl}/contexte/${patientId}`, { headers: this.getAuthHeaders() });
+  }
+
+  /** Suggestions : produits en stock, médicaments déjà prescrits, liste de base en DCI. */
+  medicaments(): Observable<MedicamentSuggere[]> {
+    return this.http.get<MedicamentSuggere[]>(`${this.apiUrl}/medicaments`, { headers: this.getAuthHeaders() });
+  }
+
+  /** Allergie connue, doublon, poids manquant chez l’enfant. */
+  controler(patientId: number, poids: number | null, medicaments: string[]): Observable<AlerteOrdonnance[]> {
+    return this.http.post<AlerteOrdonnance[]>(`${this.apiUrl}/controle`, {patientId, poids, medicaments}, { headers: this.getAuthHeaders() });
+  }
+
+  /** Ordonnance et médicaments enregistrés en une seule fois. */
+  creerComplete(requete: {patientId: number; consultationId?: number | null; commentaire?: string; poids?: number | null;
+                          lignes: PrescriptionDetail[]}): Observable<Prescription> {
+    return this.http.post<Prescription>(`${this.apiUrl}/complete`, requete, { headers: this.getAuthHeaders() });
+  }
+
+  /** Ordonnance imprimable (PDF A4). */
+  pdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${id}/pdf`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}), responseType: 'blob' });
   }
 
   // Récupérer toutes les prescriptions

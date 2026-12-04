@@ -11,6 +11,7 @@ export interface Utilisateurs {
     sexe: string;
     adresse: string;
     specialite: string;
+    numeroOrdre?: string | null;
     roleType: RoleType | null;
     departement: Department | null;
     permissions: Permission[];

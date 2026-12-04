@@ -84,6 +84,7 @@ export class UserService {
     formData.append('sexe', utilisateur.sexe);
     formData.append('adresse', utilisateur.adresse);
     formData.append('specialite', utilisateur.specialite);
+    formData.append('numeroOrdre', utilisateur.numeroOrdre ?? '');
     formData.append('roletypeId', utilisateur.RoleType.id.toString());
     formData.append('departementId', utilisateur.Department.id.toString());
     if (utilisateur.permissions !== undefined) {

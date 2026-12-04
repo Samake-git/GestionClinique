@@ -9,7 +9,7 @@ import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
-import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieService, Reception, RecuPharmacie } from '../service/pharmacie.service';
+import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieService, Reception, RecuPharmacie, OrdonnanceAServir } from '../service/pharmacie.service';
 import { ModeReglement } from '../service/caisse.service';
 import { AlertesComponent } from './alertes.component';
 import { ReferentielComponent } from './referentiel.component';
@@ -66,6 +66,7 @@ export class PharmacieComponent {
   erreur = '';
   confirmation = '';
   occupe = false;
+  aServir: OrdonnanceAServir[] = [];
   private reference?: string;
 
   get montantValide(): boolean {
@@ -84,6 +85,7 @@ export class PharmacieComponent {
         next: a => this.nombreAlertes = a.nombreStockBas + a.nombrePeremptionsProches + a.nombrePerimes, error: () => {},
       });
     }
+    this.chargerFile();
     const numero = Number(this.route.snapshot.queryParamMap.get('ordonnance'));
     if (Number.isSafeInteger(numero) && numero > 0) {
       this.numero = numero;
@@ -96,6 +98,17 @@ export class PharmacieComponent {
     this.erreur = '';
     this.confirmation = '';
     if (onglet === 'stock') this.rechercherLots(0);
+    if (onglet === 'delivrance') this.chargerFile();
+  }
+
+  /** File d’attente : plus besoin de taper le numéro, l’ordonnance s’ouvre d’un clic. */
+  chargerFile(): void {
+    this.pharmacie.aServir().subscribe({next: file => this.aServir = file, error: () => this.aServir = []});
+  }
+
+  servir(id: number): void {
+    this.numero = id;
+    this.rechercherOrdonnance();
   }
 
   rechercherOrdonnance(): void {

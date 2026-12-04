@@ -3,7 +3,7 @@
     <div><h1>Prescriptions</h1><p>Rédigez les ordonnances et transmettez-les à la pharmacie.</p></div>
     @if (peutCreer) {
       <button class="ui-button primary" type="button" (click)="nouvelle()">
-        <mat-icon aria-hidden="true">add</mat-icon> Nouvelle prescription</button>
+        <mat-icon aria-hidden="true">add</mat-icon> Nouvelle ordonnance</button>
     }
   </header>
 
@@ -24,7 +24,7 @@
         label="Prescriptions"
         [emptyLabel]="liste.recherche ? 'Aucune prescription ne correspond à « ' + liste.recherche + ' ».' : 'Aucune prescription enregistrée.'">
         <table>
-          <thead><tr><th scope="col">Patient</th><th scope="col">Date et prescripteur</th><th scope="col">Commentaire</th><th scope="col">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Date et prescripteur</th><th scope="col">Recommandations</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             @for (p of pagination.rows; track p.id) {
               <tr>
@@ -36,7 +36,9 @@
                 <td>
                   <div class="table-actions">
                     <button class="ui-button" type="button" (click)="voir(p)" [disabled]="ouverture === p.id">
-                      <mat-icon aria-hidden="true">description</mat-icon> Ordonnance</button>
+                      <mat-icon aria-hidden="true">visibility</mat-icon> Voir</button>
+                    <button class="ui-button" type="button" (click)="imprimer(p.id)" [disabled]="impression === p.id">
+                      <mat-icon aria-hidden="true">print</mat-icon> {{ impression === p.id ? 'Préparation…' : 'Imprimer' }}</button>
                     @if (peutGererMedicaments) {
                       <button class="ui-button" type="button" (click)="medicaments(p.id)">
                         <mat-icon aria-hidden="true">medication</mat-icon> Médicaments</button>
@@ -59,19 +61,5 @@
   </section>
 </main>
 
-<app-modale [ouverte]="modaleOuverte" titre="Nouvelle prescription" sousTitre="Les médicaments s’ajoutent à l’étape suivante."
-  icone="medication" largeur="38rem" [occupee]="enregistrement" (fermee)="fermer()">
-  <form id="form-prescription" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
-    <app-choix-patient class="large" [patient]="patient" (patientChange)="patient = $event" />
-    <label class="ui-field large">Commentaire
-      <textarea formControlName="commentaire" maxlength="1000" placeholder="Diagnostic, consignes générales…"></textarea>
-      @if (form.controls.commentaire.invalid && form.controls.commentaire.touched) { <small class="erreur">Le commentaire est requis.</small> }
-    </label>
-  </form>
-  @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
-  <ng-container actions>
-    <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-prescription" [disabled]="enregistrement">
-      {{ enregistrement ? 'Création…' : 'Créer la prescription' }}</button>
-  </ng-container>
-</app-modale>
+<app-redaction-ordonnance [ouverte]="modaleOuverte" [patientInitial]="patient" [consultationId]="consultationId"
+  (fermee)="fermer()" (creee)="creee($event)" />

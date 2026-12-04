@@ -1,25 +1,25 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { Prescription } from '../interfaces/prescription.model';
 import { OrdonnanceDialogComponent } from '../ordonnance-dialog/ordonnance-dialog.component';
 import { AuthService } from '../service/auth.service';
 import { PrescriptionService } from '../service/prescription.service';
-import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
+import { PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
-import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { ouvrirPdf } from './posologie';
+import { RedactionOrdonnanceComponent } from './redaction-ordonnance.component';
 
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent],
   templateUrl: './prescription.component.html',
   styleUrls: ['./prescription.component.css'],
 })
@@ -28,21 +28,18 @@ export class PrescriptionComponent implements OnInit {
   private readonly confirmations = inject(ConfirmationService);
   private readonly prescriptions = inject(PrescriptionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly liste = new ListePaginee<Prescription>(
     (q, page, taille) => this.prescriptions.getPrescriptionsPage(q, page, taille), inject(DestroyRef));
-  readonly form = inject(FormBuilder).nonNullable.group({
-    commentaire: ['', [Validators.required, Validators.maxLength(1000)]],
-  });
-
   modaleOuverte = false;
   patient: PatientChoisi | null = null;
-  enregistrement = false;
+  consultationId: number | null = null;
   suppression?: number;
   ouverture?: number;
-  erreurFormulaire = '';
+  impression?: number;
 
   get peutCreer(): boolean {
     return this.auth.hasPermission('PRESCRIPTIONS.CREATE') && this.auth.hasPermission('PATIENTS.READ');
@@ -52,36 +49,43 @@ export class PrescriptionComponent implements OnInit {
       || this.auth.hasPermission('PRESCRIPTIONS.DELETE');
   }
 
-  ngOnInit(): void { this.liste.charger(); }
+  ngOnInit(): void {
+    this.liste.charger();
+    // « Prescrire » depuis une consultation : le patient et la consultation arrivent dans l’adresse.
+    const parametres = this.route.snapshot.queryParamMap;
+    const patientId = Number(parametres.get('patient'));
+    if (patientId && this.peutCreer) {
+      this.patient = {id: patientId, nom: parametres.get('nom') ?? '', prenom: parametres.get('prenom') ?? ''};
+      this.consultationId = Number(parametres.get('consultation')) || null;
+      this.modaleOuverte = true;
+    }
+  }
 
   nouvelle(): void {
     this.patient = null;
-    this.erreurFormulaire = '';
-    this.form.reset();
+    this.consultationId = null;
     this.modaleOuverte = true;
   }
 
-  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
+  fermer(): void {
+    this.modaleOuverte = false;
+    if (this.route.snapshot.queryParamMap.has('patient')) void this.router.navigate([], {queryParams: {}, replaceUrl: true});
+  }
 
-  enregistrer(): void {
-    if (this.enregistrement || !this.peutCreer) return;
-    if (!this.patient || this.form.invalid) {
-      this.form.markAllAsTouched();
-      this.erreurFormulaire = this.patient ? 'Ajoutez un commentaire (diagnostic ou consigne).' : 'Choisissez le patient.';
-      return;
-    }
-    this.erreurFormulaire = '';
-    this.enregistrement = true;
-    this.prescriptions.createPrescription({patient: {id: this.patient.id}, commentaire: this.form.getRawValue().commentaire})
-      .pipe(finalize(() => this.enregistrement = false)).subscribe({
-        next: creee => {
-          this.modaleOuverte = false;
-          this.liste.charger();
-          const message = this.snackBar.open('Prescription créée. Ajoutez maintenant les médicaments.', 'Ajouter', {duration: 6000});
-          if (creee?.id && this.peutGererMedicaments) message.onAction().subscribe(() => this.medicaments(creee.id));
-        },
-        error: () => this.erreurFormulaire = 'Impossible de créer la prescription. Réessayez.',
-      });
+  creee(ordonnance: Prescription): void {
+    this.fermer();
+    this.liste.charger();
+    const message = this.snackBar.open(`Ordonnance nº ${ordonnance.id} enregistrée.`, 'Imprimer', {duration: 8000});
+    message.onAction().subscribe(() => this.imprimer(ordonnance.id));
+  }
+
+  imprimer(id: number): void {
+    if (this.impression) return;
+    this.impression = id;
+    this.prescriptions.pdf(id).pipe(finalize(() => this.impression = undefined)).subscribe({
+      next: pdf => ouvrirPdf(pdf, `ordonnance-${id}.pdf`),
+      error: () => this.snackBar.open('Impossible d’imprimer : ajoutez au moins un médicament à l’ordonnance.', 'Fermer', {duration: 5000}),
+    });
   }
 
   voir(prescription: Prescription): void {

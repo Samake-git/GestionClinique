@@ -45,6 +45,10 @@
                     @if (c.ticketId && auth.hasPermission('LABORATOIRE.READ')) {
                       <a class="ui-button" [routerLink]="['/laboratoire/consultation', c.id]">Analyses</a>
                     }
+                    @if (auth.hasPermission('PRESCRIPTIONS.CREATE') && c.patient) {
+                      <button class="ui-button" type="button" (click)="prescrire(c.id, c.patient)">
+                        <mat-icon aria-hidden="true">medication</mat-icon> Prescrire</button>
+                    }
                     @if (peutModifier) {
                       <button class="ui-button ui-icone" type="button" (click)="modifier(c)" title="Modifier"
                               [attr.aria-label]="'Modifier la consultation nº ' + c.id"><mat-icon aria-hidden="true">edit</mat-icon></button>

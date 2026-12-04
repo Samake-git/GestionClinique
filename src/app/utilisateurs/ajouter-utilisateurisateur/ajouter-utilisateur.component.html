@@ -47,6 +47,9 @@
         <label class="form-group" for="specialite">Spécialité
           <input id="specialite" formControlName="specialite" type="text" />
         </label>
+        <label class="form-group" for="numeroOrdre">Nº d’inscription à l’Ordre
+          <input id="numeroOrdre" formControlName="numeroOrdre" type="text" maxlength="40" placeholder="Imprimé sur les ordonnances" />
+        </label>
         <label class="form-group" for="photos">Photo
           <input id="photos" type="file" accept="image/*" (change)="onFileSelected($event)" />
         </label>

@@ -1,8 +1,10 @@
-import { Component, ElementRef, inject, OnDestroy, OnInit, viewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ModaleComponent } from '../shared/modale.component';
 
 interface Structure {
   version: number;
@@ -19,62 +21,139 @@ interface Structure {
   piedDePage: string;
 }
 
+/** Identité officielle de la structure : elle figure en tête des ordonnances, reçus et comptes rendus. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, MatIconModule, RouterLink, ModaleComponent],
   template: `
-    <main class="page-shell">
-      <header class="page-header"><h1>Paramètres de la structure</h1></header>
-      <p *ngIf="message" role="status">{{ message }}</p>
-      <p *ngIf="erreur" role="alert">{{ erreur }}</p>
-      <p *ngIf="chargement">Chargement des paramètres…</p>
-      <section *ngIf="structure as s" class="ui-panel">
-        <h2>{{ s.nom }}</h2>
-        <p *ngIf="s.typeStructure">{{ s.typeStructure }}</p>
-        <img *ngIf="logoUrl" [src]="logoUrl" alt="Logo de la structure" class="structure-image">
-        <p>{{ s.adresse }} · {{ s.telephone }}</p>
-        <p>Devise {{ s.devise }} · Fuseau horaire {{ s.fuseauHoraire }}</p>
-        <button type="button" class="ui-button primary" (click)="ouvrir()">Modifier les coordonnées</button>
-        <div class="image-fields">
-          <label class="ui-field">Logo PNG<input type="file" accept="image/png" (change)="importer('logo', $event)"></label>
-          <label class="ui-field">Cachet PNG<input type="file" accept="image/png" (change)="importer('cachet', $event)"></label>
-          <span *ngIf="s.cachet">Cachet enregistré</span>
+    <main class="ui-page">
+      <header class="ui-heading">
+        <div><h1>Paramètres de la structure</h1>
+          <p>Ces informations s’impriment en tête des ordonnances, reçus et comptes rendus.</p></div>
+        @if (structure) {
+          <button type="button" class="ui-button primary" (click)="ouvrir()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier les coordonnées</button>
+        }
+      </header>
+
+      @if (message) { <p class="ui-info" role="status">{{ message }}</p> }
+      @if (erreur && !edition) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+      @if (chargement) { <p role="status">Chargement des paramètres…</p> }
+
+      @if (structure; as s) {
+        <div class="grille">
+          <section class="ui-panel identite" aria-label="Identité officielle">
+            <div class="carte">
+              <div class="logo">
+                @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure"> }
+                @else { <mat-icon aria-hidden="true">local_hospital</mat-icon> }
+              </div>
+              <div><h2>{{ s.nom }}</h2>
+                @if (s.typeStructure) { <span class="ui-tag">{{ s.typeStructure }}</span> }</div>
+            </div>
+            <dl>
+              <div><dt>Adresse</dt><dd>{{ s.adresse || 'Non renseignée' }}</dd></div>
+              <div><dt>Téléphone</dt><dd>{{ s.telephone || 'Non renseigné' }}</dd></div>
+              <div><dt>E-mail</dt><dd>{{ s.email || 'Non renseigné' }}</dd></div>
+              <div><dt>Nº d’agrément</dt><dd>{{ s.agrement || 'Non renseigné' }}</dd></div>
+              <div><dt>Devise</dt><dd>{{ s.devise }}</dd></div>
+              <div><dt>Fuseau horaire</dt><dd>{{ s.fuseauHoraire }}</dd></div>
+              <div class="large"><dt>Pied de page des documents</dt><dd>{{ s.piedDePage || 'Aucun' }}</dd></div>
+            </dl>
+          </section>
+
+          <section class="ui-panel images" aria-label="Logo et cachet">
+            <h2>Logo et cachet</h2>
+            <p class="aide">Images PNG de 2 Mo maximum. Le cachet est apposé sous la signature des ordonnances.</p>
+            @for (type of types; track type.cle) {
+              <div class="image">
+                <div class="apercu">
+                  @if (type.cle === 'logo' ? logoUrl : cachetUrl; as url) { <img [src]="url" [alt]="type.libelle"> }
+                  @else { <mat-icon aria-hidden="true">{{ type.icone }}</mat-icon> }
+                </div>
+                <div class="texte"><strong>{{ type.libelle }}</strong>
+                  <small>{{ (type.cle === 'logo' ? s.logo : s.cachet) ? 'Enregistré' : 'Pas encore ajouté' }}</small></div>
+                <label class="ui-button televerser">
+                  <mat-icon aria-hidden="true">upload</mat-icon> {{ (type.cle === 'logo' ? s.logo : s.cachet) ? 'Remplacer' : 'Ajouter' }}
+                  <input type="file" accept="image/png" (change)="importer(type.cle, $event)" [disabled]="envoi">
+                </label>
+              </div>
+            }
+          </section>
+
+          <aside class="ui-panel modules" aria-label="Gestion des modules">
+            <mat-icon aria-hidden="true">workspace_premium</mat-icon>
+            <div><strong>Modules et abonnements</strong>
+              <p>Activez ou résiliez les modules de votre structure, et réglez leurs factures, depuis
+                <a routerLink="/abonnement">Mon abonnement</a>. L’espace Plateforme est réservé à l’équipe Keneyaso.</p></div>
+          </aside>
         </div>
-      </section>
-      <dialog #dialogue (cancel)="$event.preventDefault(); fermer()" aria-labelledby="titre-parametres">
-        <form *ngIf="edition as s" #form="ngForm" (ngSubmit)="enregistrer()">
-          <h2 id="titre-parametres">Coordonnées officielles</h2>
-          <p *ngIf="erreur" role="alert">{{ erreur }}</p>
-          <label class="ui-field">Nom officiel<input name="nom" [(ngModel)]="s.nom" required maxlength="180"></label>
+      }
+    </main>
+
+    <app-modale [ouverte]="!!edition" titre="Coordonnées officielles" sousTitre="Visibles sur tous les documents imprimés"
+      icone="apartment" largeur="44rem" [occupee]="envoi" (fermee)="fermer()">
+      @if (edition; as s) {
+        <form id="form-structure" class="ui-grille" #form="ngForm" (ngSubmit)="enregistrer()">
+          <label class="ui-field large">Nom officiel<input name="nom" [(ngModel)]="s.nom" required maxlength="180"></label>
           <label class="ui-field">Type de structure
             <select name="typeStructure" [(ngModel)]="s.typeStructure">
-              <option value="Clinique">Clinique</option><option value="Hôpital">Hôpital</option>
-              <option value="Centre de santé">Centre de santé</option><option value="Laboratoire">Laboratoire</option>
-              <option value="Cabinet">Cabinet</option>
+              @for (t of typesStructure; track t) { <option [value]="t">{{ t }}</option> }
             </select>
           </label>
-          <label class="ui-field">Adresse<input name="adresse" [(ngModel)]="s.adresse" maxlength="255"></label>
-          <label class="ui-field">Téléphone<input name="telephone" [(ngModel)]="s.telephone" maxlength="255"></label>
-          <label class="ui-field">Email<input name="email" type="email" email [(ngModel)]="s.email" maxlength="255"></label>
           <label class="ui-field">Numéro d’agrément<input name="agrement" [(ngModel)]="s.agrement" maxlength="255"></label>
+          <label class="ui-field large">Adresse<input name="adresse" [(ngModel)]="s.adresse" maxlength="255"></label>
+          <label class="ui-field">Téléphone<input name="telephone" [(ngModel)]="s.telephone" maxlength="255"></label>
+          <label class="ui-field">E-mail<input name="email" type="email" email [(ngModel)]="s.email" maxlength="255"></label>
           <label class="ui-field">Devise ISO<input name="devise" [(ngModel)]="s.devise" required pattern="[A-Z]{3}"></label>
           <label class="ui-field">Fuseau horaire<input name="fuseau" [(ngModel)]="s.fuseauHoraire" required maxlength="100"></label>
-          <label class="ui-field">Pied de page des documents<textarea name="pied" [(ngModel)]="s.piedDePage" maxlength="1000"></textarea></label>
-          <div class="table-actions">
-            <button type="button" class="ui-button" (click)="fermer()" [disabled]="envoi">Annuler</button>
-            <button type="submit" class="ui-button primary" [disabled]="form.invalid || envoi">{{ envoi ? 'Enregistrement…' : 'Enregistrer' }}</button>
-          </div>
+          <label class="ui-field large">Pied de page des documents<textarea name="pied" [(ngModel)]="s.piedDePage" maxlength="1000"></textarea></label>
         </form>
-      </dialog>
-    </main>
+      }
+      @if (erreur && edition) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+      <ng-container actions>
+        <button type="button" class="ui-button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+        <button type="submit" form="form-structure" class="ui-button primary" [disabled]="envoi">{{ envoi ? 'Enregistrement…' : 'Enregistrer' }}</button>
+      </ng-container>
+    </app-modale>
   `,
-  styles: [`dialog { position: fixed; inset: 5vh 0 auto; width: min(36rem, 90vw); max-height: 85vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 1.5rem; z-index: 1000; } form { display: grid; gap: .8rem; } .image-fields { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; } .structure-image { display:block; max-width: 8rem; max-height: 5rem; object-fit: contain; }`],
+  styles: [`
+    .grille { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .identite { display: grid; gap: 1.1rem; }
+    .carte { display: flex; align-items: center; gap: 1rem; }
+    .logo { display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem; border-radius: 16px; background: var(--accent-soft); color: var(--accent); overflow: hidden; }
+    .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .carte h2 { margin: 0 0 .3rem; font-size: 1.35rem; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .8rem 1.2rem; margin: 0; }
+    dl .large { grid-column: 1 / -1; }
+    dt { color: var(--muted); font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+    dd { margin: .15rem 0 0; font-weight: 500; }
+    .images { display: grid; gap: .8rem; }
+    .images h2 { margin: 0; font-size: 1.05rem; }
+    .aide { margin: 0; color: var(--muted); font-size: .88rem; }
+    .image { display: flex; align-items: center; gap: .8rem; padding: .7rem; border: 1px solid var(--line); border-radius: 14px; }
+    .apercu { display: grid; place-items: center; flex: none; width: 3.6rem; height: 3.6rem; border-radius: 12px; background: var(--surface-muted); color: var(--muted); overflow: hidden; }
+    .apercu img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .texte { flex: 1; display: grid; }
+    .texte small { color: var(--muted); }
+    .televerser { position: relative; cursor: pointer; }
+    .televerser input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .televerser:focus-within { outline: 3px solid #0b746d; outline-offset: 3px; }
+    .modules { grid-column: 1 / -1; display: flex; gap: .8rem; align-items: flex-start; }
+    .modules mat-icon { color: var(--accent); }
+    .modules p { margin: .2rem 0 0; color: var(--muted); }
+    @media (max-width: 900px) { .grille { grid-template-columns: 1fr; } }
+  `],
 })
 export class StructureComponent implements OnInit, OnDestroy {
-  private readonly dialogue = viewChild<ElementRef<HTMLDialogElement>>('dialogue');
   private readonly http = inject(HttpClient);
+  readonly types = [
+    {cle: 'logo' as const, libelle: 'Logo', icone: 'image'},
+    {cle: 'cachet' as const, libelle: 'Cachet', icone: 'approval'},
+  ];
+  readonly typesStructure = ['Clinique', 'Hôpital', 'Centre de santé', 'Laboratoire', 'Cabinet'];
   structure?: Structure;
   logoUrl?: string;
+  cachetUrl?: string;
   edition: Structure | null = null;
   chargement = true;
   envoi = false;
@@ -82,33 +161,37 @@ export class StructureComponent implements OnInit, OnDestroy {
   message = '';
 
   ngOnInit(): void {
-    this.http.get<Structure>('/api/structure').pipe(finalize(() => this.chargement = false)).subscribe({
-      next: structure => { this.structure = structure; this.chargerLogo(structure); },
+    this.http.get<Structure>('/api/structure', {headers: this.entetes()}).pipe(finalize(() => this.chargement = false)).subscribe({
+      next: structure => { this.structure = structure; this.chargerImages(structure); },
       error: error => this.erreur = error.status === 409
         ? 'Ce compte doit être rattaché à une structure avant de configurer ses coordonnées.'
-        : 'Impossible de charger les paramètres.',
+        : error.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger les paramètres.',
     });
+  }
+  /** Pas d’intercepteur HTTP dans l’application : chaque appel porte lui-même le jeton de connexion. */
+  private entetes(): Record<string, string> {
+    const jeton = typeof localStorage === 'undefined' ? null : localStorage.getItem('jwt');
+    return jeton ? {Authorization: `Bearer ${jeton}`} : {};
   }
   ouvrir(): void {
     if (!this.structure) return;
     this.erreur = '';
+    this.message = '';
     this.edition = {...this.structure};
-    this.dialogue()?.nativeElement.showModal();
   }
   fermer(): void {
     if (this.envoi) return;
-    this.dialogue()?.nativeElement.close();
     this.edition = null;
+    this.erreur = '';
   }
   enregistrer(): void {
     if (!this.edition || this.envoi) return;
     this.envoi = true;
     this.erreur = '';
     this.message = '';
-    this.http.put<Structure>('/api/structure', this.edition).pipe(finalize(() => this.envoi = false)).subscribe({
+    this.http.put<Structure>('/api/structure', this.edition, {headers: this.entetes()}).pipe(finalize(() => this.envoi = false)).subscribe({
       next: structure => {
         this.structure = structure;
-        this.dialogue()?.nativeElement.close();
         this.edition = null;
         this.message = 'Coordonnées enregistrées.';
       },
@@ -118,8 +201,11 @@ export class StructureComponent implements OnInit, OnDestroy {
     });
   }
   importer(type: 'logo' | 'cachet', event: Event): void {
-    const fichier = (event.target as HTMLInputElement).files?.[0];
+    const champ = event.target as HTMLInputElement;
+    const fichier = champ.files?.[0];
+    champ.value = '';
     if (!fichier) return;
+    this.message = '';
     if (fichier.type !== 'image/png' || fichier.size > 2_000_000) {
       this.erreur = 'Choisissez une image PNG de 2 Mo maximum.';
       return;
@@ -127,23 +213,28 @@ export class StructureComponent implements OnInit, OnDestroy {
     const donnees = new FormData();
     donnees.append('fichier', fichier);
     this.envoi = true;
-    this.http.post<Structure>(`/api/structure/${type}`, donnees).pipe(finalize(() => this.envoi = false)).subscribe({
+    this.erreur = '';
+    this.http.post<Structure>(`/api/structure/${type}`, donnees, {headers: this.entetes()}).pipe(finalize(() => this.envoi = false)).subscribe({
       next: structure => {
         this.structure = structure;
-        this.chargerLogo(structure);
+        this.chargerImages(structure);
         this.message = `${type === 'logo' ? 'Logo' : 'Cachet'} enregistré.`;
       },
       error: () => this.erreur = 'Impossible de charger cette image.',
     });
   }
-  private chargerLogo(structure: Structure): void {
-    if (!structure.logo) return;
-    this.http.get('/api/structure/logo', {responseType: 'blob'}).subscribe({next: fichier => {
-      if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
-      this.logoUrl = URL.createObjectURL(fichier);
-    }});
+  private chargerImages(structure: Structure): void {
+    for (const type of ['logo', 'cachet'] as const) {
+      if (!structure[type]) continue;
+      this.http.get(`/api/structure/${type}`, {headers: this.entetes(), responseType: 'blob'}).subscribe({next: fichier => {
+        const url = URL.createObjectURL(fichier);
+        if (type === 'logo') { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); this.logoUrl = url; }
+        else { if (this.cachetUrl) URL.revokeObjectURL(this.cachetUrl); this.cachetUrl = url; }
+      }});
+    }
   }
   ngOnDestroy(): void {
     if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
+    if (this.cachetUrl) URL.revokeObjectURL(this.cachetUrl);
   }
 }

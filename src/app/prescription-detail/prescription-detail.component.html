@@ -9,10 +9,14 @@
         {{ prescription?.commentaire }}
       </p>
     </div>
-    @if (auth.hasPermission('PRESCRIPTIONS.CREATE')) {
-      <button class="ui-button primary" type="button" (click)="ouvrir(null)">
-        <mat-icon aria-hidden="true">add</mat-icon> Ajouter un médicament</button>
-    }
+    <div class="table-actions">
+      <button class="ui-button" type="button" (click)="imprimer()" [disabled]="impression || !lignes.length">
+        <mat-icon aria-hidden="true">print</mat-icon> {{ impression ? 'Préparation…' : 'Imprimer' }}</button>
+      @if (auth.hasPermission('PRESCRIPTIONS.CREATE')) {
+        <button class="ui-button primary" type="button" (click)="ouvrir(null)">
+          <mat-icon aria-hidden="true">add</mat-icon> Ajouter un médicament</button>
+      }
+    </div>
   </header>
 
   <section class="ui-panel" aria-label="Médicaments de l’ordonnance">
@@ -29,8 +33,10 @@
           <tbody>
             @for (l of pagination.rows; track l.id) {
               <tr>
-                <td><span class="table-person">{{ l.nomMedicament }}</span><span class="table-secondary">{{ l.dosage }}</span></td>
-                <td>{{ l.frequence }}<span class="table-secondary">pendant {{ l.duree }}</span></td>
+                <td><span class="table-person">{{ l.nomMedicament }}</span>
+                  <span class="table-secondary">{{ l.forme }}{{ l.forme && l.voie ? ' · ' : '' }}{{ l.voie }}</span>
+                  @if (l.nonSubstituable) { <span class="ui-tag warning">Non substituable</span> }</td>
+                <td>{{ l.dosage }}, {{ l.frequence }}<span class="table-secondary">pendant {{ l.duree }}{{ l.quantite ? ' · ' + l.quantite : '' }}</span></td>
                 <td>{{ l.datePremierDose ? (l.datePremierDose | date:'dd/MM/yyyy') : '—' }}
                   @if (heure(l.heurePremierDose)) { <span class="table-secondary">à {{ heure(l.heurePremierDose) }}</span> }</td>
                 <td>{{ l.instructions || '—' }}</td>
@@ -56,15 +62,33 @@
 <app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le médicament' : 'Ajouter un médicament'"
   [sousTitre]="'Ordonnance nº ' + prescriptionId" icone="medication" largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-medicament" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
-    <label class="ui-field large">Médicament
-      <input formControlName="nomMedicament" maxlength="150" placeholder="Ex. Paracétamol 500 mg comprimé"></label>
-    <label class="ui-field">Dosage <input formControlName="dosage" maxlength="80" placeholder="Ex. 1 comprimé"></label>
-    <label class="ui-field">Fréquence <input formControlName="frequence" maxlength="80" placeholder="Ex. 3 fois par jour"></label>
-    <label class="ui-field">Durée <input formControlName="duree" maxlength="80" placeholder="Ex. 5 jours"></label>
+    <datalist id="pd-medicaments">@for (m of medicaments; track m.nom) {
+      <option [value]="m.nom">{{ m.source === 'STOCK' ? 'En stock : ' + m.stock : m.source === 'CATALOGUE' ? 'Pharmacie, en rupture' : m.forme || '' }}</option> }</datalist>
+    <datalist id="pd-formes">@for (f of formes; track f) { <option [value]="f"></option> }</datalist>
+    <datalist id="pd-doses">@for (d of doses; track d) { <option [value]="d"></option> }</datalist>
+    <datalist id="pd-frequences">@for (f of frequences; track f) { <option [value]="f"></option> }</datalist>
+    <datalist id="pd-durees">@for (d of durees; track d) { <option [value]="d"></option> }</datalist>
+    <datalist id="pd-consignes">@for (c of consignes; track c) { <option [value]="c"></option> }</datalist>
+    <label class="ui-field large">Médicament (DCI et dosage)
+      <input formControlName="nomMedicament" list="pd-medicaments" maxlength="150" autocomplete="off" placeholder="Ex. Paracétamol 500 mg"
+             (change)="medicamentChoisi()">
+      @if (stock(form.controls.nomMedicament.value)?.source === 'STOCK') {
+        <small>En stock à la pharmacie : {{ stock(form.controls.nomMedicament.value)?.stock }}</small>
+      } @else if (form.controls.nomMedicament.value.trim()) { <small>Absent du stock : achat à l’extérieur.</small> }
+    </label>
+    <label class="ui-field">Forme <input formControlName="forme" list="pd-formes" maxlength="40" placeholder="Comprimé"></label>
+    <label class="ui-field">Voie
+      <select formControlName="voie">@for (v of voies; track v) { <option [value]="v">{{ v }}</option> }</select></label>
+    <label class="ui-field">Dose par prise <input formControlName="dosage" list="pd-doses" maxlength="80" placeholder="Ex. 1 comprimé" (input)="posologieModifiee()"></label>
+    <label class="ui-field">Fréquence <input formControlName="frequence" list="pd-frequences" maxlength="80" placeholder="Ex. 3 fois par jour" (input)="posologieModifiee()"></label>
+    <label class="ui-field">Durée <input formControlName="duree" list="pd-durees" maxlength="80" placeholder="Ex. 5 jours" (input)="posologieModifiee()"></label>
+    <label class="ui-field">Quantité à délivrer <input formControlName="quantite" maxlength="60" placeholder="Calculée automatiquement"></label>
+    <label class="ui-field">Renouvellements <input formControlName="renouvellements" type="number" min="0" max="12"></label>
+    <label class="ui-field case"><span><input type="checkbox" formControlName="nonSubstituable"> Non substituable</span></label>
     <label class="ui-field">Première prise, date <input formControlName="datePremierDose" type="date"></label>
     <label class="ui-field">Première prise, heure <input formControlName="heurePremierDose" type="time"></label>
     <label class="ui-field large">Instructions
-      <textarea formControlName="instructions" maxlength="500" placeholder="Ex. à prendre après le repas"></textarea></label>
+      <input formControlName="instructions" list="pd-consignes" maxlength="500" placeholder="Ex. Après le repas"></label>
   </form>
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>

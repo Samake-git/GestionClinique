@@ -125,16 +125,29 @@ export class ConsultationComponent implements OnInit {
       : this.consultations.ajouterConsultation(corps);
     const modification = !!this.selection;
     requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
-      next: () => {
+      next: (enregistree: Partial<Consultation> | null) => {
         this.enregistrement = false;
+        const patient = corps.patient;
         this.fermer();
-        this.snackBar.open(modification ? 'Consultation modifiée.' : 'Consultation enregistrée.', 'Fermer', {duration: 3000});
         this.liste.charger();
+        const id = enregistree?.id ?? (modification ? corps.id : undefined);
+        if (id && this.auth.hasPermission('PRESCRIPTIONS.CREATE')) {
+          // Enchaîner sur l’ordonnance sans ressaisir le patient.
+          this.snackBar.open(modification ? 'Consultation modifiée.' : 'Consultation enregistrée.', 'Prescrire', {duration: 8000})
+            .onAction().subscribe(() => this.prescrire(id, patient));
+        } else {
+          this.snackBar.open(modification ? 'Consultation modifiée.' : 'Consultation enregistrée.', 'Fermer', {duration: 3000});
+        }
       },
       error: erreur => this.erreurFormulaire = erreur.status === 409
         ? 'Le ticket a changé ou a déjà été traité. Vérifiez la file d’accueil.'
         : 'Impossible d’enregistrer la consultation. Réessayez.',
     });
+  }
+
+  prescrire(consultationId: number, patient: {id: number; nom?: string; prenom?: string}): void {
+    void this.router.navigate(['/prescription'], {queryParams: {
+      patient: patient.id, nom: patient.nom ?? '', prenom: patient.prenom ?? '', consultation: consultationId}});
   }
 
   supprimer(consultation: Consultation): void {

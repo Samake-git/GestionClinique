@@ -1,0 +1,179 @@
+import { Component, DestroyRef, effect, inject, input, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { debounceTime, finalize, Subject, switchMap, catchError, of } from 'rxjs';
+import { AlerteOrdonnance, ContexteOrdonnance, MedicamentSuggere, Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { PrescriptionService } from '../service/prescription.service';
+import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
+import { ModaleComponent } from '../shared/modale.component';
+import { CONSIGNES, DOSES, DUREES, FORMES, FREQUENCES, quantiteCalculee, VOIES } from './posologie';
+
+/**
+ * Rédaction d’une ordonnance complète en une étape : le patient, son âge, son poids et ses allergies sous les yeux,
+ * les médicaments suggérés depuis le stock, la quantité calculée, les alertes (allergie, doublon, poids) avant l’enregistrement.
+ */
+@Component({
+  selector: 'app-redaction-ordonnance',
+  standalone: true,
+  imports: [ReactiveFormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
+  templateUrl: './redaction-ordonnance.component.html',
+  styleUrls: ['./redaction-ordonnance.component.css'],
+})
+export class RedactionOrdonnanceComponent {
+  private readonly prescriptions = inject(PrescriptionService);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly ouverte = input(false);
+  readonly patientInitial = input<PatientChoisi | null>(null);
+  readonly consultationId = input<number | null>(null);
+  readonly fermee = output<void>();
+  readonly creee = output<Prescription>();
+
+  readonly formes = FORMES;
+  readonly voies = VOIES;
+  readonly doses = DOSES;
+  readonly frequences = FREQUENCES;
+  readonly durees = DUREES;
+  readonly consignes = CONSIGNES;
+
+  patient: PatientChoisi | null = null;
+  contexte?: ContexteOrdonnance;
+  medicaments: MedicamentSuggere[] = [];
+  alertes: AlerteOrdonnance[] = [];
+  alertesLues = false;
+  enregistrement = false;
+  erreur = '';
+  readonly lignes = this.fb.array([this.ligne()]);
+  readonly entete = this.fb.group({
+    poids: this.fb.control<number | null>(null, [Validators.min(0.3), Validators.max(400)]),
+    commentaire: ['', Validators.maxLength(1000)],
+  });
+  private readonly controle = new Subject<void>();
+
+  constructor() {
+    effect(() => {
+      if (!this.ouverte()) return;
+      this.reinitialiser(this.patientInitial());
+    }, {allowSignalWrites: true});
+    this.prescriptions.medicaments().pipe(takeUntilDestroyed()).subscribe({next: liste => this.medicaments = liste, error: () => undefined});
+    this.controle.pipe(debounceTime(400), switchMap(() => {
+      const noms = this.lignes.controls.map(l => l.controls.nomMedicament.value.trim()).filter(Boolean);
+      if (!this.patient || !noms.length) return of([] as AlerteOrdonnance[]);
+      return this.prescriptions.controler(this.patient.id, this.entete.controls.poids.value, noms).pipe(catchError(() => of([] as AlerteOrdonnance[])));
+    }), takeUntilDestroyed()).subscribe(alertes => {
+      if (alertes.some(a => a.niveau === 'DANGER') && !this.alertes.some(a => a.niveau === 'DANGER')) this.alertesLues = false;
+      this.alertes = alertes;
+    });
+  }
+
+  private ligne(valeur?: Partial<PrescriptionDetail>) {
+    return this.fb.group({
+      nomMedicament: [valeur?.nomMedicament ?? '', [Validators.required, Validators.maxLength(150)]],
+      forme: [valeur?.forme ?? '', Validators.maxLength(40)],
+      voie: [valeur?.voie ?? 'Orale', Validators.maxLength(40)],
+      dosage: [valeur?.dosage ?? '', [Validators.required, Validators.maxLength(80)]],
+      frequence: [valeur?.frequence ?? '', [Validators.required, Validators.maxLength(80)]],
+      duree: [valeur?.duree ?? '', [Validators.required, Validators.maxLength(80)]],
+      quantite: [valeur?.quantite ?? '', Validators.maxLength(60)],
+      renouvellements: [valeur?.renouvellements ?? 0, [Validators.min(0), Validators.max(12)]],
+      nonSubstituable: [valeur?.nonSubstituable ?? false],
+      instructions: [valeur?.instructions ?? '', Validators.maxLength(500)],
+    });
+  }
+
+  private reinitialiser(patient: PatientChoisi | null): void {
+    this.lignes.clear();
+    this.lignes.push(this.ligne());
+    this.entete.reset({poids: null, commentaire: ''});
+    this.alertes = [];
+    this.alertesLues = false;
+    this.erreur = '';
+    this.choisirPatient(patient);
+  }
+
+  choisirPatient(patient: PatientChoisi | null): void {
+    this.patient = patient;
+    this.contexte = undefined;
+    if (!patient) return;
+    this.prescriptions.contexte(patient.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next: contexte => {
+      this.contexte = contexte;
+      if (this.entete.controls.poids.value === null && contexte.poids) this.entete.controls.poids.setValue(contexte.poids);
+      this.controle.next();
+    }});
+  }
+
+  ajouterLigne(): void {
+    this.lignes.push(this.ligne());
+  }
+
+  retirerLigne(index: number): void {
+    if (this.lignes.length > 1) this.lignes.removeAt(index);
+    this.controle.next();
+  }
+
+  /** Un médicament reconnu remplit sa forme et sa voie ; les alertes sont recalculées. */
+  medicamentChoisi(index: number): void {
+    const ligne = this.lignes.at(index);
+    const nom = ligne.controls.nomMedicament.value.trim().toLowerCase();
+    const connu = this.medicaments.find(m => m.nom.toLowerCase() === nom);
+    if (connu) {
+      if (connu.forme && !ligne.controls.forme.value) ligne.controls.forme.setValue(connu.forme);
+      if (connu.voie) ligne.controls.voie.setValue(connu.voie);
+    }
+    this.controle.next();
+  }
+
+  /** La quantité à délivrer est proposée dès que la dose, la fréquence et la durée le permettent. */
+  posologieModifiee(index: number): void {
+    const ligne = this.lignes.at(index);
+    const v = ligne.getRawValue();
+    const calcul = quantiteCalculee(v.dosage, v.frequence, v.duree);
+    if (calcul && (!v.quantite || ligne.controls.quantite.pristine)) ligne.controls.quantite.setValue(calcul);
+  }
+
+  stock(nom: string): MedicamentSuggere | undefined {
+    const cle = nom.trim().toLowerCase();
+    return cle ? this.medicaments.find(m => m.nom.toLowerCase() === cle) : undefined;
+  }
+
+  poidsModifie(): void {
+    this.controle.next();
+  }
+
+  get danger(): boolean {
+    return this.alertes.some(a => a.niveau === 'DANGER');
+  }
+
+  fermer(): void {
+    if (!this.enregistrement) this.fermee.emit();
+  }
+
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (!this.patient) { this.erreur = 'Choisissez le patient.'; return; }
+    if (this.lignes.invalid || this.entete.invalid) {
+      this.lignes.markAllAsTouched();
+      this.entete.markAllAsTouched();
+      this.erreur = 'Complétez chaque médicament : nom, dose par prise, fréquence et durée.';
+      return;
+    }
+    if (this.danger && !this.alertesLues) {
+      this.erreur = 'Une allergie connue concerne cette ordonnance : confirmez que vous l’avez vérifiée.';
+      return;
+    }
+    const entete = this.entete.getRawValue();
+    this.erreur = '';
+    this.enregistrement = true;
+    this.prescriptions.creerComplete({
+      patientId: this.patient.id, consultationId: this.consultationId(), poids: entete.poids,
+      commentaire: entete.commentaire.trim(),
+      lignes: this.lignes.getRawValue().map(l => ({...l, forme: l.forme || null, voie: l.voie || null,
+        quantite: l.quantite || null, instructions: l.instructions || undefined})),
+    }).pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: ordonnance => this.creee.emit(ordonnance),
+      error: erreur => this.erreur = erreur?.error?.detail ?? 'Enregistrement impossible. Vérifiez votre connexion et réessayez.',
+    });
+  }
+}

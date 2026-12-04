@@ -12,6 +12,7 @@ export interface Utilisateur {
   sexe: string;
   adresse: string;
   specialite: string;
+  numeroOrdre?: string | null;
   RoleType: {
     id: number;
   };

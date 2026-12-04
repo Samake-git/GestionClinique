@@ -31,6 +31,8 @@ export interface Mouvement {
   annulePar: number | null;
   motifAnnulation: string | null;
 }
+export interface OrdonnanceAServir { id: number; patient: string; date: string | null; prescripteur: string | null; medicaments: number; }
+
 export interface LigneOrdonnance {
   id: number;
   produit: string;
@@ -42,6 +44,11 @@ export interface LigneOrdonnance {
   remise: number;
   montant: number;
   mouvements: Mouvement[];
+  forme?: string | null;
+  voie?: string | null;
+  quantitePrescrite?: string | null;
+  nonSubstituable?: boolean;
+  renouvellements?: number;
 }
 export interface RecuPharmacie {
   id: number;
@@ -122,6 +129,11 @@ export class PharmacieService {
 
   alertesPage<T>(type: TypeAlerte, page: number): Observable<PageServeur<T>> {
     return this.page<T>(`${this.base}/alertes/${type}`, {page});
+  }
+
+  /** Ordonnances des 7 derniers jours dont rien n’a encore été délivré. */
+  aServir() {
+    return this.http.get<OrdonnanceAServir[]>(`${this.base}/ordonnances/a-servir`, this.options());
   }
 
   consulter(id: number) {

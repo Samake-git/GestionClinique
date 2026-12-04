@@ -30,6 +30,20 @@
         <button class="ui-button primary" type="submit" [disabled]="occupe || !numero">
           <mat-icon aria-hidden="true">search</mat-icon> Ouvrir</button>
       </form>
+      @if (aServir.length && !ordonnance) {
+        <section class="file" aria-label="Ordonnances à servir">
+          <h2>À servir <span class="ui-tag">{{ aServir.length }}</span></h2>
+          <div class="file-liste">
+            @for (o of aServir; track o.id) {
+              <button type="button" class="file-carte" (click)="servir(o.id)" [disabled]="occupe">
+                <strong>{{ o.patient }}</strong>
+                <span>Ordonnance nº {{ o.id }} · {{ o.medicaments }} médicament{{ o.medicaments > 1 ? 's' : '' }}</span>
+                <small>{{ o.date ? (o.date | date:'dd/MM/yyyy') : '' }}{{ o.prescripteur ? ' · ' + o.prescripteur : '' }}</small>
+              </button>
+            }
+          </div>
+        </section>
+      }
       @if (occupe && !ordonnance && !ligne) { <p role="status">Recherche de l’ordonnance…</p> }
 
       @if (ordonnance; as dossier) {
@@ -44,15 +58,19 @@
             <article class="ligne" [class.terminee]="item.autorisee !== null && item.remise >= item.autorisee">
               <div class="ligne-tete">
                 <h3>{{ item.produit || 'Médicament non renseigné' }}</h3>
+                @if (item.nonSubstituable) { <span class="ui-tag danger" title="Le prescripteur interdit le remplacement par un équivalent">Non substituable</span> }
                 @if (item.autorisee !== null && item.remise >= item.autorisee) { <span class="ui-tag">Délivré</span> }
                 @else if (item.remise > 0) { <span class="ui-tag warning">Partiel</span> }
                 @else { <span class="ui-tag neutral">À délivrer</span> }
               </div>
-              @if (item.dosage || item.frequence || item.duree) {
+              @if (item.dosage || item.frequence || item.duree || item.quantitePrescrite) {
                 <dl class="posologie">
-                  @if (item.dosage) { <div><dt>Dosage</dt><dd>{{ item.dosage }}</dd></div> }
+                  @if (item.forme || item.voie) { <div><dt>Forme et voie</dt><dd>{{ item.forme }}{{ item.forme && item.voie ? ' · ' : '' }}{{ item.voie }}</dd></div> }
+                  @if (item.dosage) { <div><dt>Dose par prise</dt><dd>{{ item.dosage }}</dd></div> }
                   @if (item.frequence) { <div><dt>Fréquence</dt><dd>{{ item.frequence }}</dd></div> }
                   @if (item.duree) { <div><dt>Durée</dt><dd>{{ item.duree }}</dd></div> }
+                  @if (item.quantitePrescrite) { <div><dt>Quantité prescrite</dt><dd>{{ item.quantitePrescrite }}</dd></div> }
+                  @if (item.renouvellements) { <div><dt>Renouvellement</dt><dd>{{ item.renouvellements }} fois</dd></div> }
                 </dl>
               }
               @if (item.instructions) { <p class="note">{{ item.instructions }}</p> }

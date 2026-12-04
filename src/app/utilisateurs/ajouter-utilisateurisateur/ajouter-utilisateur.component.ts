@@ -49,6 +49,7 @@ export class AjouterUtilisateurComponent implements OnInit {
       sexe: [data?.sexe ?? '', Validators.required],
       adresse: [data?.adresse ?? '', Validators.required],
       specialite: [data?.specialite ?? ''],
+      numeroOrdre: [data?.numeroOrdre ?? '', Validators.maxLength(40)],
       roleType: [data?.roleType?.id ?? 0, Validators.min(1)],
       department: [data?.departement?.id ?? 0, Validators.min(1)],
       permissionsPersonnalisees: [data?.permissionsPersonnalisees ?? !data],
