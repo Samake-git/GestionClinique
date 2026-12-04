@@ -1,0 +1,98 @@
+<app-modale [ouverte]="ouvert()" titre="Catalogue de référence" icone="library_add" largeur="60rem" [occupee]="envoi" (fermee)="fermer()"
+  sousTitre="Examens courants avec codes LOINC, unités, normes par sexe, âge et grossesse, seuils critiques et formules de calcul.">
+  <div class="catalogue">
+    <p class="avertissement"><mat-icon aria-hidden="true">info</mat-icon>
+      <span>Valeurs usuelles de départ (version {{ version || '…' }}). Elles doivent être validées par votre biologiste
+        selon vos réactifs et automates ; vous pourrez les ajuster ensuite dans « Valeurs de référence ».</span></p>
+
+    <div class="outils">
+      <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="recherche" placeholder="Examen, paramètre, code LOINC…" aria-label="Rechercher un examen"></label>
+      <select [(ngModel)]="discipline" aria-label="Discipline">
+        <option value="">Toutes les disciplines</option>
+        @for (d of disciplines; track d) { <option [value]="d">{{ d }}</option> }
+      </select>
+    </div>
+
+    @if (chargement) { <p role="status">Chargement du catalogue…</p> }
+    @for (groupe of groupes; track groupe.discipline) {
+      <section class="discipline">
+        <h3>{{ groupe.discipline }}</h3>
+        @for (examen of groupe.examens; track examen.code) {
+          <article class="examen" [class.choisi]="choisis.has(examen.code)" [class.importe]="examen.typeId">
+            <label class="case">
+              <input type="checkbox" [checked]="choisis.has(examen.code) || !!examen.typeId" [disabled]="!!examen.typeId || envoi"
+                     (change)="basculer(examen)" [attr.aria-label]="'Ajouter ' + examen.nom">
+            </label>
+            <div class="infos">
+              <strong>{{ examen.nom }}</strong>
+              <small>{{ examen.echantillon }} · {{ examen.parametres.length }} paramètre(s)@if (examen.loinc) { · LOINC {{ examen.loinc }} }</small>
+              <button type="button" class="lien" (click)="detail = detail === examen.code ? null : examen.code"
+                      [attr.aria-expanded]="detail === examen.code">{{ detail === examen.code ? 'Masquer les normes' : 'Voir les normes' }}</button>
+            </div>
+            <div class="prix">
+              @if (examen.typeId) {
+                <span class="ui-tag">Déjà dans votre catalogue</span>
+              } @else if (choisis.has(examen.code)) {
+                <label class="ui-field">Tarif (FCFA)
+                  <input type="number" min="0" step="1" [ngModel]="choisis.get(examen.code)"
+                         (ngModelChange)="choisis.set(examen.code, $event === '' || $event === null ? null : +$event)"
+                         [name]="'prix-' + examen.code" required></label>
+              }
+            </div>
+            @if (detail === examen.code) {
+              <div class="normes">
+                <table>
+                  <thead><tr><th>Paramètre</th><th>Patients concernés</th><th>Référence</th><th>Critique</th></tr></thead>
+                  <tbody>
+                    @for (p of normes(examen); track p.parametre) {
+                      @for (r of p.references; track $index; let premier = $first) {
+                        <tr>
+                          <th scope="row">@if (premier) { {{ p.parametre }}
+                            @if (r.calcul) { <small class="calcul">calculé</small> }
+                            @if (r.loinc) { <small>LOINC {{ r.loinc }}</small> } }</th>
+                          <td>{{ critere(r) }}</td>
+                          <td>{{ r.valeurs && !r.typeReference ? r.valeurs.split('|').join(' / ') : libelleReference(r) }} {{ r.unite }}</td>
+                          <td>@if (r.critiqueBasse) { ≤ {{ r.critiqueBasse }} } @if (r.critiqueBasse && r.critiqueHaute) { · }
+                            @if (r.critiqueHaute) { ≥ {{ r.critiqueHaute }} } @if (!r.critiqueBasse && !r.critiqueHaute) { — }</td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </article>
+        }
+      </section>
+    } @empty {
+      @if (!chargement) { <p class="vide">Aucun examen ne correspond à la recherche.</p> }
+    }
+
+    @if (typesSansCatalogue.length && examensLibres.length) {
+      <section class="liaison">
+        <h3>Relier un examen que vous aviez créé</h3>
+        <p class="vide">Vos examens créés à la main peuvent reprendre les normes et les calculs du catalogue.</p>
+        <div class="outils">
+          <select [(ngModel)]="liaisonType" aria-label="Votre examen">
+            <option [ngValue]="null">Votre examen…</option>
+            @for (t of typesSansCatalogue; track t.id) { <option [ngValue]="t.id">{{ t.nom }}</option> }
+          </select>
+          <select [(ngModel)]="liaisonCode" aria-label="Examen du catalogue">
+            <option value="">Examen du catalogue…</option>
+            @for (e of examensLibres; track e.code) { <option [value]="e.code">{{ e.nom }}</option> }
+          </select>
+          <button type="button" class="ui-button" [disabled]="!liaisonType || !liaisonCode || envoi" (click)="relier()">Appliquer les normes</button>
+        </div>
+      </section>
+    }
+
+    @if (message) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ message }}</p> }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </div>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Fermer</button>
+    <button class="ui-button primary" type="button" [disabled]="envoi || !choixValides" (click)="importer()">
+      {{ envoi ? 'Ajout…' : choisis.size ? 'Ajouter ' + choisis.size + ' examen(s)' : 'Ajouter' }}</button>
+  </ng-container>
+</app-modale>

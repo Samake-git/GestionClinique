@@ -4,4 +4,8 @@ export interface TypeAnalyse {
     id: number;
     nom: string;
     prix: number;
+    discipline?: string | null;
+    codeCatalogue?: string | null;
+    echantillon?: string | null;
+    loinc?: string | null;
   }

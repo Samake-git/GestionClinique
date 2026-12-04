@@ -15,8 +15,10 @@
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
         </a>
         @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
-          <button type="button" class="ui-button primary" (click)="ouvrirCatalogue()">
+          <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
             <mat-icon aria-hidden="true">tune</mat-icon> Valeurs de référence</button>
+          <button type="button" class="ui-button primary" (click)="catalogueReferenceOuvert = true">
+            <mat-icon aria-hidden="true">library_add</mat-icon> Catalogue de référence</button>
         }
       }
     </div>
@@ -96,7 +98,9 @@
 
       @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
         <p><a class="ui-button primary" [routerLink]="['/laboratoire', fiche.id, 'rapports', fiche.versionRapport]">
-          <mat-icon aria-hidden="true">description</mat-icon> Compte rendu définitif · V{{ fiche.versionRapport }}</a></p>
+          <mat-icon aria-hidden="true">description</mat-icon> Compte rendu définitif · V{{ fiche.versionRapport }}</a>
+          <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', fiche.consultationId]">
+            <mat-icon aria-hidden="true">summarize</mat-icon> Compte rendu complet de la demande</a></p>
       }
       @if (fiche.resultat) {
         <p class="resultat">{{ fiche.etape === 'VALIDEE' ? 'Résultat publié' : 'Résultat non publié' }} · {{ fiche.resultat }}</p>
@@ -243,7 +247,13 @@
     @if (saisieEnChargement) { <p role="status">Chargement des références…</p> }
     @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
     @if (mesures.length) {
-      <p class="muted">Vérifiez la référence applicable au patient et à la méthode utilisée avant de transmettre les résultats.</p>
+      @if (contexteSaisie) {
+        <p class="profil-normes"><mat-icon aria-hidden="true">person_search</mat-icon>
+          <span>Normes choisies automatiquement pour : <strong>{{ contexteSaisie.profil }}</strong>.
+            Les paramètres calculés (indices, valeurs absolues, DFG…) sont produits à partir de vos saisies.</span></p>
+      } @else {
+        <p class="muted">Vérifiez la référence applicable au patient et à la méthode utilisée avant de transmettre les résultats.</p>
+      }
     }
     @for (mesure of mesures; track $index; let i = $index) {
       <fieldset class="mesure" [disabled]="envoi || classementEnCours" (input)="reinitialiserClassement()" (change)="reinitialiserClassement()">
@@ -253,9 +263,9 @@
             <label class="ui-field">Référence applicable au patient
               <select #indexRef [value]="aChoisir.has(mesure) ? '' : (indicesReferences.get(mesure) ?? '0')"
                       (change)="appliquerReference(mesure, indexRef.value)" required>
-                <option value="">Sélectionner le contexte</option>
+                <option value="" [selected]="aChoisir.has(mesure)">Sélectionner le contexte</option>
                 @for (reference of choix; track $index; let j = $index) {
-                  <option [value]="j">{{ reference.contexte || 'Référence générale' }} · {{ libelleReference(reference) }}</option>
+                  <option [value]="j" [selected]="!aChoisir.has(mesure) && (indicesReferences.get(mesure) ?? '0') === '' + j">{{ reference.contexte || 'Référence générale' }} · {{ libelleReference(reference) }}</option>
                 }
               </select>
             </label>
@@ -274,9 +284,28 @@
           </div>
         }
         <div class="ui-grille">
-          <label class="ui-field">Résultat <textarea [(ngModel)]="mesure.valeur" [name]="'valeur' + i" maxlength="2000" rows="2" required></textarea></label>
+          @if (valeursPossibles(mesure.reference); as possibles) {
+            @if (possibles.length) {
+              <label class="ui-field">Résultat
+                <select [(ngModel)]="mesure.valeur" [name]="'valeur' + i" required>
+                  <option value="">Choisir…</option>
+                  @for (possible of possibles; track possible) { <option [value]="possible">{{ possible }}</option> }
+                </select></label>
+            } @else {
+              <label class="ui-field">Résultat @if (mesure.reference.unite) { <small class="muted">({{ mesure.reference.unite }})</small> }
+                <textarea [(ngModel)]="mesure.valeur" [name]="'valeur' + i" maxlength="2000" rows="2" required></textarea></label>
+            }
+          }
           <label class="ui-field">Commentaire <textarea [(ngModel)]="mesure.commentaire" [name]="'commentaire' + i" maxlength="255" rows="2"></textarea></label>
         </div>
+        @if (anteriorite(mesure); as avant) {
+          <p class="anteriorite" [class.importante]="ecartImportant(mesure)">
+            <mat-icon aria-hidden="true">history</mat-icon>
+            Antériorité : <strong>{{ avant.valeur }} {{ avant.unite }}</strong> le {{ avant.publieLe | date:'dd/MM/yyyy' }}
+            @if (ecart(mesure); as e) { · variation {{ e > 0 ? '+' : '' }}{{ e }} % }
+            @if (ecartImportant(mesure)) { · <strong>variation importante, à vérifier avant transmission</strong> }
+          </p>
+        }
         <div class="mesure-pied">
           @if (classementSimule?.[i]?.classement; as code) {
             <span class="ui-tag" [class.alert-tag]="code.startsWith('CRITIQUE')" [class.warning]="code !== 'DANS_REFERENCE'">{{ classements[code] }}</span>
@@ -298,6 +327,20 @@
       }
     </div>
     @if (classementEnCours) { <p role="status">Vérification du classement…</p> }
+    @if (valeursCalculees.length) {
+      <div class="calculees">
+        <h3>Valeurs calculées</h3>
+        <ul>
+          @for (calculee of valeursCalculees; track $index) {
+            <li><span>{{ calculee.reference.parametre }}</span>
+              <strong>{{ calculee.valeur }} {{ calculee.reference.unite }}</strong>
+              <small>{{ libelleReference(calculee.reference) }}</small>
+              <span class="ui-tag" [class.alert-tag]="calculee.classement?.startsWith('CRITIQUE')"
+                    [class.warning]="calculee.classement && calculee.classement !== 'DANS_REFERENCE'">{{ classements[calculee.classement || 'NON_CLASSE'] }}</span></li>
+          }
+        </ul>
+      </div>
+    }
     @if (erreurClassement) { <p class="ui-alerte" role="alert">{{ erreurClassement }}</p> }
     @if (action === 'rectifier') {
       @if (!mesures.length && fiche.resultat) {
@@ -457,3 +500,5 @@
     }
   </div>
 </ng-template>
+
+<app-catalogue-reference [ouvert]="catalogueReferenceOuvert" (fermee)="catalogueReferenceOuvert = false" (importe)="chargerTypes()" />

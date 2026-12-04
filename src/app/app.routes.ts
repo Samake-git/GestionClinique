@@ -41,6 +41,8 @@ const staffRoutes: Routes = [
   {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
   {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')
     .then(module => module.SuivisCritiquesComponent), data: {access: ['LABORATOIRE.READ']}},
+  {path: 'laboratoire/comptes-rendus/:consultationId', loadComponent: () => import('./laboratoire/compte-rendu.component')
+    .then(module => module.CompteRenduComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
     .then(module => module.RapportLaboratoireComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},

@@ -1,0 +1,109 @@
+<main class="ui-page cr-page">
+  @if (chargement) { <p role="status">Chargement du compte rendu…</p> }
+  @if (erreur) {
+    <p class="ui-alerte" role="alert">Compte rendu indisponible pour cette demande.</p>
+    <a class="ui-button" routerLink="/laboratoire">Retour au laboratoire</a>
+  }
+  @if (compte; as cr) {
+    <nav class="cr-actions" aria-label="Actions du compte rendu">
+      <a class="ui-button" [routerLink]="['/laboratoire/consultation', cr.consultationId]">Retour à la demande</a>
+      <button class="ui-button primary" type="button" [disabled]="!cr.sections.length" (click)="imprimer()">
+        <mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
+    </nav>
+
+    <article class="ui-panel cr-papier">
+      <header class="cr-entete">
+        @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="cr-logo"> }
+        <div class="cr-structure">
+          <strong>{{ structure?.nom }}</strong>
+          <span>Laboratoire d’analyses médicales</span>
+          <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }@if (structure?.email) { · {{ structure?.email }} }</small>
+          @if (structure?.agrement) { <small>Agrément {{ structure?.agrement }}</small> }
+        </div>
+        <div class="cr-ref">
+          <h1>Compte rendu d’analyses</h1>
+          <small>Demande nº {{ cr.consultationId }}</small>
+          @if (cr.derniereValidation) { <small>Édité le {{ cr.derniereValidation | date:'dd/MM/yyyy HH:mm' }}</small> }
+        </div>
+      </header>
+
+      <section class="cr-identite" aria-label="Patient et prescripteur">
+        <dl>
+          <div><dt>Patient</dt><dd>{{ cr.patient.nom }}</dd></div>
+          <div><dt>Dossier</dt><dd>{{ cr.patient.numeroDossier || '—' }}</dd></div>
+          <div><dt>Sexe · âge</dt><dd>{{ sexe || '—' }}@if (cr.patient.age !== null) { · {{ cr.patient.age }} ans }
+            @if (cr.patient.dateNaissance) { <small>(né·e le {{ cr.patient.dateNaissance | date:'dd/MM/yyyy' }}@if (cr.patient.dateNaissanceEstimee) {, estimée})</small> }</dd></div>
+          @if (cr.patient.enceinte) { <div><dt>Grossesse</dt><dd>En cours</dd></div> }
+          <div><dt>Prescripteur</dt><dd>{{ cr.prescripteur || '—' }}</dd></div>
+          <div><dt>Demande du</dt><dd>{{ cr.demandeLe ? (cr.demandeLe | date:'dd/MM/yyyy HH:mm') : '—' }}</dd></div>
+        </dl>
+      </section>
+
+      @if (!cr.complet) {
+        <p class="cr-note"><mat-icon aria-hidden="true">hourglass_top</mat-icon>
+          <span>Compte rendu partiel : {{ cr.enCours.length }} examen(s) ne sont pas encore validés
+            ({{ enCours }}).</span></p>
+      }
+      @if (rectificatifs) {
+        <p class="cr-note rectif"><mat-icon aria-hidden="true">edit_note</mat-icon>
+          <span>{{ rectificatifs }} examen(s) ont fait l’objet d’un rectificatif ; la version en vigueur est imprimée.</span></p>
+      }
+      @if (!cr.sections.length) { <p class="cr-vide">Aucun résultat validé pour cette demande.</p> }
+
+      @for (section of cr.sections; track section.discipline) {
+        <section class="cr-discipline">
+          <h2>{{ section.discipline }}</h2>
+          @for (examen of section.examens; track examen.analyseId) {
+            <div class="cr-examen">
+              <h3>{{ examen.examen }}
+                <small>@if (examen.natureEchantillon) { {{ examen.natureEchantillon }} · }
+                  @if (examen.preleveLe) { prélevé le {{ examen.preleveLe | date:'dd/MM/yyyy HH:mm' }} · }
+                  @if (examen.codeEchantillon) { éch. {{ examen.codeEchantillon }} · }
+                  <a [routerLink]="['/laboratoire', examen.analyseId, 'rapports', examen.revision]">V{{ examen.revision }}</a></small></h3>
+              @if (examen.motifRectification) { <p class="cr-rectif">Rectificatif : {{ examen.motifRectification }}</p> }
+              @if (examen.texte) { <p class="cr-texte">{{ examen.texte }}</p> }
+              @if (examen.lignes.length) {
+                <div class="cr-table" role="region" [attr.aria-label]="'Résultats ' + examen.examen" tabindex="0">
+                  <table>
+                    <thead><tr><th scope="col">Paramètre</th><th scope="col">Résultat</th><th scope="col">Unité</th>
+                      <th scope="col">Valeurs de référence</th><th scope="col">Antériorité</th></tr></thead>
+                    <tbody>
+                      @for (ligne of examen.lignes; track $index) {
+                        <tr [class.anormal]="anormal(ligne.mesure)" [class.critique]="ligne.mesure.classement?.startsWith('CRITIQUE')">
+                          <th scope="row">{{ ligne.mesure.reference.parametre }}
+                            @if (ligne.mesure.reference.calcul) { <small>calculé</small> }</th>
+                          <td class="resultat"><strong>{{ ligne.mesure.valeur }}</strong>
+                            @if (drapeau(ligne.mesure); as d) { <span class="drapeau" [attr.aria-label]="classements[ligne.mesure.classement!]"
+                              [title]="classements[ligne.mesure.classement!]">{{ d }}</span> }
+                            @if (ligne.mesure.commentaire && !ligne.mesure.reference.calcul) { <small>{{ ligne.mesure.commentaire }}</small> }</td>
+                          <td>{{ ligne.mesure.reference.unite }}</td>
+                          <td>{{ reference(ligne.mesure) }}
+                            @if (ligne.mesure.reference.contexte && ligne.mesure.reference.contexte !== 'Référence générale') { <small>{{ ligne.mesure.reference.contexte }}</small> }</td>
+                          <td [class.variation]="ligne.variationImportante">
+                            @if (ligne.anteriorite; as a) {
+                              {{ a.valeur }} <small>{{ a.publieLe | date:'dd/MM/yy' }}@if (ligne.variation !== null) { · {{ ligne.variation > 0 ? '+' : '' }}{{ ligne.variation }} % }</small>
+                            } @else { — }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (examen.conclusion) { <p class="cr-conclusion"><strong>Conclusion</strong> · {{ examen.conclusion }}</p> }
+              <p class="cr-valide">Validé par {{ examen.validateur }} le {{ examen.publieLe | date:'dd/MM/yyyy HH:mm' }}</p>
+            </div>
+          }
+        </section>
+      }
+
+      <footer class="cr-pied">
+        <p class="cr-legende">↑ / ↓ au-dessus / au-dessous des valeurs de référence · ↑↑ / ↓↓ seuil critique · * différent de l’attendu.
+          Les valeurs de référence tiennent compte du sexe, de l’âge et, le cas échéant, de la grossesse. L’interprétation clinique
+          revient au prescripteur.</p>
+        @if (cachetUrl) { <img [src]="cachetUrl" alt="Cachet de la structure" class="cr-cachet"> }
+        @if (structure?.piedDePage) { <p>{{ structure?.piedDePage }}</p> }
+      </footer>
+    </article>
+  }
+</main>

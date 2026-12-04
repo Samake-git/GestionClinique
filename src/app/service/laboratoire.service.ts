@@ -24,6 +24,98 @@ export interface ReferenceLaboratoire {
   critiqueHaute?: string | null;
   attendu?: string | null;
   source?: string | null;
+  code?: string | null;
+  loinc?: string | null;
+  sexe?: 'M' | 'F' | null;
+  ageMinJours?: number | null;
+  ageMaxJours?: number | null;
+  grossesse?: boolean | null;
+  valeurs?: string | null;
+  calcul?: string | null;
+  decimales?: number | null;
+  delta?: string | null;
+}
+
+export function valeursPossibles(reference: ReferenceLaboratoire): string[] {
+  return (reference.valeurs ?? '').split('|').map(v => v.trim()).filter(Boolean);
+}
+
+/** Variation en % par rapport à l’antériorité, si les deux valeurs sont numériques dans la même unité. */
+export function variation(valeur: string, unite: string | null | undefined, avant?: Anteriorite | null): number | null {
+  if (!avant || (avant.unite ?? null) !== (unite ?? null)) return null;
+  const nombre = (texte: string) => /^[+-]?(\d+([.,]\d+)?|[.,]\d+)$/.test(texte.trim()) ? Number(texte.trim().replace(',', '.')) : null;
+  const actuelle = nombre(valeur);
+  const precedente = nombre(avant.valeur);
+  if (actuelle === null || precedente === null || precedente === 0) return null;
+  return Math.round((actuelle - precedente) * 100 / Math.abs(precedente));
+}
+
+export interface Anteriorite {
+  parametre: string;
+  code: string | null;
+  valeur: string;
+  unite: string | null;
+  classement: Classement | null;
+  publieLe: string;
+  analyseId: number;
+  examen: string;
+}
+
+export interface ContexteSaisie {
+  profil: string;
+  sexe: 'M' | 'F' | null;
+  ageJours: number | null;
+  enceinte: boolean;
+  normes: ReferenceLaboratoire[];
+  anteriorites: Anteriorite[];
+}
+
+export interface ExamenCatalogue {
+  code: string;
+  nom: string;
+  discipline: string;
+  echantillon: string;
+  loinc: string | null;
+  parametres: string[];
+  references: ReferenceLaboratoire[];
+  typeId: number | null;
+  typeNom: string | null;
+}
+
+export interface LigneCompteRendu {
+  mesure: MesureLaboratoire;
+  anteriorite: Anteriorite | null;
+  variation: number | null;
+  variationImportante: boolean;
+}
+
+export interface ExamenCompteRendu {
+  analyseId: number;
+  examen: string;
+  revision: number;
+  publieLe: string;
+  validateur: string;
+  motifRectification: string | null;
+  texte: string | null;
+  conclusion: string | null;
+  codeEchantillon: string | null;
+  natureEchantillon: string | null;
+  preleveLe: string | null;
+  recuLe: string | null;
+  lignes: LigneCompteRendu[];
+}
+
+export interface CompteRendu {
+  consultationId: number;
+  ticketId: number | null;
+  patient: {id: number; nom: string; numeroDossier: string | null; sexe: string | null; age: number | null;
+    dateNaissance: string | null; dateNaissanceEstimee: boolean | null; enceinte: boolean};
+  prescripteur: string | null;
+  demandeLe: string | null;
+  sections: {discipline: string; examens: ExamenCompteRendu[]}[];
+  enCours: {analyseId: number; examen: string; etape: EtapeAnalyse}[];
+  derniereValidation: string | null;
+  complet: boolean;
 }
 
 export function libelleReference(reference: ReferenceLaboratoire): string {
@@ -145,6 +237,26 @@ export class LaboratoireService {
   rapport(id: number, revision: number) {
     return this.http.get<{rapport: RapportLaboratoire; versionActive: number}>(
       `${this.url}/${id}/rapports/${revision}`, this.options());
+  }
+
+  contexte(id: number) {
+    return this.http.get<ContexteSaisie>(`${this.url}/${id}/contexte`, this.options());
+  }
+
+  compteRendu(consultationId: number) {
+    return this.http.get<CompteRendu>(`/api/laboratoire/comptes-rendus/${consultationId}`, this.options());
+  }
+
+  catalogueReference() {
+    return this.http.get<{version: string; examens: ExamenCatalogue[]}>('/api/laboratoire/catalogue', this.options());
+  }
+
+  importerCatalogue(examens: {code: string; prix: number}[]) {
+    return this.http.post<unknown[]>('/api/laboratoire/catalogue/importer', {examens}, this.options());
+  }
+
+  appliquerCatalogue(typeId: number, code: string) {
+    return this.http.put<unknown>(`/api/laboratoire/types/${typeId}/catalogue`, {code}, this.options());
   }
 
   suivisCritiques(page: number, historique: boolean) {

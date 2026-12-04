@@ -4,19 +4,20 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ModaleComponent } from '../shared/modale.component';
-import { finalize, forkJoin, Observable, of } from 'rxjs';
+import { catchError, finalize, forkJoin, Observable, of } from 'rxjs';
+import { CatalogueReferenceComponent } from './catalogue-reference.component';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
 import {
-  ActionLabo, classements, DemandeAnalyse, EtapeAnalyse, LaboratoireService, libelleReference, libellesJournal,
-  MesureLaboratoire, ReferenceLaboratoire,
+  ActionLabo, Anteriorite, classements, ContexteSaisie, DemandeAnalyse, EtapeAnalyse, LaboratoireService, libelleReference,
+  libellesJournal, MesureLaboratoire, ReferenceLaboratoire, valeursPossibles, variation,
 } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent],
   templateUrl: './laboratoire.component.html',
   styleUrl: './laboratoire.component.css',
 })
@@ -34,6 +35,10 @@ export class LaboratoireComponent implements OnInit {
   readonly classements = classements;
   readonly libelleReference = libelleReference;
   readonly libellesJournal = libellesJournal;
+  readonly valeursPossibles = valeursPossibles;
+  contexteSaisie: ContexteSaisie | null = null;
+  anteriorites = new Map<string, Anteriorite>();
+  catalogueReferenceOuvert = false;
   consultation?: number;
   etape: EtapeAnalyse | '' = '';
   page = 0;
@@ -85,12 +90,7 @@ export class LaboratoireComponent implements OnInit {
       }
       this.consultation = id;
     }
-    if (this.consultation ? this.auth.hasPermission('LABORATOIRE.CREATE') : this.auth.hasPermission('LABORATOIRE.VALIDER')) {
-      this.types.getAllTypeAnalyses().subscribe({
-        next: catalogue => this.catalogue = catalogue,
-        error: () => this.erreur = 'Impossible de charger les types d’analyse.',
-      });
-    }
+    this.chargerTypes();
     this.charger();
     if (!this.consultation) this.chargerSuivis();
     const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
@@ -98,6 +98,15 @@ export class LaboratoireComponent implements OnInit {
       this.labo.fiche(demande).subscribe({
         next: fiche => this.ouvrirFiche(fiche),
         error: () => this.erreur = 'Impossible de retrouver la demande.',
+      });
+    }
+  }
+
+  chargerTypes(): void {
+    if (this.consultation ? this.auth.hasPermission('LABORATOIRE.CREATE') : this.auth.hasPermission('LABORATOIRE.VALIDER')) {
+      this.types.getAllTypeAnalyses().subscribe({
+        next: catalogue => this.catalogue = catalogue,
+        error: () => this.erreur = 'Impossible de charger les types d’analyse.',
       });
     }
   }
@@ -181,14 +190,21 @@ export class LaboratoireComponent implements OnInit {
     this.aChoisir.clear();
     this.indicesReferences.clear();
     this.erreurSaisie = '';
+    this.contexteSaisie = null;
+    this.anteriorites.clear();
     this.saisieEnChargement = true;
     forkJoin({
       references: this.labo.references(fiche.typeId),
+      contexte: this.labo.contexte(fiche.id).pipe(catchError(() => of(null))),
       publication: action === 'rectifier' && fiche.versionRapport ? this.labo.rapport(fiche.id, fiche.versionRapport) : of(null),
     }).pipe(finalize(() => this.saisieEnChargement = false)).subscribe({
-      next: ({references, publication}) => {
+      next: ({references, contexte, publication}) => {
         if (this.selection?.id !== fiche.id || this.action !== action) return;
         this.conclusion = publication?.rapport.conclusion ?? '';
+        this.contexteSaisie = contexte;
+        this.anteriorites = new Map((contexte?.anteriorites ?? []).map(a => [this.cle({parametre: a.parametre} as ReferenceLaboratoire), a]));
+        // Norme choisie par le serveur selon le sexe, l’âge et la grossesse de la patiente ou du patient.
+        const normes = new Map((contexte?.normes ?? []).map(reference => [this.cle(reference), reference]));
         const groupes = new Map<string, ReferenceLaboratoire[]>();
         for (const reference of references) {
           const cle = this.cle(reference);
@@ -196,6 +212,10 @@ export class LaboratoireComponent implements OnInit {
         }
         for (const mesure of fiche.mesures ?? []) {
           const cle = this.cle(mesure.reference);
+          if (mesure.reference.calcul) {
+            groupes.delete(cle);
+            continue;
+          }
           const choix = groupes.get(cle) ?? [];
           const copie = {...mesure, reference: {...mesure.reference}};
           this.mesures.push(copie);
@@ -204,10 +224,14 @@ export class LaboratoireComponent implements OnInit {
         }
         if (action === 'saisir') {
           for (const choix of groupes.values()) {
-            const mesure = {reference: {...choix[0]}, valeur: '', commentaire: ''};
+            if (choix.every(reference => reference.calcul)) continue;
+            const preferee = normes.get(this.cle(choix[0]));
+            const indice = preferee ? choix.findIndex(r => JSON.stringify(r) === JSON.stringify(preferee)) : -1;
+            const mesure = {reference: {...choix[Math.max(indice, 0)]}, valeur: '', commentaire: ''};
             this.mesures.push(mesure);
             this.choixReferences.set(mesure, choix);
-            if (choix.length > 1) this.aChoisir.add(mesure);
+            if (indice >= 0) this.indicesReferences.set(mesure, String(indice));
+            else if (choix.length > 1) this.aChoisir.add(mesure);
           }
         }
         if (!this.mesures.length && (action !== 'rectifier' || !fiche.resultat)) this.ajouterMesure();
@@ -238,6 +262,24 @@ export class LaboratoireComponent implements OnInit {
     this.aChoisir.delete(mesure);
   }
 
+  anteriorite(mesure: MesureLaboratoire): Anteriorite | undefined {
+    return this.anteriorites.get(this.cle(mesure.reference));
+  }
+
+  ecart(mesure: MesureLaboratoire): number | null {
+    return variation(mesure.valeur, mesure.reference.unite, this.anteriorite(mesure));
+  }
+
+  ecartImportant(mesure: MesureLaboratoire): boolean {
+    const ecart = this.ecart(mesure);
+    return ecart !== null && !!mesure.reference.delta && Math.abs(ecart) > Number(mesure.reference.delta);
+  }
+
+  /** Paramètres calculés par le serveur (VGM, DFG…), renvoyés après les mesures saisies. */
+  get valeursCalculees(): MesureLaboratoire[] {
+    return this.classementSimule?.slice(this.mesures.length) ?? [];
+  }
+
   critique(fiche: DemandeAnalyse): boolean {
     return fiche.mesures?.some(m => m.classement === 'CRITIQUE_BAS' || m.classement === 'CRITIQUE_HAUT');
   }
@@ -245,6 +287,9 @@ export class LaboratoireComponent implements OnInit {
   ouvrirAction(action: typeof this.action): void {
     this.action = action;
     this.saisieExaminee = this.selection?.saisiLe;
+    if (action === 'prelever' && this.selection) {
+      this.natureEchantillon = this.catalogue.find(type => type.id === this.selection?.typeId)?.echantillon ?? '';
+    }
     this.texte = '';
     this.relu = false;
     this.communication = '';
