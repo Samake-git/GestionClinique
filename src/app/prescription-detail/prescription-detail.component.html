@@ -76,19 +76,23 @@
         <small>En stock à la pharmacie : {{ stock(form.controls.nomMedicament.value)?.stock }}</small>
       } @else if (form.controls.nomMedicament.value.trim()) { <small>Absent du stock : achat à l’extérieur.</small> }
     </label>
-    <label class="ui-field">Forme <input formControlName="forme" list="pd-formes" maxlength="40" placeholder="Comprimé"></label>
+    <label class="ui-field">Forme <input formControlName="forme" list="pd-formes" maxlength="40" placeholder="Comprimé" (change)="enLettres()"></label>
     <label class="ui-field">Voie
       <select formControlName="voie">@for (v of voies; track v) { <option [value]="v">{{ v }}</option> }</select></label>
-    <label class="ui-field">Dose par prise <input formControlName="dosage" list="pd-doses" maxlength="80" placeholder="Ex. 1 comprimé" (input)="posologieModifiee()"></label>
-    <label class="ui-field">Fréquence <input formControlName="frequence" list="pd-frequences" maxlength="80" placeholder="Ex. 3 fois par jour" (input)="posologieModifiee()"></label>
-    <label class="ui-field">Durée <input formControlName="duree" list="pd-durees" maxlength="80" placeholder="Ex. 5 jours" (input)="posologieModifiee()"></label>
-    <label class="ui-field">Quantité à délivrer <input formControlName="quantite" maxlength="60" placeholder="Calculée automatiquement"></label>
+    <label class="ui-field">Dose par prise <input formControlName="dosage" list="pd-doses" maxlength="80" placeholder="1 comp → 1 comprimé" (input)="posologieModifiee()" (blur)="enLettres()"></label>
+    <label class="ui-field">Fréquence <input formControlName="frequence" list="pd-frequences" maxlength="80" placeholder="3 → 3 fois par jour" (input)="posologieModifiee()" (blur)="enLettres()"></label>
+    <label class="ui-field">Durée <input formControlName="duree" list="pd-durees" maxlength="80" placeholder="5 → 5 jours" (input)="posologieModifiee()" (blur)="enLettres()"></label>
+    <label class="ui-field">Quantité à acheter <input formControlName="quantite" maxlength="60" placeholder="Calculée automatiquement"></label>
     <label class="ui-field">Renouvellements <input formControlName="renouvellements" type="number" min="0" max="12"></label>
     <label class="ui-field case"><span><input type="checkbox" formControlName="nonSubstituable"> Non substituable</span></label>
     <label class="ui-field">Première prise, date <input formControlName="datePremierDose" type="date"></label>
     <label class="ui-field">Première prise, heure <input formControlName="heurePremierDose" type="time"></label>
     <label class="ui-field large">Instructions
-      <input formControlName="instructions" list="pd-consignes" maxlength="500" placeholder="Ex. Après le repas"></label>
+      <input formControlName="instructions" list="pd-consignes" maxlength="500" placeholder="apres repas → Après le repas" (blur)="enLettres()"></label>
+    @if (apercu()) {
+      <p class="ui-info large"><strong>Sur l’ordonnance :</strong> {{ apercu() }}
+        @if (form.controls.quantite.value) { · <strong>À acheter :</strong> {{ form.controls.quantite.value }} }</p>
+    }
   </form>
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>

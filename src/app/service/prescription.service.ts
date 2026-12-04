@@ -66,6 +66,21 @@ export class PrescriptionService {
   }
 
   /** Ordonnance imprimable (PDF A4). */
+  /** Cachet personnel du médecin connecté (PNG), distinct de celui de la clinique. */
+  monCachet(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/mon-cachet`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}), responseType: 'blob' });
+  }
+
+  deposerCachet(fichier: File): Observable<void> {
+    const donnees = new FormData();
+    donnees.append('fichier', fichier);
+    return this.http.post<void>(`${this.apiUrl}/mon-cachet`, donnees, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}) });
+  }
+
+  retirerCachet(): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/mon-cachet`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}) });
+  }
+
   pdf(id: number): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/${id}/pdf`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}), responseType: 'blob' });
   }

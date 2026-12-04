@@ -11,17 +11,115 @@ export const DUREES = ['1 jour', '3 jours', '5 jours', '7 jours', '10 jours', '1
 export const CONSIGNES = ['Après le repas', 'Avant le repas', 'À jeun', 'Au coucher', 'Avec un grand verre d’eau',
   'Ne pas dépasser 4 prises par jour', 'Ne pas interrompre le traitement'];
 
-const UNITES = ['comprimé', 'gélule', 'sachet', 'capsule', 'suppositoire', 'ampoule', 'ovule'];
+/** Abréviations courantes → unité au singulier (mêmes règles que le serveur, Service/Posologie.java). */
+const ABREVIATIONS: Record<string, string> = {
+  comp: 'comprimé', cp: 'comprimé', cpr: 'comprimé', cps: 'comprimé', comprime: 'comprimé', comprimes: 'comprimé',
+  gel: 'gélule', gelu: 'gélule', gelule: 'gélule', gelules: 'gélule',
+  sach: 'sachet', sachet: 'sachet', sachets: 'sachet', sct: 'sachet',
+  amp: 'ampoule', ampoule: 'ampoule', ampoules: 'ampoule',
+  supp: 'suppositoire', suppo: 'suppositoire', suppositoire: 'suppositoire', ov: 'ovule', ovule: 'ovule',
+  cam: 'cuillère-mesure', cm: 'cuillère-mesure', mesure: 'cuillère-mesure',
+  cac: 'cuillère à café', cc: 'cuillère à café', cas: 'cuillère à soupe', cs: 'cuillère à soupe',
+  gtt: 'goutte', gte: 'goutte', goutte: 'goutte', gouttes: 'goutte',
+  bouf: 'bouffée', bouffee: 'bouffée', bouffees: 'bouffée', puff: 'bouffée',
+  app: 'application', appl: 'application', application: 'application',
+  ml: 'ml', caps: 'capsule', capsule: 'capsule',
+};
+const UNITES = ['comprimé', 'gélule', 'sachet', 'capsule', 'suppositoire', 'ampoule', 'ovule', 'ml'];
+const NOMBRE = /^\s*(½|\d+(?:[.,]\d+)?)\s*(.*)$/;
 
-function nombre(texte: string): number | null {
-  const t = texte.trim().toLowerCase().replace(',', '.');
-  if (t.startsWith('½')) return 0.5;
-  const m = /^(\d+(?:\.\d+)?)/.exec(t);
-  return m ? Number(m[1]) : null;
+function normaliser(texte: string | null | undefined): string {
+  return (texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
+function pluriel(unite: string, n: number): string {
+  if (n <= 1 || unite === 'ml') return unite;
+  return unite.startsWith('cuillère') ? unite.replace('cuillère', 'cuillères') : unite + 's';
+}
+
+function valeur(nombre: string): number {
+  return nombre.startsWith('½') ? 0.5 : Number(nombre.replace(',', '.')) || 1;
+}
+
+/** Unité par défaut d’une forme, quand la dose n’est qu’un nombre. */
+function uniteDeForme(forme: string | null | undefined): string {
+  const f = normaliser(forme);
+  if (f.includes('gelule')) return 'gélule';
+  if (f.includes('comprime')) return 'comprimé';
+  if (f.includes('sachet')) return 'sachet';
+  if (f.includes('capsule')) return 'capsule';
+  if (f.includes('suppositoire')) return 'suppositoire';
+  if (f.includes('ovule') || f.includes('vaginal')) return 'ovule';
+  if (f.includes('injectable')) return 'ampoule';
+  if (f.includes('collyre') || f.includes('goutte')) return 'goutte';
+  if (f.includes('aerosol')) return 'bouffée';
+  if (f.includes('creme') || f.includes('pommade') || f.includes('gel')) return 'application';
+  if (/sirop|suspension|solution|perfusion/.test(f)) return 'ml';
+  return 'comprimé';
+}
+
+/** « 1 comp » → « 1 comprimé » ; « 2 » (forme Gélule) → « 2 gélules » ; « 5 » (Sirop) → « 5 ml ». */
+export function doseEnLettres(saisie: string, forme?: string | null): string {
+  const m = NOMBRE.exec(saisie ?? '');
+  if (!m) return (saisie ?? '').trim();
+  const cle = normaliser(m[2]).replace(/[.\s]+$/, '');
+  const unite = !cle ? uniteDeForme(forme) : ABREVIATIONS[cle];
+  if (!unite) return saisie.trim();
+  const nombre = m[1].replace('.', ',');
+  return `${nombre} ${pluriel(unite, valeur(nombre))}`;
+}
+
+/** « 3 » → « 3 fois par jour » ; « 8h » → « Toutes les 8 heures » ; « m et s » → « Matin et soir ». */
+export function frequenceEnLettres(saisie: string): string {
+  const f = normaliser(saisie).replace(/\s+/g, ' ');
+  if (!f) return (saisie ?? '').trim();
+  const fois = /^x?\s*(\d+)\s*(x|fois|f|\/j|\/ ?jour|x\/j|fois\/j|fois par jour|par jour)?$/.exec(f);
+  if (fois) return `${fois[1]} fois par jour`;
+  const heures = /^(?:toutes les |tles |\/)?\s*(\d+)\s*h(?:eures?)?$/.exec(f);
+  if (heures) return `Toutes les ${heures[1]} heures`;
+  if (/^(m|matin)\s*(et|-|\/)?\s*(s|soir)$/.test(f)) return 'Matin et soir';
+  if (/^(m|matin)\s*(,|-|\/)?\s*(mi|midi)\s*(et|-|\/)?\s*(s|soir)$/.test(f)) return 'Matin, midi et soir';
+  if (f === 'sb' || f === 'si besoin') return 'Si besoin';
+  if (f === 'du' || f === 'dose unique') return 'Dose unique';
+  return saisie.trim();
+}
+
+/** « 3 » ou « pendant 3 » → « 3 jours » ; « 2 sem » → « 2 semaines » ; « 1 m » → « 1 mois ». */
+export function dureeEnLettres(saisie: string): string {
+  const d = normaliser(saisie).replace(/^pendant\s+/, '');
+  const m = /^(\d+)\s*(j|jr|jrs|jour|jours|s|sem|semaine|semaines|m|mois)?$/.exec(d);
+  if (!m) return (saisie ?? '').trim();
+  const n = Number(m[1]);
+  const unite = m[2] ?? 'j';
+  if (unite.startsWith('s')) return `${n} semaine${n > 1 ? 's' : ''}`;
+  if (unite.startsWith('m')) return `${n} mois`;
+  return `${n} jour${n > 1 ? 's' : ''}`;
+}
+
+/** « apres repas » → « Après le repas » ; « aj » → « À jeun ». */
+export function consigneEnLettres(saisie: string): string {
+  const c = normaliser(saisie).replace(/\s+/g, ' ');
+  if (!c) return (saisie ?? '').trim();
+  if (/^(ap|apr|apres)\.? ?(le |les )?repas$/.test(c)) return 'Après le repas';
+  if (/^(av|avt|avant)\.? ?(le |les )?repas$/.test(c)) return 'Avant le repas';
+  if (/^(aj|a jeun|a j)$/.test(c)) return 'À jeun';
+  if (/^(au )?coucher$/.test(c)) return 'Au coucher';
+  if (/^(pdt|pendant) (le |les )?repas$/.test(c)) return 'Pendant le repas';
+  const t = saisie.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Phrase lue par le patient : « 1 comprimé, 3 fois par jour, pendant 3 jours. Après le repas. » */
+export function phrasePosologie(dose: string, frequence: string, duree: string, consigne?: string): string {
+  const parties = [dose, frequence, duree ? (normaliser(duree).startsWith('pendant') ? duree : `pendant ${duree}`) : '']
+    .map(p => (p ?? '').trim()).filter(Boolean);
+  if (!parties.length) return '';
+  const phrase = parties.join(', ') + '.';
+  return consigne?.trim() ? `${phrase} ${consigne.trim().replace(/\.$/, '')}.` : phrase;
 }
 
 function prisesParJour(frequence: string): number | null {
-  const f = frequence.toLowerCase();
+  const f = normaliser(frequence);
   if (f.includes('dose unique')) return 0;
   if (f.includes('matin, midi et soir')) return 3;
   if (f.includes('matin et soir')) return 2;
@@ -33,26 +131,45 @@ function prisesParJour(frequence: string): number | null {
 }
 
 function jours(duree: string): number | null {
-  const d = duree.toLowerCase();
-  const n = nombre(d);
-  if (n === null) return null;
-  if (d.includes('semaine')) return n * 7;
-  if (d.includes('mois')) return n * 30;
-  if (d.includes('jour')) return n;
-  return null;
+  const m = /(\d+) ?(jour|semaine|mois)/.exec(normaliser(duree));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === 'semaine' ? n * 7 : m[2] === 'mois' ? n * 30 : n;
 }
 
-/** « 1 comprimé », « 3 fois par jour », « 5 jours » → « 15 comprimés ». Vide quand le calcul n’a pas de sens (sirop, si besoin…). */
-export function quantiteCalculee(dose: string, frequence: string, duree: string): string {
-  const unite = UNITES.find(u => dose.toLowerCase().includes(u));
-  const parPrise = nombre(dose);
-  if (!unite || parPrise === null) return '';
+/** « Boîte de 20 », « Flacon de 100 ml » : nombre de boîtes ou de flacons à acheter. */
+function conditionnement(total: number, unite: string, presentation?: string | null): string {
+  const p = /^\s*(\p{L}+)\D*?(\d+)\s*(ml)?/iu.exec(presentation ?? '');
+  if (!p) return '';
+  const contenant = p[1].toLowerCase();
+  const contenance = Number(p[2]);
+  const enMl = !!p[3];
+  if (contenance <= 0 || enMl !== (unite === 'ml')) return '';
+  const nombre = Math.ceil(total / contenance);
+  const nom = nombre > 1 && !/[sx]$/.test(contenant) ? contenant + 's' : contenant;
+  return `${nombre} ${nom} de ${contenance}${enMl ? ' ml' : ''}`;
+}
+
+/**
+ * « 1 gélule », « 3 fois par jour », « 7 jours », « Boîte de 12 » → « 21 gélules, soit 2 boîtes de 12 ».
+ * Vide quand le calcul n’a pas de sens (crème, si besoin…).
+ */
+export function quantiteCalculee(dose: string, frequence: string, duree: string, presentation?: string | null): string {
+  const m = NOMBRE.exec(dose ?? '');
+  if (!m) return '';
+  const unite = UNITES.find(u => m[2].trim().toLowerCase().startsWith(u));
+  if (!unite) return '';
+  const parPrise = valeur(m[1]);
   const prises = prisesParJour(frequence);
-  if (prises === 0) return `${parPrise} ${unite}${parPrise > 1 ? 's' : ''}`;
   const nbJours = jours(duree);
-  if (prises === null || nbJours === null) return '';
-  const total = Math.ceil(parPrise * prises * nbJours);
-  return `${total} ${unite}${total > 1 ? 's' : ''}`;
+  let total: number;
+  if (prises === 0) total = parPrise;
+  else if (prises === null || nbJours === null) return '';
+  else total = parPrise * prises * nbJours;
+  const arrondi = Math.ceil(total);
+  const quantite = `${arrondi} ${pluriel(unite, arrondi)}`;
+  const boites = conditionnement(arrondi, unite, presentation);
+  return boites ? `${quantite}, soit ${boites}` : quantite;
 }
 
 /** Ouvre le PDF dans un nouvel onglet (impression) ; sans fenêtre possible, le télécharge. */

@@ -18,6 +18,9 @@
 .champs input, .champs select { width: 100%; }
 .stock { color: #754800; font-size: .8rem; }
 .stock.ok { color: #0d5c52; }
+.apercu { display: flex; gap: .5rem; align-items: flex-start; margin: 0; padding: .55rem .7rem; border-radius: 10px;
+  background: #eef7f5; color: #0d4a42; font-size: .9rem; line-height: 1.45; }
+.apercu mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; margin-top: .1rem; }
 .options { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
 .case { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; cursor: pointer; }
 .case input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }

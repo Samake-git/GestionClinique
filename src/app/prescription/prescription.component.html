@@ -2,10 +2,15 @@
   <header class="ui-heading">
     <div><h1>Prescriptions</h1><p>Rédigez les ordonnances et transmettez-les à la pharmacie.</p></div>
     @if (peutCreer) {
-      <button class="ui-button primary" type="button" (click)="nouvelle()">
-        <mat-icon aria-hidden="true">add</mat-icon> Nouvelle ordonnance</button>
+      <div class="entete-actions">
+        <button class="ui-button" type="button" (click)="cachetOuvert = true" title="Votre cachet personnel, imprimé sur vos ordonnances">
+          <mat-icon aria-hidden="true">approval</mat-icon> Mon cachet</button>
+        <button class="ui-button primary" type="button" (click)="nouvelle()">
+          <mat-icon aria-hidden="true">add</mat-icon> Nouvelle ordonnance</button>
+      </div>
     }
   </header>
+  <app-mon-cachet [ouverte]="cachetOuvert" (fermee)="cachetOuvert = false" />
 
   <section class="ui-panel" aria-label="Liste des prescriptions">
     <div class="ui-toolbar">

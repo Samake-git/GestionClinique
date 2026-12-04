@@ -7,7 +7,8 @@ import { AlerteOrdonnance, ContexteOrdonnance, MedicamentSuggere, Prescription, 
 import { PrescriptionService } from '../service/prescription.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ModaleComponent } from '../shared/modale.component';
-import { CONSIGNES, DOSES, DUREES, FORMES, FREQUENCES, quantiteCalculee, VOIES } from './posologie';
+import { CONSIGNES, consigneEnLettres, DOSES, doseEnLettres, DUREES, dureeEnLettres, FORMES, FREQUENCES, frequenceEnLettres,
+  phrasePosologie, quantiteCalculee, VOIES } from './posologie';
 
 /**
  * Rédaction d’une ordonnance complète en une étape : le patient, son âge, son poids et ses allergies sous les yeux,
@@ -121,16 +122,39 @@ export class RedactionOrdonnanceComponent {
     if (connu) {
       if (connu.forme && !ligne.controls.forme.value) ligne.controls.forme.setValue(connu.forme);
       if (connu.voie) ligne.controls.voie.setValue(connu.voie);
+      this.posologieModifiee(index);
     }
     this.controle.next();
   }
 
-  /** La quantité à délivrer est proposée dès que la dose, la fréquence et la durée le permettent. */
+  /** La quantité à acheter (unités et boîtes ou flacons) est proposée dès que la dose, la fréquence et la durée le permettent. */
   posologieModifiee(index: number): void {
     const ligne = this.lignes.at(index);
     const v = ligne.getRawValue();
-    const calcul = quantiteCalculee(v.dosage, v.frequence, v.duree);
+    const calcul = quantiteCalculee(doseEnLettres(v.dosage, v.forme), frequenceEnLettres(v.frequence), dureeEnLettres(v.duree),
+      this.stock(v.nomMedicament)?.presentation);
     if (calcul && (!v.quantite || ligne.controls.quantite.pristine)) ligne.controls.quantite.setValue(calcul);
+  }
+
+  /** En quittant un champ, la saisie abrégée s’écrit en toutes lettres : « 1 comp » → « 1 comprimé », « 3 » → « 3 jours ». */
+  enLettres(index: number): void {
+    const ligne = this.lignes.at(index);
+    const v = ligne.getRawValue();
+    const corriger = (champ: 'dosage' | 'frequence' | 'duree' | 'instructions', texte: string) => {
+      if (texte !== v[champ]) ligne.controls[champ].setValue(texte);
+    };
+    corriger('dosage', doseEnLettres(v.dosage, v.forme));
+    corriger('frequence', frequenceEnLettres(v.frequence));
+    corriger('duree', dureeEnLettres(v.duree));
+    corriger('instructions', consigneEnLettres(v.instructions));
+    this.posologieModifiee(index);
+  }
+
+  /** Ce que le patient lira sur l’ordonnance. */
+  apercu(index: number): string {
+    const v = this.lignes.at(index).getRawValue();
+    return phrasePosologie(doseEnLettres(v.dosage, v.forme), frequenceEnLettres(v.frequence), dureeEnLettres(v.duree),
+      consigneEnLettres(v.instructions));
   }
 
   stock(nom: string): MedicamentSuggere | undefined {
@@ -163,6 +187,7 @@ export class RedactionOrdonnanceComponent {
       this.erreur = 'Une allergie connue concerne cette ordonnance : confirmez que vous l’avez vérifiée.';
       return;
     }
+    this.lignes.controls.forEach((_, i) => this.enLettres(i));
     const entete = this.entete.getRawValue();
     this.erreur = '';
     this.enregistrement = true;

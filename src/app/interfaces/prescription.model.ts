@@ -33,5 +33,5 @@ export interface Prescription {
     patientId: number; patient: string; numeroDossier?: string | null; age?: string | null; ageAnnees?: number | null;
     sexe?: string | null; poids?: number | null; poidsSource?: string | null; allergies: string[]; allergiesMedicamenteuses: string[];
   }
-  export interface MedicamentSuggere { nom: string; forme?: string | null; voie?: string | null; source: 'STOCK' | 'CATALOGUE' | 'HISTORIQUE' | 'LISTE'; stock?: number | null; }
+  export interface MedicamentSuggere { nom: string; forme?: string | null; voie?: string | null; source: 'STOCK' | 'CATALOGUE' | 'HISTORIQUE' | 'LISTE'; stock?: number | null; presentation?: string | null; }
   export interface AlerteOrdonnance { niveau: 'DANGER' | 'ATTENTION'; message: string; }

@@ -14,12 +14,13 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { ouvrirPdf } from './posologie';
+import { MonCachetComponent } from './mon-cachet.component';
 import { RedactionOrdonnanceComponent } from './redaction-ordonnance.component';
 
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent],
+  imports: [DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
   templateUrl: './prescription.component.html',
   styleUrls: ['./prescription.component.css'],
 })
@@ -35,6 +36,7 @@ export class PrescriptionComponent implements OnInit {
   readonly liste = new ListePaginee<Prescription>(
     (q, page, taille) => this.prescriptions.getPrescriptionsPage(q, page, taille), inject(DestroyRef));
   modaleOuverte = false;
+  cachetOuvert = false;
   patient: PatientChoisi | null = null;
   consultationId: number | null = null;
   suppression?: number;

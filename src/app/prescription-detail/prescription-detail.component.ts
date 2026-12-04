@@ -6,7 +6,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { MedicamentSuggere, Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
-import { CONSIGNES, DOSES, DUREES, FORMES, FREQUENCES, ouvrirPdf, quantiteCalculee, VOIES } from '../prescription/posologie';
+import { CONSIGNES, consigneEnLettres, DOSES, doseEnLettres, DUREES, dureeEnLettres, FORMES, FREQUENCES, frequenceEnLettres, ouvrirPdf,
+  phrasePosologie, quantiteCalculee, VOIES } from '../prescription/posologie';
 import { AuthService } from '../service/auth.service';
 import { PrescriptionService } from '../service/prescription.service';
 import { ConfirmationService } from '../shared/confirmation.service';
@@ -76,6 +77,7 @@ export class PrescriptionDetailComponent implements OnInit {
     if (!connu) return;
     if (connu.forme && !this.form.controls.forme.value) this.form.controls.forme.setValue(connu.forme);
     if (connu.voie) this.form.controls.voie.setValue(connu.voie);
+    this.posologieModifiee();
   }
 
   stock(nom: string): MedicamentSuggere | undefined {
@@ -86,8 +88,28 @@ export class PrescriptionDetailComponent implements OnInit {
   /** Quantité à délivrer proposée à partir de la dose, de la fréquence et de la durée. */
   posologieModifiee(): void {
     const v = this.form.getRawValue();
-    const calcul = quantiteCalculee(v.dosage, v.frequence, v.duree);
+    const calcul = quantiteCalculee(doseEnLettres(v.dosage, v.forme), frequenceEnLettres(v.frequence), dureeEnLettres(v.duree),
+      this.stock(v.nomMedicament)?.presentation);
     if (calcul && (!v.quantite || this.form.controls.quantite.pristine)) this.form.controls.quantite.setValue(calcul);
+  }
+
+  /** Saisie abrégée écrite en toutes lettres en quittant le champ. */
+  enLettres(): void {
+    const v = this.form.getRawValue();
+    const corriger = (champ: 'dosage' | 'frequence' | 'duree' | 'instructions', texte: string) => {
+      if (texte !== v[champ]) this.form.controls[champ].setValue(texte);
+    };
+    corriger('dosage', doseEnLettres(v.dosage, v.forme));
+    corriger('frequence', frequenceEnLettres(v.frequence));
+    corriger('duree', dureeEnLettres(v.duree));
+    corriger('instructions', consigneEnLettres(v.instructions));
+    this.posologieModifiee();
+  }
+
+  apercu(): string {
+    const v = this.form.getRawValue();
+    return phrasePosologie(doseEnLettres(v.dosage, v.forme), frequenceEnLettres(v.frequence), dureeEnLettres(v.duree),
+      consigneEnLettres(v.instructions));
   }
 
   imprimer(): void {
