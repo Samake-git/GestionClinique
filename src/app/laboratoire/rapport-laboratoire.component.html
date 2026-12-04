@@ -11,6 +11,9 @@
          [routerLink]="['/laboratoire', document.analyseId, 'rapports', versionActive]">Version en vigueur</a>
       <button class="ui-button primary" type="button" [disabled]="!structure" (click)="imprimer()">Imprimer le compte rendu</button>
     </nav>
+    <p *ngIf="regle !== null" class="report-internal reglement" [class.attente]="!regle" role="status">
+      {{ regle ? 'Analyse réglée à la caisse : le patient peut aussi télécharger ce compte rendu depuis son application.'
+               : 'Analyse non réglée : le patient ne voit pas encore ce résultat dans son application. Remettez-le après passage à la caisse.' }}</p>
     <article class="ui-panel report-paper">
       <header class="report-heading">
         <img *ngIf="logoUrl" [src]="logoUrl" alt="Logo de la structure" class="report-logo">

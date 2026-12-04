@@ -356,7 +356,7 @@ export class LaboratoireService {
   }
 
   rapport(id: number, revision: number) {
-    return this.http.get<{rapport: RapportLaboratoire; versionActive: number}>(
+    return this.http.get<{rapport: RapportLaboratoire; versionActive: number; regle?: boolean}>(
       `${this.url}/${id}/rapports/${revision}`, this.options());
   }
 

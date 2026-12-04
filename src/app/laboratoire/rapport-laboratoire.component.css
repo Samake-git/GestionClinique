@@ -23,3 +23,5 @@
 }
 .report-logo { max-width: 100px; max-height: 76px; object-fit: contain; }
 .report-cachet { display: block; max-width: 130px; max-height: 90px; object-fit: contain; margin: 1rem 0; }
+.reglement { margin: 0 0 1rem; padding: .6rem .9rem; border-radius: 12px; background: #e8f6f1; color: #14564e; font-size: .9rem; }
+.reglement.attente { background: #fff4dc; color: #6b4300; }

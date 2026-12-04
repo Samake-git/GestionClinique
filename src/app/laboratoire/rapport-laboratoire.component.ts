@@ -22,6 +22,7 @@ export class RapportLaboratoireComponent implements OnInit, OnDestroy {
   readonly libelleReference = libelleReference;
   rapport?: RapportLaboratoire;
   versionActive = 0;
+  regle: boolean | null = null;
   chargement = true;
   erreur = false;
 
@@ -38,9 +39,10 @@ export class RapportLaboratoireComponent implements OnInit, OnDestroy {
       return this.labo.rapport(Number(params.get('id')), Number(params.get('revision')))
         .pipe(finalize(() => this.chargement = false));
     })).subscribe({
-      next: ({rapport, versionActive}) => {
+      next: ({rapport, versionActive, regle}) => {
         this.rapport = rapport;
         this.versionActive = versionActive;
+        this.regle = regle ?? null;
       },
       error: () => this.erreur = true,
     });
