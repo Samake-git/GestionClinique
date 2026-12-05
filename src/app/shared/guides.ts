@@ -231,6 +231,47 @@ export const GUIDES: Record<string, Guide> = {
     automatique: ['Alertes : terme dépassé, hypertension, BCF anormal, anémie, RDV manqué, hémorragie, petit poids.'],
   },
 
+  reeducation: {
+    titre: 'Faire tourner le centre de rééducation', icone: 'accessible_forward',
+    resume: 'Chaque patient a un programme (motif, nombre de séances prescrites, tarif). Ses séances s’affichent dans le planning du jour ; '
+      + 'le kiné les note faites ou absentes, la caisse encaisse.',
+    prerequis: ['Le module « Rééducation et kinésithérapie » est activé dans l’abonnement.',
+      'Les kinésithérapeutes ont un compte avec le rôle « Kinésithérapeute ».'],
+    etapes: [
+      {titre: 'Ouvrez un programme', texte: '« Nouveau programme » : patient, motif, séances prescrites, kiné référent, prix à la séance ou forfait.'},
+      {titre: 'Faites le bilan initial', texte: 'Dans le programme, onglet « Bilans et progrès » : douleur, amplitude, force, autonomie, marche.'},
+      {titre: 'Planifiez toute la série', texte: '« Planifier les séances » : cochez les jours (ex. lundi, mercredi, vendredi) et l’heure ; les dates sont créées d’un coup.'},
+      {titre: 'Chaque jour, suivez le planning', texte: 'Onglet « Planning » : après chaque séance, « Faite » (techniques et douleur) ou « Absent ».'},
+      {titre: 'Encaissez', texte: 'Dans le programme, onglet « Paiements » : séance par séance, en avance ou le forfait en plusieurs fois.'},
+      {titre: 'Clôturez avec le bilan final', texte: 'Bilan final, puis « Terminer » avec une conclusion : le compte rendu s’imprime pour le patient et le médecin.'},
+    ],
+    astuces: ['Une absence n’est jamais facturée : replanifiez une séance à la place.',
+      'Le programme ne laisse pas planifier plus de séances que prescrites : pour prolonger, modifiez le nombre avec la nouvelle ordonnance.',
+      'Le réceptionniste voit le planning et encaisse, mais ne note pas les séances.'],
+    automatique: ['Alertes : deux absences de suite, douleur qui augmente ou ne baisse pas, fin de prescription proche, séance passée non renseignée, reste à payer.',
+      'Un créneau déjà pris par le kiné ou par le patient est refusé avec le nom du rendez-vous en conflit.',
+      'Les encaissements entrent dans la caisse du jour du tableau de bord.'],
+    liens: [{libelle: 'Créer le compte d’un kinésithérapeute', route: '/utilisateurs', icone: 'badge'},
+      {libelle: 'Activer le module', route: '/abonnement', icone: 'workspace_premium'}],
+  },
+
+  'reeducation-programme': {
+    titre: 'Suivre un programme de rééducation', icone: 'accessible_forward',
+    resume: 'Tout le parcours du patient : séances, douleur séance après séance, bilans comparés et paiements.',
+    etapes: [
+      {titre: 'Bilan initial', texte: 'Onglet « Bilans et progrès », « Bilan initial » : il sert de point de départ.'},
+      {titre: 'Planifiez les séances', texte: '« Planifier les séances » : jours de la semaine, heure, kiné. L’aperçu montre les dates avant d’enregistrer.'},
+      {titre: 'Notez chaque séance', texte: '« Faite » : cochez les techniques, notez la douleur au début et à la fin (0 à 10), les exercices à faire à la maison.'},
+      {titre: 'Encaissez', texte: 'Onglet « Paiements » : espèces, Mobile Money (référence du SMS), carte ou virement.'},
+      {titre: 'Bilan intermédiaire puis final', texte: 'Les mesures se comparent automatiquement au bilan initial (vert : mieux, rouge : moins bien).'},
+      {titre: 'Terminez et imprimez', texte: '« Terminer » avec une conclusion, puis « Compte rendu » pour l’imprimer ou l’enregistrer en PDF.'},
+    ],
+    astuces: ['Annuler une séance déjà faite demande le droit « Rééducation : modifier » ; ce qui a été payé reste en avance pour le patient.',
+      '« Suspendre » libère les créneaux planifiés ; « Reprendre » permet de replanifier.'],
+    automatique: ['La courbe de douleur se trace d’elle-même à partir des séances faites.',
+      'La prochaine séance proposée reprend les techniques et les exercices de la précédente.'],
+  },
+
   assurances: {
     titre: 'Gérer le tiers payant', icone: 'shield',
     resume: 'Organismes, conventions, patients assurés, bordereaux et remboursements.',

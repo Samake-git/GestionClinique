@@ -1,0 +1,453 @@
+<main class="ui-page programme">
+  <a class="retour no-print" routerLink="/reeducation"><mat-icon aria-hidden="true">arrow_back</mat-icon> Rééducation</a>
+
+  @if (introuvable) {
+    <div class="ui-etat-vide"><mat-icon aria-hidden="true">search_off</mat-icon><h3>Programme indisponible</h3><p>{{ erreur }}</p></div>
+  } @else if (!dossier) {
+    <div class="ui-squelette" aria-hidden="true"><div class="sq-hero"></div><div style="height: 18rem"></div></div>
+  } @else {
+    @let d = dossier;
+    @let c = d.compteurs;
+    <header class="entete ui-panel">
+      <div class="identite">
+        <small class="surtitre no-print">Programme de rééducation nº {{ d.id }}</small>
+        <h1>{{ d.patient.nom }}</h1>
+        <p>{{ d.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (d.patient.age !== null) { · {{ d.patient.age }} ans }@if (d.patient.telephone) { · {{ d.patient.telephone }} }</p>
+        <p class="indication">{{ d.indication }}@if (d.zone) { <span> · {{ d.zone }}</span> }</p>
+        <div class="etiquettes">
+          <span class="ui-tag">{{ d.specialiteLibelle }}</span>
+          <span class="ui-tag" [class.neutral]="!actif" [class.warning]="d.statut === 'SUSPENDU'">{{ statutsProgramme[d.statut] }}</span>
+          <span class="ui-tag" [class.neutral]="d.prescriptionRecue" [class.warning]="!d.prescriptionRecue">
+            {{ d.prescriptionRecue ? 'Prescription reçue' : 'Prescription non reçue' }}</span>
+        </div>
+      </div>
+      <div class="avancement" [attr.data-statut]="d.statut">
+        <strong>{{ c.realisees }} / {{ c.prevues }}</strong>
+        <span>séances faites</span>
+        <div class="barre" aria-hidden="true"><span [style.width.%]="c.prevues ? c.realisees / c.prevues * 100 : 0"></span></div>
+        <small>{{ c.planifiees }} planifiée(s) · {{ c.absents }} absence(s)@if (c.aPlanifier) { · {{ c.aPlanifier }} à planifier }</small>
+      </div>
+      <dl class="fiche">
+        <div><dt>Kiné référent</dt><dd>{{ d.therapeuteNom ?? 'À attribuer' }}</dd></div>
+        <div><dt>Prescripteur</dt><dd>{{ d.prescripteur ?? '—' }}@if (d.datePrescription) { <small>le {{ d.datePrescription | date:'d MMM y':'':'fr' }}</small> }</dd></div>
+        <div><dt>Rythme</dt><dd>{{ d.seancesParSemaine ?? '—' }} / semaine · {{ d.dureeSeanceMinutes }} min</dd></div>
+        <div><dt>Début</dt><dd>{{ d.dateDebut ? (d.dateDebut | date:'d MMM y':'':'fr') : '—' }}@if (d.dateFin) { <small>fin le {{ d.dateFin | date:'d MMM y':'':'fr' }}</small> }</dd></div>
+        <div><dt>Prochaine séance</dt><dd>{{ prochaine ? (prochaine.debut | date:'EEE d MMM, HH:mm':'':'fr') : '—' }}</dd></div>
+      </dl>
+      @if (d.objectifs) { <p class="objectifs"><strong>Objectifs :</strong> {{ d.objectifs }}</p> }
+      @if (d.conclusion || d.motifStatut) {
+        <p class="objectifs"><strong>{{ d.conclusion ? 'Conclusion' : 'Motif' }} :</strong> {{ d.conclusion ?? d.motifStatut }}</p>
+      }
+      <div class="actions no-print">
+        @if (auth.hasPermission('DOSSIER.READ')) {
+          <a class="ui-button" [routerLink]="['/dossier', d.patient.id]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+        }
+        @if (!clos && peutGerer) {
+          <button class="ui-button" type="button" (click)="ouvrirModification()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button>
+          @if (actif) {
+            <button class="ui-button" type="button" (click)="ouvrirStatut('SUSPENDU')"><mat-icon aria-hidden="true">pause</mat-icon> Suspendre</button>
+          } @else {
+            <button class="ui-button" type="button" (click)="ouvrirStatut('EN_COURS')"><mat-icon aria-hidden="true">play_arrow</mat-icon> Reprendre</button>
+          }
+          <button class="ui-button" type="button" (click)="ouvrirStatut('TERMINE')"><mat-icon aria-hidden="true">task_alt</mat-icon> Terminer</button>
+          <button class="ui-button" type="button" (click)="ouvrirStatut('ABANDONNE')"><mat-icon aria-hidden="true">block</mat-icon> Abandon</button>
+        }
+        <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Compte rendu</button>
+        <app-guide cle="reeducation-programme" />
+      </div>
+    </header>
+
+    @if (d.alertes.length) {
+      <section class="alertes no-print" aria-label="Points d’attention">
+        @for (a of d.alertes; track $index) {
+          <p [attr.data-niveau]="a.niveau"><mat-icon aria-hidden="true">{{ a.niveau === 'DANGER' ? 'warning' : a.niveau === 'ATTENTION' ? 'error_outline' : 'info' }}</mat-icon>{{ a.message }}</p>
+        }
+      </section>
+    }
+
+    @if (confirmation) { <p class="ui-info no-print" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+    @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+    <nav class="ui-onglets onglets no-print" aria-label="Programme de rééducation">
+      <button type="button" [class.actif]="onglet === 'seances'" [attr.aria-pressed]="onglet === 'seances'" (click)="changerOnglet('seances')">
+        <mat-icon aria-hidden="true">event_note</mat-icon> Séances <em>{{ d.seances.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'bilans'" [attr.aria-pressed]="onglet === 'bilans'" (click)="changerOnglet('bilans')">
+        <mat-icon aria-hidden="true">monitoring</mat-icon> Bilans et progrès <em>{{ d.bilans.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'caisse'" [attr.aria-pressed]="onglet === 'caisse'" (click)="changerOnglet('caisse')">
+        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Paiements
+        @if (d.facturation.reste > 0) { <em class="du">{{ fcfa(d.facturation.reste) }}</em> }</button>
+    </nav>
+
+    <!-- ================================================= Séances -->
+    <section class="ui-panel bloc" [class.masque-ecran]="onglet !== 'seances'">
+      <div class="bloc-tete">
+        <h2>Séances</h2>
+        @if (actif && peutSaisir) {
+          <div class="boutons no-print">
+            <button class="ui-button" type="button" (click)="ouvrirSeance()" [disabled]="!c.aPlanifier"><mat-icon aria-hidden="true">add</mat-icon> Une séance</button>
+            <button class="ui-button primary" type="button" (click)="ouvrirSerie()" [disabled]="!c.aPlanifier">
+              <mat-icon aria-hidden="true">date_range</mat-icon> Planifier les séances</button>
+          </div>
+        }
+      </div>
+      @if (actif && peutSaisir && !c.aPlanifier && c.realisees < c.prevues) {
+        <p class="aide no-print">Toutes les séances prescrites sont planifiées. Pour en ajouter, augmentez le nombre de séances (« Modifier ») avec une nouvelle prescription.</p>
+      }
+      @if (!d.seances.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">event_available</mat-icon><h3>Aucune séance planifiée</h3>
+          <p>« Planifier les séances » crée toute la série en une fois : choisissez les jours de la semaine et l’heure.</p></div>
+      } @else {
+        <div class="tableau">
+          <table>
+            <thead><tr><th>Nº</th><th>Date</th><th>Thérapeute</th><th>État</th><th>Techniques</th><th>Douleur</th><th class="no-print"></th></tr></thead>
+            <tbody>
+              @for (s of d.seances; track s.id) {
+                <tr [attr.data-statut]="s.statut" [class.a-renseigner]="aRenseigner(s)">
+                  <td>{{ s.numero || '—' }}</td>
+                  <td class="sans-coupure">{{ s.debut | date:'EEE d MMM':'':'fr' }}<small>{{ s.debut.slice(11, 16) }} · {{ s.dureeMinutes }} min</small></td>
+                  <td>{{ s.therapeuteNom ?? '—' }}</td>
+                  <td><span class="etat">{{ aRenseigner(s) ? 'À renseigner' : statutsSeance[s.statut] }}</span>
+                    @if (s.motif) { <small>{{ s.motif }}</small> }</td>
+                  <td class="techniques">
+                    @for (t of s.techniques; track t) { <span>{{ techniques[t] }}</span> }
+                    @if (s.observations) { <small>{{ s.observations }}</small> }
+                    @if (s.exercicesDomicile) { <small>À la maison : {{ s.exercicesDomicile }}</small> }
+                  </td>
+                  <td class="sans-coupure">
+                    @if (s.douleurAvant !== null || s.douleurApres !== null) {
+                      <span class="eva">{{ s.douleurAvant ?? '?' }} → {{ s.douleurApres ?? '?' }}</span><small>sur 10</small>
+                    } @else { — }
+                  </td>
+                  <td class="no-print actions-ligne">
+                    @if (s.statut === 'PLANIFIEE' && actif && peutSaisir) {
+                      @if (!futur(s)) {
+                        <button class="ui-button primary" type="button" (click)="ouvrirRealisation(s)"><mat-icon aria-hidden="true">check</mat-icon> Faite</button>
+                        <button class="ui-button" type="button" (click)="absence(s)">Absent</button>
+                      }
+                      <button class="ui-button" type="button" (click)="ouvrirDeplacement(s)" aria-label="Déplacer la séance"><mat-icon aria-hidden="true">schedule</mat-icon></button>
+                      <button class="ui-button" type="button" (click)="annuler(s)" aria-label="Annuler la séance"><mat-icon aria-hidden="true">close</mat-icon></button>
+                    } @else if (s.statut === 'REALISEE' && peutGerer && !clos) {
+                      <button class="ui-button" type="button" (click)="annuler(s)">Annuler</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- ================================================= Bilans et progrès -->
+    <section class="ui-panel bloc" [class.masque-ecran]="onglet !== 'bilans'">
+      <div class="bloc-tete">
+        <h2>Bilans et progrès</h2>
+        @if (!clos && peutSaisir) {
+          <button class="ui-button primary no-print" type="button" (click)="ouvrirBilan()"><mat-icon aria-hidden="true">add</mat-icon>
+            {{ aBilanInitial ? 'Nouveau bilan' : 'Bilan initial' }}</button>
+        }
+      </div>
+
+      @if (courbe.n) {
+        <figure class="courbe">
+          <svg viewBox="0 0 300 140" role="img" [attr.aria-label]="'Douleur avant et après les ' + courbe.n + ' séances faites, de 0 à 10'">
+            @for (v of [0, 2, 4, 6, 8, 10]; track v) {
+              <line x1="30" x2="290" [attr.y1]="120 - v * 11" [attr.y2]="120 - v * 11" class="grille" />
+              <text x="22" [attr.y]="123 - v * 11" class="axe">{{ v }}</text>
+            }
+            @if (courbe.avant.length > 1) { <polyline [attr.points]="courbe.traitAvant" class="trait avant" /> }
+            @if (courbe.apres.length > 1) { <polyline [attr.points]="courbe.traitApres" class="trait apres" /> }
+            @for (p of courbe.avant; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" class="point avant"><title>Avant : {{ p.v }}/10</title></circle> }
+            @for (p of courbe.apres; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" class="point apres"><title>Après : {{ p.v }}/10</title></circle> }
+            <text x="30" y="136" class="axe debut">1re séance</text>
+            <text x="290" y="136" class="axe fin">{{ courbe.n }}e</text>
+          </svg>
+          <figcaption><span class="cle avant"></span> Douleur en début de séance <span class="cle apres"></span> en fin de séance
+            <span>· échelle de 0 (aucune) à 10 (maximale)</span></figcaption>
+        </figure>
+      }
+
+      @if (!d.bilans.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">monitoring</mat-icon><h3>Aucun bilan</h3>
+          <p>Le bilan initial (douleur, amplitude, force, autonomie, marche) sert de point de départ pour montrer les progrès au patient et au prescripteur.</p></div>
+      } @else {
+        <div class="tableau">
+          <table class="bilans">
+            <thead><tr><th>Mesure</th>@for (b of d.bilans; track b.id) { <th>{{ nomBilan(b) }}<small>{{ b.faitLe | date:'d MMM y':'':'fr' }}</small></th> }<th>Évolution</th></tr></thead>
+            <tbody>
+              <tr><td>Douleur (0–10)</td>@for (b of d.bilans; track b.id) { <td>{{ b.douleur ?? '—' }}</td> }
+                <td>@if (evolution('douleur'); as e) { <span [class.mieux]="e.fin < e.debut" [class.moins-bien]="e.fin > e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
+              <tr><td>Amplitude (°)</td>@for (b of d.bilans; track b.id) { <td>{{ b.amplitude ?? '—' }}</td> }
+                <td>@if (evolution('amplitude'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }}° → {{ e.fin }}°</span> }</td></tr>
+              <tr><td>Force (0–5)</td>@for (b of d.bilans; track b.id) { <td>{{ b.force ?? '—' }}</td> }
+                <td>@if (evolution('force'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
+              <tr><td>Autonomie (0–100)</td>@for (b of d.bilans; track b.id) { <td>{{ b.autonomie ?? '—' }}</td> }
+                <td>@if (evolution('autonomie'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
+              <tr><td>Marche (m)</td>@for (b of d.bilans; track b.id) { <td>{{ b.perimetreMarche ?? '—' }}</td> }
+                <td>@if (evolution('perimetreMarche'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }} m</span> }</td></tr>
+              <tr class="texte"><td>Test et remarques</td>@for (b of d.bilans; track b.id) {
+                <td>@if (b.testFonctionnel) { <strong>{{ b.testFonctionnel }}</strong> }@if (b.commentaire) { <small>{{ b.commentaire }}</small> }
+                  @if (b.auteur) { <small class="auteur">{{ b.auteur }}</small> }</td> }<td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- ================================================= Paiements -->
+    @let f = d.facturation;
+    <section class="ui-panel bloc facturation" [class.masque-ecran]="onglet !== 'caisse'">
+      <div class="bloc-tete">
+        <h2>Paiements</h2>
+        @if (peutEncaisser && f.encaissable > 0) {
+          <button class="ui-button primary no-print" type="button" (click)="ouvrirEncaissement()"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
+            {{ f.reste > 0 ? 'Encaisser' : 'Encaisser une avance' }}</button>
+        }
+      </div>
+      <dl class="totaux">
+        <div><dt>{{ f.mode === 'FORFAIT' ? 'Forfait' : 'Tarif par séance' }}</dt><dd>{{ fcfa(f.mode === 'FORFAIT' ? f.forfait ?? 0 : f.tarifSeance) }}</dd></div>
+        <div><dt>Total prévu</dt><dd>{{ fcfa(f.totalPrevu) }}</dd></div>
+        <div><dt>Dû à ce jour</dt><dd>{{ fcfa(f.du) }}</dd></div>
+        <div><dt>Encaissé</dt><dd>{{ fcfa(f.encaisse) }}</dd></div>
+        @if (f.avance > 0) {
+          <div class="avance"><dt>Avance du patient</dt><dd>{{ fcfa(f.avance) }}</dd></div>
+        } @else {
+          <div class="reste" [class.solde]="f.reste <= 0"><dt>Reste à payer</dt><dd>{{ f.reste > 0 ? fcfa(f.reste) : 'Soldé' }}</dd></div>
+        }
+      </dl>
+      <p class="aide">{{ f.mode === 'FORFAIT' ? 'Le forfait couvre tout le programme : il est dû dès l’ouverture et peut être payé en plusieurs fois.'
+        : 'Seules les séances faites sont dues. Le patient peut payer d’avance jusqu’au total prévu ; les absences ne sont pas facturées.' }}</p>
+      @if (f.paiements.length) {
+        <ul class="liste">
+          @for (r of f.paiements; track r.id) {
+            <li [class.annule]="r.annuleLe">
+              <span><strong>{{ fcfa(r.montant) }} · {{ modes[r.mode] }}</strong>
+                <small>{{ r.datePaiement | date:'dd/MM/yyyy HH:mm' }}{{ r.referenceExterne ? ' · réf. ' + r.referenceExterne : '' }}
+                  @if (r.annuleLe) { · annulé : {{ r.motifAnnulation }} }</small></span>
+              @if (!r.annuleLe && peutAnnulerReglement) {
+                <button class="ui-button no-print" type="button" (click)="annulerReglement(r)">Annuler</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</main>
+
+<!-- ================================================= Fenêtres -->
+<app-modale [ouverte]="modale === 'serie'" titre="Planifier les séances" icone="date_range" largeur="36rem"
+  [sousTitre]="dossier ? dossier.compteurs.aPlanifier + ' séance(s) restent à planifier sur ' + dossier.compteurs.prevues : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-serie" class="formulaire" (ngSubmit)="enregistrerSerie()">
+    <fieldset>
+      <legend>Jours de la semaine</legend>
+      <div class="jours" role="group" aria-label="Jours des séances">
+        @for (j of jours; track j[0]) {
+          <button type="button" [class.choisi]="serie.jours.includes(j[0])" [attr.aria-pressed]="serie.jours.includes(j[0])" (click)="basculerJour(j[0])">{{ j[1] }}</button>
+        }
+      </div>
+    </fieldset>
+    <div class="ui-grille">
+      <label class="ui-field">À partir du <input type="date" name="aPartirDu" [(ngModel)]="serie.aPartirDu" [min]="jour" required></label>
+      <label class="ui-field">Heure <input type="time" name="heure" [(ngModel)]="serie.heure" step="900" required></label>
+      <label class="ui-field"><span>Nombre de séances <small class="facultatif">· toutes si vide</small></span>
+        <input type="number" name="nombre" [(ngModel)]="serie.nombre" min="1" [max]="dossier?.compteurs?.aPlanifier ?? 1"></label>
+      <label class="ui-field">Thérapeute
+        <select name="therapeute" [(ngModel)]="serie.therapeuteId">
+          <option [ngValue]="null">— Non attribué —</option>
+          @for (t of therapeutes; track t.id) { <option [ngValue]="t.id">{{ t.nom }}</option> }
+        </select></label>
+    </div>
+    @if (apercuSerie.length) {
+      <div class="apercu" aria-live="polite">
+        <strong>{{ apercuSerie.length }} séance(s) à {{ serie.heure }} :</strong>
+        <span>@for (j of apercuSerie.slice(0, 12); track j) { <em>{{ j | date:'EEE d MMM':'':'fr' }}</em> }
+          @if (apercuSerie.length > 12) { <em>…</em> }</span>
+      </div>
+    }
+    <p class="aide">Si un créneau est déjà pris (patient ou thérapeute), rien n’est créé et le conflit est indiqué.</p>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-serie" [disabled]="occupe || !serieValide">
+      {{ occupe ? 'Planification…' : 'Planifier ' + apercuSerie.length + ' séance(s)' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'seance' || modale === 'deplacer'" [titre]="modale === 'deplacer' ? 'Déplacer la séance' : 'Planifier une séance'"
+  icone="event" largeur="30rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-seance" class="formulaire" (ngSubmit)="modale === 'deplacer' ? enregistrerDeplacement() : enregistrerSeance()">
+    <div class="ui-grille">
+      <label class="ui-field">Date <input type="date" name="date" [(ngModel)]="seance.date" required></label>
+      <label class="ui-field">Heure <input type="time" name="heure" [(ngModel)]="seance.heure" step="900" required></label>
+      <label class="ui-field"><span>Durée (min) <small class="facultatif">· {{ dossier?.dureeSeanceMinutes }} par défaut</small></span>
+        <input type="number" name="duree" [(ngModel)]="seance.dureeMinutes" min="10" max="240" step="5"></label>
+      <label class="ui-field">Thérapeute
+        <select name="therapeute" [(ngModel)]="seance.therapeuteId">
+          <option [ngValue]="null">— Non attribué —</option>
+          @for (t of therapeutes; track t.id) { <option [ngValue]="t.id">{{ t.nom }}</option> }
+        </select></label>
+    </div>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-seance" [disabled]="occupe || !seance.date || !seance.heure">
+      {{ modale === 'deplacer' ? 'Déplacer' : 'Planifier' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'realiser'" [titre]="'Séance ' + (cible?.numero ?? '') + ' faite'" icone="task_alt" largeur="42rem"
+  [sousTitre]="cible ? (cible.debut | date:'EEEE d MMMM, HH:mm':'':'fr') + (cible.therapeuteNom ? ' · ' + cible.therapeuteNom : '') : ''"
+  [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-realisation" class="formulaire" (ngSubmit)="enregistrerRealisation()">
+    <fieldset>
+      <legend>Techniques utilisées</legend>
+      <div class="puces-choix">
+        @for (t of listeTechniques; track t[0]) {
+          <button type="button" [class.choisi]="realisation.techniques.includes(t[0])" [attr.aria-pressed]="realisation.techniques.includes(t[0])"
+            (click)="basculerTechnique(t[0])">{{ t[1] }}</button>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Douleur du patient (0 = aucune, 10 = insupportable)</legend>
+      <div class="eva-choix">
+        <span>Au début</span>
+        <div role="radiogroup" aria-label="Douleur au début de la séance">
+          @for (v of echelle; track v) {
+            <button type="button" role="radio" [attr.aria-checked]="realisation.douleurAvant === v" [class.choisi]="realisation.douleurAvant === v"
+              [attr.data-eva]="v" (click)="realisation.douleurAvant = realisation.douleurAvant === v ? null : v">{{ v }}</button>
+          }
+        </div>
+        <span>À la fin</span>
+        <div role="radiogroup" aria-label="Douleur à la fin de la séance">
+          @for (v of echelle; track v) {
+            <button type="button" role="radio" [attr.aria-checked]="realisation.douleurApres === v" [class.choisi]="realisation.douleurApres === v"
+              [attr.data-eva]="v" (click)="realisation.douleurApres = realisation.douleurApres === v ? null : v">{{ v }}</button>
+          }
+        </div>
+      </div>
+    </fieldset>
+    <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span>
+      <textarea name="observations" [(ngModel)]="realisation.observations" maxlength="1000" rows="2"
+        placeholder="Ex. flexion du genou 95°, marche sans canne sur 20 m, œdème en baisse"></textarea></label>
+    <label class="ui-field"><span>Exercices à faire à la maison <small class="facultatif">· facultatif</small></span>
+      <textarea name="exercices" [(ngModel)]="realisation.exercicesDomicile" maxlength="500" rows="2"
+        placeholder="Ex. 3 séries de 10 extensions, matin et soir"></textarea></label>
+    @if (dossier?.facturation?.mode === 'A_LA_SEANCE' && dossier?.facturation?.tarifSeance) {
+      <p class="aide">La séance sera due : {{ fcfa(dossier!.facturation.tarifSeance) }}.</p>
+    }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-realisation" [disabled]="occupe || !realisationValide">
+      {{ realisationValide ? 'Enregistrer la séance' : 'Cochez au moins une technique' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'bilan'" [titre]="bilansLibelles[bilan.type]" icone="monitoring" largeur="40rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-bilan" class="formulaire" (ngSubmit)="enregistrerBilan()">
+    <div class="ui-choix-groupe" role="radiogroup" aria-label="Type de bilan">
+      <label class="ui-choix"><input type="radio" name="type" value="INITIAL" [(ngModel)]="bilan.type" [disabled]="aBilanInitial"> Initial</label>
+      <label class="ui-choix"><input type="radio" name="type" value="INTERMEDIAIRE" [(ngModel)]="bilan.type"> Intermédiaire</label>
+      <label class="ui-choix"><input type="radio" name="type" value="FINAL" [(ngModel)]="bilan.type"> Final</label>
+    </div>
+    <div class="ui-grille mesures">
+      <label class="ui-field">Douleur (0–10) <input type="number" name="douleur" [(ngModel)]="bilan.douleur" min="0" max="10"></label>
+      <label class="ui-field">Amplitude (degrés) <input type="number" name="amplitude" [(ngModel)]="bilan.amplitude" min="0" max="360"></label>
+      <label class="ui-field">Force (0–5) <input type="number" name="force" [(ngModel)]="bilan.force" min="0" max="5"></label>
+      <label class="ui-field">Autonomie (0–100) <input type="number" name="autonomie" [(ngModel)]="bilan.autonomie" min="0" max="100"></label>
+      <label class="ui-field">Marche (mètres) <input type="number" name="marche" [(ngModel)]="bilan.perimetreMarche" min="0" max="100000"></label>
+      <label class="ui-field"><span>Test fonctionnel <small class="facultatif">· facultatif</small></span>
+        <input name="test" [(ngModel)]="bilan.testFonctionnel" maxlength="200" placeholder="Ex. Timed Up and Go : 14 s"></label>
+    </div>
+    <p class="aide">Ne remplissez que les mesures utiles à ce patient : elles seront comparées d’un bilan à l’autre. Force : 0 aucune contraction, 3 contre la pesanteur, 5 normale.</p>
+    <label class="ui-field"><span>Commentaire <small class="facultatif">· facultatif</small></span>
+      <textarea name="commentaire" [(ngModel)]="bilan.commentaire" maxlength="1000" rows="3"
+        placeholder="Ex. boiterie à la marche, appréhension à l’appui, objectifs du patient"></textarea></label>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-bilan" [disabled]="occupe || !bilanValide">Enregistrer le bilan</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'modifier'" titre="Modifier le programme" icone="edit" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (edition) {
+    <form id="form-modifier" class="formulaire" (ngSubmit)="enregistrerModification()">
+      <app-formulaire-programme [fiche]="edition" [therapeutes]="therapeutes" />
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-modifier" [disabled]="occupe || !editionValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'statut'" [titre]="changement.statut === 'TERMINE' ? 'Terminer le programme' : changement.statut === 'SUSPENDU' ? 'Suspendre le programme' : 'Programme abandonné'"
+  [icone]="changement.statut === 'TERMINE' ? 'task_alt' : changement.statut === 'SUSPENDU' ? 'pause' : 'block'" largeur="34rem"
+  [ton]="changement.statut === 'ABANDONNE' ? 'danger' : 'normal'" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-statut" class="formulaire" (ngSubmit)="enregistrerStatut()">
+    <p class="aide">{{ changement.statut === 'SUSPENDU' ? 'Les séances planifiées sont annulées. Vous pourrez reprendre le programme plus tard.'
+      : 'Les séances planifiées restantes sont annulées. Le programme ne pourra plus être modifié ; les paiements restent possibles.' }}</p>
+    @if (changement.statut !== 'TERMINE') {
+      <label class="ui-field">Motif
+        <input name="motif" [(ngModel)]="changement.motif" maxlength="300" required
+          [placeholder]="changement.statut === 'SUSPENDU' ? 'Ex. voyage, hospitalisation, attente d’un avis' : 'Ex. ne vient plus, perdu de vue'"></label>
+    }
+    @if (changement.statut !== 'SUSPENDU') {
+      <label class="ui-field"><span>Conclusion pour le compte rendu <small class="facultatif">· facultatif</small></span>
+        <textarea name="conclusion" [(ngModel)]="changement.conclusion" maxlength="1000" rows="3"
+          placeholder="Ex. objectifs atteints, marche autonome, reprise du travail. Conseils : poursuivre les exercices."></textarea></label>
+    }
+    @if (changement.statut === 'TERMINE' && !aBilanFinal) {
+      <p class="ui-alerte">Aucun bilan final n’est enregistré : faites-le d’abord pour montrer les progrès dans le compte rendu.</p>
+    }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Retour</button>
+    <button class="ui-button primary" type="submit" form="form-statut" [disabled]="occupe || !statutValide">Confirmer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'encaissement'" titre="Encaisser" icone="point_of_sale" largeur="32rem"
+  [sousTitre]="dossier ? (dossier.facturation.reste > 0 ? 'Reste à payer ' + fcfa(dossier.facturation.reste) : 'Avance possible jusqu’à ' + fcfa(dossier.facturation.encaissable)) : ''"
+  [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-reglement" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="paiement">
+    <div class="modes" role="radiogroup" aria-label="Mode de règlement">
+      @for (option of modesListe; track option.cle) {
+        <button type="button" role="radio" [attr.aria-checked]="mode === option.cle" [class.choisi]="mode === option.cle"
+                (click)="mode = option.cle"><mat-icon aria-hidden="true">{{ option.icone }}</mat-icon>{{ option.libelle }}</button>
+      }
+    </div>
+    <label class="ui-field">Montant encaissé en FCFA
+      <input name="montant" type="number" inputmode="numeric" [(ngModel)]="montant" min="1" [max]="dossier?.facturation?.encaissable ?? 0" required></label>
+    @if (montant !== null && !montantValide) {
+      <p class="ui-alerte" role="alert">Saisissez un montant entier, au plus {{ fcfa(dossier?.facturation?.encaissable ?? 0) }}.</p>
+    }
+    @if (mode === 'ESPECES') {
+      <label class="ui-field"><span>Somme remise <small class="facultatif">· facultatif</small></span>
+        <input name="remis" type="number" inputmode="numeric" [(ngModel)]="remis" min="0"></label>
+      @if (monnaie !== null) {
+        <p class="monnaie" [class.insuffisant]="monnaie < 0">{{ monnaie < 0 ? 'Somme insuffisante' : 'Monnaie à rendre' }} :
+          <strong>{{ fcfa(monnaie < 0 ? -monnaie : monnaie) }}</strong></p>
+      }
+    } @else {
+      <label class="ui-field">Référence de la transaction {{ mode === 'CARTE' ? '(facultatif)' : '' }}
+        <input name="referenceExterne" [(ngModel)]="referenceExterne" maxlength="80" [required]="mode !== 'CARTE'"
+               [placeholder]="mode === 'MOBILE_MONEY' ? 'Identifiant reçu par SMS' : mode === 'VIREMENT' ? 'Numéro de l’avis de virement' : 'Numéro du ticket de carte'"></label>
+    }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-reglement" [disabled]="occupe || paiementForm.invalid || !montantValide">
+      {{ occupe ? 'Enregistrement…' : 'Encaisser ' + fcfa(montant || 0) }}</button>
+  </ng-container>
+</app-modale>

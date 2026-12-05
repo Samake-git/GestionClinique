@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export type CodeModule = 'ACCUEIL' | 'CONSULTATIONS' | 'LABORATOIRE' | 'PHARMACIE' | 'RENDEZ_VOUS' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE';
+export type CodeModule = 'ACCUEIL' | 'CONSULTATIONS' | 'LABORATOIRE' | 'PHARMACIE' | 'RENDEZ_VOUS' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION';
 export type EtatAbonnement = 'ACTIF' | 'A_RENOUVELER' | 'EXPIRE' | 'SUSPENDU' | 'SANS_ECHEANCE' | 'SANS_MODULE';
 export type StatutModule = 'ACTIF' | 'RESILIATION_PROGRAMMEE' | 'ACTIVATION_EN_ATTENTE' | 'DISPONIBLE' | 'TARIF_A_DEFINIR';
 export type NatureFacture = 'SOUSCRIPTION' | 'RENOUVELLEMENT' | 'ACTIVATION' | 'CONSOMMATION';
