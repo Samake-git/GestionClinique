@@ -111,7 +111,7 @@
 .carte-enfant { background: #fdf8fa; }
 .carte-enfant legend .ui-button { padding: .1rem; min-height: 0; }
 .carte-enfant select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; }
-.mesures { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .6rem; }
+.mesures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .6rem; }
 .dossier-enfant { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .dossier-enfant .ui-choix { flex: none; white-space: nowrap; }
 .dossier-enfant input { flex: 1 1 14rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
@@ -167,3 +167,10 @@
 .conseils { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .pastille-choix { min-height: 0; padding: .2rem .7rem; border-radius: 99px; }
 .pastille-choix.actif { background: #8a2452; color: #fff; border-color: #8a2452; }
+
+/* Formulaire d'accouchement : les champs date et heure ont leur propre grille pour ne pas se chevaucher. */
+.dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .7rem 1rem; align-items: end; }
+.mesures > .ui-field { min-width: 0; }
+.mesures input, .mesures select { min-width: 0; }
+.repris { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .45rem .7rem; border-radius: 9px; background: #eef4f3; color: #2f5d57; font-size: .85rem; }
+.repris mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }

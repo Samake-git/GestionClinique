@@ -1,0 +1,86 @@
+.salle { display: grid; gap: .9rem; margin-bottom: 1rem; border-top: 4px solid #b8467a; }
+.tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.tete h2, .tete h3 { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: 1.05rem; }
+.tete h3 small { color: var(--muted); font-weight: 500; }
+.boutons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.boutons .ui-button { display: inline-flex; align-items: center; gap: .3rem; }
+.partographe-tete { margin-top: .4rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.aide, .vide { margin: 0; color: var(--muted); font-size: .86rem; }
+.aide b, .legende b { font-weight: 700; }
+
+.c-NORMAL { color: #1a7f4b !important; }
+.c-ALERTE { color: #b45d00 !important; }
+.c-REFERENCE { color: #b42318 !important; font-weight: 700; }
+
+.faits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .55rem 1rem; margin: 0; }
+.faits dt { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+.faits dd { margin: 0; font-weight: 600; }
+.faits dd small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
+.faits.auto { padding: .6rem .8rem; border-radius: 10px; background: #fdf2f6; }
+
+.tableaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; align-items: start; }
+table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+th, td { padding: .3rem .45rem; border: 1px solid var(--line); text-align: left; vertical-align: middle; }
+thead th { background: #fdf2f6; color: #5b1638; font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+.classement td.coche { width: 3.6rem; text-align: center; }
+.classement td.coche mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+.classement tr[data-classe=ALERTE] > *:not(.coche) { background: #fff6e8; }
+.classement tr[data-classe=REFERENCE] > *:not(.coche) { background: #fdeef0; }
+.classement tr[data-classe=NON_RENSEIGNE] td { color: var(--muted); }
+.classement tr.conduite td { border-top: 0; font-size: .8rem; }
+.classement tr.conduite mat-icon { font-size: 1rem; width: 1rem; height: 1rem; vertical-align: -3px; }
+.classement tr.conduite[data-classe=ALERTE] td { color: #7a3f00; }
+.classement tr.conduite[data-classe=REFERENCE] td { color: #8f1d2c; font-weight: 600; }
+
+.rappel { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 99px; background: #eef4f3; color: #2f5d57;
+  font-weight: 600; font-size: .85rem; }
+.rappel.en-retard { background: #fde9ec; color: #8f1d2c; animation: clignote 1.6s ease-in-out infinite; }
+@keyframes clignote { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .rappel.en-retard { animation: none; } }
+
+.defilement { overflow-x: auto; border-radius: 10px; }
+.partographe { width: auto; min-width: max-content; font-size: .8rem; }
+.partographe th[scope=row] { min-width: 10rem; font-weight: 600; background: var(--surface); position: sticky; left: 2rem; z-index: 1; }
+.partographe th.groupe { width: 2rem; padding: 0; background: #fbe4ee; color: #5b1638; position: sticky; left: 0; z-index: 1; }
+.partographe th.groupe span { display: block; writing-mode: vertical-rl; transform: rotate(180deg); margin: auto; font-size: .66rem;
+  text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.partographe .repere { color: #9a3412; font-size: .72rem; white-space: nowrap; background: #fff8f2; }
+.partographe .col { min-width: 4.6rem; text-align: center; white-space: nowrap; }
+.partographe .col small { display: block; font-weight: 500; text-transform: none; color: var(--muted); }
+.partographe .col.stade2 { background: #fbe4ee; }
+.partographe td { text-align: center; min-width: 4.6rem; }
+.partographe .cellule { display: block; max-width: 9rem; margin: 0 auto; white-space: normal; }
+.partographe td.texte { text-align: left; font-size: .76rem; }
+.partographe td.rouge { background: #fde9ec; color: #b42318; font-weight: 700; }
+.actions-col { display: flex; justify-content: center; gap: .1rem; margin-top: .2rem; }
+.actions-col .ui-button { padding: .1rem; min-height: 0; }
+.actions-col mat-icon { font-size: 1rem; width: 1rem; height: 1rem; }
+tr.bilan td { vertical-align: top; text-align: left; white-space: normal; }
+tr.bilan ul, tr.bilan mat-icon { display: block; max-width: 10rem; }
+tr.bilan ul { margin: 0; padding-left: 1rem; font-size: .74rem; }
+
+.formulaire { display: grid; gap: 1rem; }
+.formulaire fieldset { display: grid; gap: .7rem; margin: 0; padding: .8rem 1rem 1rem; border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.formulaire legend { padding: 0 .35rem; font-weight: 700; }
+.facultatif { color: var(--muted); font-weight: 400; }
+/* Les champs date et heure ont besoin de place : grille dédiée pour qu'ils ne se chevauchent pas. */
+.dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .7rem 1rem; align-items: end; }
+.mesures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .7rem; align-items: end; }
+.mesures .large-2 { grid-column: span 2; }
+.ui-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .7rem 1rem; }
+.stade { align-self: end; }
+.ui-field[data-classe=NORMAL] input { border-color: #1a7f4b; }
+.ui-field[data-classe=ALERTE] { color: #b45d00; }
+.ui-field[data-classe=ALERTE] input { border-color: #d98a00; background: #fff6e8; }
+.ui-field[data-classe=REFERENCE] { color: #b42318; }
+.ui-field[data-classe=REFERENCE] input { border-color: #b42318; background: #fdeef0; }
+.ui-field.rouge { color: #b42318; }
+.ui-field.rouge input, .ui-field.rouge select { border-color: #b42318; background: #fdeef0; }
+.ui-choix.rouge { border-color: #b42318; color: #b42318; }
+
+@media print {
+  .no-print { display: none !important; }
+  .salle { box-shadow: none; border-left: 0; border-right: 0; border-bottom: 0; }
+  .defilement { overflow: visible; }
+  thead th, .partographe td.rouge, .partographe th.groupe { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

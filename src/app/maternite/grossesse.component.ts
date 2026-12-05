@@ -18,6 +18,7 @@ import { ModaleComponent } from '../shared/modale.component';
 import { ChoixGroupesComponent } from './choix-groupes.component';
 import { CourbesGrossesseComponent, HU_MAXIMUM, HU_MINIMUM_TERME, huAnormale } from './courbes-grossesse.component';
 import { ficheDe, ficheValide, FormulaireGrossesseComponent } from './formulaire-grossesse.component';
+import { SalleNaissanceComponent } from './salle-naissance.component';
 
 type Onglet = 'prenatal' | 'bilans' | 'ptme' | 'accouchement' | 'suites' | 'cpon' | 'pf' | 'historique';
 type Modale = 'cpn' | 'examen' | 'ptme' | 'accouchement' | 'enfant' | 'surveillance' | 'cpon' | 'pf' | 'modifier' | 'interruption' | null;
@@ -30,7 +31,7 @@ export const VAT_DELAIS = ['au premier contact', '≥ 4 semaines après VAT 1', 
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
-    CourbesGrossesseComponent],
+    CourbesGrossesseComponent, SalleNaissanceComponent],
   templateUrl: './grossesse.component.html',
   styleUrl: './grossesse.component.css',
 })
@@ -285,8 +286,31 @@ export class GrossesseComponent implements OnInit {
         suture: null, indicationCesarienne: null, anesthesie: null, complicationsCochees: [], sulfateMagnesium: false, antibiotiques: false,
         transfusion: false, etatMere: 'BON', complications: null, accoucheur: null, qualification: 'SAGE_FEMME', sejourId: null,
         enfants: [this.enfantVide()]};
+      this.reprendreSalleDeNaissance(this.accouchement, maintenant);
     }
     this.ouvrir('accouchement');
+  }
+
+  /**
+   * Préremplit l'accouchement depuis l'admission et le partographe : début du travail, rupture, liquide, dilatation à l'entrée,
+   * présentation, antibiotiques si rupture prolongée, prophylaxie ARV de l'enfant si la mère vit avec le VIH.
+   */
+  private reprendreSalleDeNaissance(f: FicheAccouchement, naissance: Date): void {
+    const d = this.dossier!;
+    const adm = d.admission;
+    const vih = d.ptme?.statut === 'POSITIVE_CONNUE' || d.ptme?.statut === 'POSITIVE_DEPISTEE';
+    if (vih) f.enfants.forEach(e => e.prophylaxieArv = true);
+    if (!adm) return;
+    const dernier = d.partographe.at(-1);
+    f.debutTravail = this.local(adm.debutTravail ?? adm.phaseActiveLe);
+    f.ruptureMembranes = this.local(adm.ruptureMembranes);
+    f.dilatationAdmission = adm.dilatation;
+    f.partogramme = d.partographe.length > 0;
+    if (adm.presentation) f.presentation = adm.presentation;
+    const liquide = dernier?.liquide;
+    f.liquide = liquide?.startsWith('MECONIAL') ? 'MECONIAL' : liquide === 'SANGLANT' ? 'SANGLANT' : liquide === 'CLAIR' ? 'CLAIR' : adm.liquide ?? 'CLAIR';
+    if (adm.ruptureMembranes && naissance.getTime() - Date.parse(adm.ruptureMembranes) >= 12 * 3_600_000) f.antibiotiques = true;
+    if (d.partographe.some(s => s.ocytocine)) f.complications = 'Ocytocine pendant le travail (voir partographe).';
   }
 
   enfantVide(): FicheEnfant {

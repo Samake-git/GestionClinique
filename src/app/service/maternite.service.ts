@@ -127,7 +127,7 @@ export interface DossierGrossesse {
   dernierAccouchement: string | null; intervalleMois: number | null; vatAnterieures: number | null; tailleMere: number | null;
   finLe: string | null; motifInterruption: string | null; alertes: Alerte[]; calendrier: Calendrier; consultations: Cpn[];
   examens: Examen[]; ptme: Ptme | null; accouchement: VueAccouchement | null; surveillances: Surveillance[]; suites: Cpon[];
-  planification: Pf[]; autresGrossesses: ResumeGrossesse[]; ouverteLe: string;
+  planification: Pf[]; autresGrossesses: ResumeGrossesse[]; ouverteLe: string; admission: Admission | null; partographe: SuiviTravail[];
 }
 export interface FicheGrossesse {
   patientId?: number; ddr: string | null; termePrevu: string | null; gestite: number | null; parite: number | null;
@@ -243,6 +243,16 @@ export class MaterniteService {
   modifierExamen(id: number, fiche: FicheExamen) { return this.http.put<DossierGrossesse>(`${this.base}/examens/${id}`, fiche, this.options()); }
   supprimerExamen(id: number) { return this.http.delete<DossierGrossesse>(`${this.base}/examens/${id}`, this.options()); }
   ptme(id: number, fiche: FichePtme) { return this.http.put<DossierGrossesse>(`${this.base}/grossesses/${id}/ptme`, fiche, this.options()); }
+  admettre(id: number, fiche: FicheAdmission) {
+    return this.http.put<DossierGrossesse>(`${this.base}/grossesses/${id}/admission`, fiche, this.options());
+  }
+  suivreTravail(id: number, fiche: FicheSuiviTravail) {
+    return this.http.post<DossierGrossesse>(`${this.base}/grossesses/${id}/partographe`, fiche, this.options());
+  }
+  modifierSuiviTravail(id: number, fiche: FicheSuiviTravail) {
+    return this.http.put<DossierGrossesse>(`${this.base}/partographe/${id}`, fiche, this.options());
+  }
+  supprimerSuiviTravail(id: number) { return this.http.delete<DossierGrossesse>(`${this.base}/partographe/${id}`, this.options()); }
   accoucher(id: number, fiche: FicheAccouchement) {
     return this.http.post<DossierGrossesse>(`${this.base}/grossesses/${id}/accouchement`, fiche, this.options());
   }
@@ -272,3 +282,40 @@ export class MaterniteService {
     return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
   }
 }
+
+// ------------------------------------------------------------ Salle de naissance : admission et partographe GGTA
+
+export type Classe = 'NORMAL' | 'ALERTE' | 'REFERENCE' | 'NON_RENSEIGNE';
+export interface Controle { groupe: 'RISQUE' | 'EXAMEN'; parametre: string; valeur: string; classe: Classe; conduite: string | null; }
+export interface FicheAdmission {
+  admiseLe: string | null; motif: string | null; debutTravail: string | null; travailInduit: boolean | null; ruptureMembranes: string | null;
+  phaseActiveLe: string | null; hemorragie: boolean | null; dernierEnfantMortNe: boolean | null; presentation: Presentation | null;
+  tensionSystolique: number | null; tensionDiastolique: number | null; pouls: number | null; temperature: number | null;
+  hauteurUterine: number | null; bruitsCoeur: number | null; contractions: number | null; liquide: Liquide | null; dilatation: number | null;
+  observations: string | null;
+}
+export interface Admission extends FicheAdmission {
+  id: number; admiseLe: string; ageGestationnel: number; agentAccueil: string | null; controles: Controle[]; prochainControle: string | null;
+}
+export type Posture = 'MOBILE' | 'DECUBITUS_DORSAL' | 'AUTRE';
+export type Ralentissement = 'AUCUN' | 'PRECOCE' | 'TARDIF' | 'VARIABLE';
+export type LiquideTravail = 'INTACT' | 'CLAIR' | 'MECONIAL_1' | 'MECONIAL_2' | 'MECONIAL_3' | 'SANGLANT';
+export type PositionTete = 'ANTERIEURE' | 'POSTERIEURE' | 'TRANSVERSE';
+export interface FicheSuiviTravail {
+  faiteLe: string | null; deuxiemeStade: boolean; accompagnant: boolean | null; antiDouleur: boolean | null; liquidesOraux: boolean | null;
+  posture: Posture | null; rcfBase: number | null; ralentissement: Ralentissement | null; liquide: LiquideTravail | null;
+  position: PositionTete | null; bosse: number | null; modelage: number | null; pouls: number | null; tensionSystolique: number | null;
+  tensionDiastolique: number | null; temperature: number | null; proteinurie: number | null; acetonurie: number | null;
+  contractions: number | null; dureeContractions: number | null; dilatation: number | null; descente: number | null;
+  ocytocine: string | null; medicaments: string | null; liquidesIv: string | null; evaluation: string | null; planSoins: string | null;
+}
+export interface SuiviTravail extends FicheSuiviTravail { id: number; faiteLe: string; auteur: string | null; alertes: string[]; }
+
+export const libellesPosture: Record<Posture, string> = {MOBILE: 'Mobile / au choix', DECUBITUS_DORSAL: 'Décubitus dorsal (DD)', AUTRE: 'Autre'};
+export const libellesRalentissement: Record<Ralentissement, string> = {AUCUN: 'Aucun', PRECOCE: 'Précoces', TARDIF: 'Tardifs (TD)', VARIABLE: 'Variables'};
+export const libellesLiquideTravail: Record<LiquideTravail, string> = {INTACT: 'I · intacte', CLAIR: 'C · clair', MECONIAL_1: 'M+', MECONIAL_2: 'M++',
+  MECONIAL_3: 'M+++ (épais)', SANGLANT: 'S · sanglant'};
+export const libellesPositionTete: Record<PositionTete, string> = {ANTERIEURE: 'A · antérieure', POSTERIEURE: 'P · postérieure', TRANSVERSE: 'T · transverse'};
+export const libellesClasse: Record<Classe, string> = {NORMAL: 'Normal', ALERTE: 'Alerte', REFERENCE: 'Référence / évacuation', NON_RENSEIGNE: 'Non renseigné'};
+/** Durée maximale (minutes) à chaque dilatation pendant la phase active, selon le guide GGTA. */
+export const LIMITE_DILATATION: Record<number, number> = {5: 360, 6: 300, 7: 180, 8: 150, 9: 120};

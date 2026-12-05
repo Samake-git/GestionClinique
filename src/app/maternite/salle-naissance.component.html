@@ -1,0 +1,258 @@
+@let d = dossier();
+<section class="ui-panel salle">
+  <div class="tete">
+    <h2><mat-icon aria-hidden="true">local_hospital</mat-icon> Salle de naissance · guide de gestion du travail (GGTA)</h2>
+    <span class="boutons no-print">
+      @if (a && peutGerer()) { <button class="ui-button" type="button" (click)="ouvrirAdmission()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier l’admission</button> }
+      @if (enTravail && peutSaisir()) {
+        @if (!a) { <button class="ui-button primary" type="button" (click)="ouvrirAdmission()"><mat-icon aria-hidden="true">login</mat-icon> Admettre en salle de naissance</button> }
+        @else { <button class="ui-button primary" type="button" (click)="accoucher.emit()"><mat-icon aria-hidden="true">child_friendly</mat-icon> Enregistrer l’accouchement</button> }
+      }
+    </span>
+  </div>
+
+  @if (!a) {
+    <p class="aide">À l’arrivée en travail, l’admission reprend automatiquement le dossier (taille, gestité, parité, IIG, CPN, césarienne, terme, statut VIH)
+      et classe chaque élément en <b class="c-NORMAL">normal</b>, <b class="c-ALERTE">alerte</b> ou <b class="c-REFERENCE">référence / évacuation</b> avec la conduite à tenir.
+      Le partographe s’ouvre ensuite colonne par colonne.</p>
+  } @else {
+    <dl class="faits">
+      <div><dt>Entrée</dt><dd>{{ a.admiseLe | date:'d MMM y HH:mm':'UTC':'fr' }}<small>{{ sa(a.ageGestationnel) }}@if (a.agentAccueil) { · {{ a.agentAccueil }} }</small></dd></div>
+      <div><dt>Motif</dt><dd>{{ a.motif ?? '—' }}</dd></div>
+      <div><dt>Début du travail</dt><dd>{{ a.debutTravail ? (a.debutTravail | date:'d MMM HH:mm':'UTC':'fr') : '—' }}<small>{{ a.travailInduit === null ? '' : a.travailInduit ? 'Induit' : 'Spontané' }}</small></dd></div>
+      <div [class.c-REFERENCE]="ruptureLongue"><dt>Rupture des membranes</dt>
+        <dd>{{ a.ruptureMembranes ? (a.ruptureMembranes | date:'d MMM HH:mm':'UTC':'fr') : 'Poche intacte' }}@if (a.ruptureMembranes && enTravail) { <small>il y a {{ depuis(a.ruptureMembranes) }}</small> }</dd></div>
+      <div><dt>Phase active</dt><dd>{{ a.phaseActiveLe ? (a.phaseActiveLe | date:'d MMM HH:mm':'UTC':'fr') : '—' }}</dd></div>
+      <div><dt>Repères du dossier</dt><dd>G{{ d.gestite }} P{{ d.parite }} V{{ d.enfantsVivants }} AV{{ d.avortements }}@if (d.intervalleMois !== null) { · IIG {{ d.intervalleMois }} mois }
+        <small>Groupe {{ d.groupeSanguin ?? '—' }} · VIH : <span [class.c-REFERENCE]="vihPositive">{{ statutVih }}</span></small></dd></div>
+    </dl>
+
+    <div class="tableaux">
+      @for (t of [{titre: 'Risque', lignes: risques}, {titre: '1er examen', lignes: examen}]; track t.titre) {
+        <table class="classement">
+          <thead><tr><th>{{ t.titre }}</th><th>Valeur</th><th class="c-NORMAL">Normal</th><th class="c-ALERTE">Alerte</th><th class="c-REFERENCE">Réf. / évac.</th></tr></thead>
+          <tbody>
+            @for (c of t.lignes; track c.parametre) {
+              <tr [attr.data-classe]="c.classe">
+                <th scope="row">{{ c.parametre }}</th><td>{{ c.valeur }}</td>
+                @for (k of ['NORMAL', 'ALERTE', 'REFERENCE']; track k) { <td class="coche">@if (c.classe === k) { <mat-icon [class]="'c-' + k" [attr.aria-label]="classes[c.classe]">{{ k === 'NORMAL' ? 'check_circle' : k === 'ALERTE' ? 'warning' : 'emergency' }}</mat-icon> }</td> }
+              </tr>
+              @if (c.conduite) { <tr class="conduite" [attr.data-classe]="c.classe"><td colspan="5"><mat-icon aria-hidden="true">arrow_right</mat-icon> {{ c.conduite }}</td></tr> }
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+    @if (references) { <p class="ui-alerte"><b>{{ references }} élément(s) en zone référence / évacuation.</b> Appliquez la conduite indiquée ; si la structure n’a pas de bloc opératoire, organisez l’évacuation maintenant.</p> }
+    @if (vihPositive && enTravail) { <p class="ui-alerte">PTME en salle : poursuivre les ARV, éviter la rupture artificielle des membranes et l’épisiotomie systématique, préparer la prophylaxie ARV de l’enfant.</p> }
+
+    <div class="tete partographe-tete">
+      <h3>Partographe <small>· {{ colonnes.length }} contrôle(s)</small></h3>
+      <span class="boutons no-print">
+        @if (retard !== null) {
+          <span class="rappel" [class.en-retard]="retard > 0"><mat-icon aria-hidden="true">{{ retard > 0 ? 'alarm' : 'schedule' }}</mat-icon>
+            @if (retard > 0) { Contrôle en retard de {{ duree(retard) }} } @else { Prochain contrôle à {{ a.prochainControle | date:'HH:mm':'UTC' }} (dans {{ duree(-retard) }}) }</span>
+        }
+        @if (enTravail && peutSaisir()) { <button class="ui-button primary" type="button" (click)="ouvrirSuivi()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau contrôle</button> }
+      </span>
+    </div>
+    <p class="aide">Contrôle toutes les 30 minutes en phase active (RCF, contractions), toutes les 15 minutes au deuxième stade. Temps maximal à une même dilatation :
+      5 cm 6 h · 6 cm 5 h · 7 cm 3 h · 8 cm 2 h 30 · 9 cm 2 h. Deuxième stade : 3 h chez la primipare, 2 h chez la multipare.</p>
+
+    @if (colonnes.length) {
+      <div class="defilement">
+        <table class="partographe">
+          <thead>
+            <tr><th colspan="2">Heure</th><th class="repere">Alerte</th>
+              @for (s of colonnes; track s.id) {
+                <th class="col" [class.stade2]="s.deuxiemeStade">{{ s.faiteLe | date:'HH:mm':'UTC' }}<small>{{ heure(s) }}{{ s.deuxiemeStade ? ' · 2e stade' : '' }}</small>
+                  @if (peutGerer()) {
+                    <span class="no-print actions-col"><button type="button" class="ui-button ui-icone" (click)="ouvrirSuivi(s)" aria-label="Modifier ce contrôle"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                    <button type="button" class="ui-button ui-icone" (click)="supprimerSuivi(s)" aria-label="Supprimer ce contrôle"><mat-icon aria-hidden="true">delete</mat-icon></button></span>
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          @for (g of groupes(); track g.nom) {
+            <tbody>
+              @for (l of g.lignes; track l.champ; let premier = $first) {
+                <tr>
+                  @if (premier) { <th class="groupe" [attr.rowspan]="g.lignes.length"><span>{{ g.nom }}</span></th> }
+                  <th scope="row">{{ l.nom }}</th><td class="repere">{{ l.repere }}</td>
+                  @for (s of colonnes; track s.id) { <td [class.rouge]="alerte(l.champ, s, s.alertes)" [class.texte]="g.nom === 'Médicaments' || g.nom === 'Prise de décision partagée'"><span class="cellule">{{ l.texte(s) }}</span></td> }
+                </tr>
+              }
+            </tbody>
+          }
+          <tbody>
+            <tr class="bilan"><th colspan="3">Alertes de la colonne</th>
+              @for (s of colonnes; track s.id) { <td [class.rouge]="s.alertes.length">@if (s.alertes.length) { <ul>@for (x of s.alertes; track x) { <li>{{ x }}</li> }</ul> } @else { <mat-icon class="c-NORMAL" aria-label="Aucune alerte">check</mat-icon> }</td> }
+            </tr>
+            <tr><th colspan="3">Initiales du prestataire</th>@for (s of colonnes; track s.id) { <td [title]="s.auteur ?? ''">{{ initiales(s.auteur) }}</td> }</tr>
+          </tbody>
+        </table>
+      </div>
+    } @else if (enTravail) {
+      <p class="vide">Aucun contrôle : ajoutez la première colonne du partographe dès la phase active.</p>
+    }
+  }
+</section>
+
+<!-- ================================================= Admission -->
+<app-modale [ouverte]="modale === 'admission'" [titre]="editionId ? 'Modifier l’admission' : 'Admission en salle de naissance'" icone="login" largeur="54rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'admission' && admission) {
+    <form id="form-admission" class="formulaire" (ngSubmit)="enregistrerAdmission()">
+      <fieldset>
+        <legend>Repris automatiquement du dossier</legend>
+        <dl class="faits auto">
+          <div><dt>Taille</dt><dd [class.c-REFERENCE]="(d.tailleMere ?? 999) < 150">{{ d.tailleMere ? d.tailleMere + ' cm' : 'Non renseignée' }}</dd></div>
+          <div><dt>G · P · V · AV</dt><dd>{{ d.gestite }} · {{ d.parite }} · {{ d.enfantsVivants }} · {{ d.avortements }}</dd></div>
+          <div><dt>IIG</dt><dd [class.c-ALERTE]="d.intervalleMois !== null && d.intervalleMois < 24">{{ d.intervalleMois !== null ? d.intervalleMois + ' mois' : '—' }}</dd></div>
+          <div><dt>CPN</dt><dd [class.c-ALERTE]="!d.calendrier.cpnFaites">{{ d.calendrier.cpnFaites }}</dd></div>
+          <div><dt>Césarienne antérieure</dt><dd [class.c-REFERENCE]="d.cesariennes > 0">{{ d.cesariennes ? d.cesariennes + ' (utérus cicatriciel)' : 'Non' }}</dd></div>
+          <div><dt>Terme du jour</dt><dd>{{ sa(d.ageGestationnel) }}</dd></div>
+          <div><dt>Statut VIH</dt><dd [class.c-REFERENCE]="vihPositive">{{ statutVih }}</dd></div>
+          <div><dt>Groupe sanguin</dt><dd>{{ d.groupeSanguin ?? '—' }}</dd></div>
+        </dl>
+      </fieldset>
+
+      <fieldset>
+        <legend>Entrée et travail</legend>
+        <div class="dates">
+          <label class="ui-field">Entrée à la maternité <input type="datetime-local" name="admiseLe" [(ngModel)]="admission.admiseLe" required></label>
+          <label class="ui-field">Début du travail <input type="datetime-local" name="debut" [(ngModel)]="admission.debutTravail"></label>
+          <label class="ui-field">Rupture des membranes <small class="facultatif">· vide si intacte</small><input type="datetime-local" name="rupture" [(ngModel)]="admission.ruptureMembranes"></label>
+          <label class="ui-field">Diagnostic de la phase active <input type="datetime-local" name="phase" [(ngModel)]="admission.phaseActiveLe"></label>
+        </div>
+        <label class="ui-field">Motif <input name="motif" [(ngModel)]="admission.motif" maxlength="300"></label>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="radio" name="type" [value]="false" [(ngModel)]="admission.travailInduit"> Travail spontané</label>
+          <label class="ui-choix"><input type="radio" name="type" [value]="true" [(ngModel)]="admission.travailInduit"> Travail induit</label>
+        </div>
+        @if (admission.phaseActiveLe && admission.debutTravail && admission.phaseActiveLe < admission.debutTravail) { <p class="ui-erreur-champ">La phase active ne peut précéder le début du travail.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Risques à l’arrivée</legend>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix" data-severite="SEVERE"><input type="checkbox" name="hemorragie" [(ngModel)]="admission.hemorragie"> Hémorragie à l’arrivée</label>
+          @if (d.parite > 0) { <label class="ui-choix" data-severite="MODEREE"><input type="checkbox" name="mortNe" [(ngModel)]="admission.dernierEnfantMortNe"> Dernier enfant mort-né</label> }
+        </div>
+        <label class="ui-field">Présentation <small class="facultatif">· reprise de la dernière CPN, à vérifier</small>
+          <select name="presentation" [(ngModel)]="admission.presentation"><option [ngValue]="null">—</option>
+            @for (g of presentationsGroupees; track g.nom) { <optgroup [label]="g.nom">@for (p of g.choix; track p.code) { <option [ngValue]="p.code">{{ p.libelle }}</option> }</optgroup> }
+          </select></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>1er examen</legend>
+        <div class="mesures">
+          <label class="ui-field" [attr.data-classe]="classeExamen('ta')">TA systolique <input type="number" name="sys" [(ngModel)]="admission.tensionSystolique" min="50" max="260"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('ta')">TA diastolique <input type="number" name="dia" [(ngModel)]="admission.tensionDiastolique" min="30" max="180"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('pouls')">Pouls /min <input type="number" name="pouls" [(ngModel)]="admission.pouls" min="30" max="220"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('temperature')">Température °C <input type="number" name="t" [(ngModel)]="admission.temperature" min="34" max="43" step="0.1"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('hu')">Hauteur utérine (cm) <input type="number" name="hu" [(ngModel)]="admission.hauteurUterine" min="10" max="60" step="0.5"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('bcf')">BCF /min <input type="number" name="bcf" [(ngModel)]="admission.bruitsCoeur" min="40" max="240"></label>
+          <label class="ui-field" [attr.data-classe]="classeExamen('contractions')">Contractions /10 min <input type="number" name="cu" [(ngModel)]="admission.contractions" min="0" max="10"></label>
+          <label class="ui-field">Dilatation (cm) <input type="number" name="dil" [(ngModel)]="admission.dilatation" min="0" max="10"></label>
+          <label class="ui-field large-2">Liquide amniotique
+            <select name="liquide" [(ngModel)]="admission.liquide"><option [ngValue]="null">— (poche intacte)</option>@for (p of liste(l.liquides); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+        <p class="aide legende"><b class="c-NORMAL">Vert</b> normal · <b class="c-ALERTE">orange</b> alerte · <b class="c-REFERENCE">rouge</b> référence / évacuation, selon les seuils du guide.</p>
+        @if ((admission.tensionSystolique == null) !== (admission.tensionDiastolique == null)) { <p class="ui-erreur-champ">Saisissez les deux chiffres de la tension.</p> }
+        <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span><textarea name="obs" [(ngModel)]="admission.observations" maxlength="500" rows="2"></textarea></label>
+      </fieldset>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-admission" [disabled]="occupe || !admissionValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Colonne du partographe -->
+<app-modale [ouverte]="modale === 'suivi'" [titre]="editionId ? 'Modifier le contrôle' : 'Nouveau contrôle du travail'" icone="monitor_heart" largeur="60rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'suivi' && suivi) {
+    <form id="form-suivi" class="formulaire" (ngSubmit)="enregistrerSuivi()">
+      <div class="dates">
+        <label class="ui-field">Heure du contrôle <input type="datetime-local" name="faiteLe" [(ngModel)]="suivi.faiteLe" required></label>
+        <label class="ui-choix stade"><input type="checkbox" name="stade" [(ngModel)]="suivi.deuxiemeStade"> Deuxième stade (la femme pousse : « P »)</label>
+      </div>
+      <p class="aide">Les soins de soutien, la position, le liquide et les perfusions sont repris du contrôle précédent : modifiez seulement ce qui a changé.</p>
+
+      <fieldset>
+        <legend>Soins de soutien</legend>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix" [class.rouge]="alerte('accompagnant', suivi)"><input type="checkbox" name="acc" [(ngModel)]="suivi.accompagnant"> Accompagnant(e)</label>
+          <label class="ui-choix" [class.rouge]="alerte('antiDouleur', suivi)"><input type="checkbox" name="douleur" [(ngModel)]="suivi.antiDouleur"> Soulagement de la douleur</label>
+          <label class="ui-choix" [class.rouge]="alerte('liquidesOraux', suivi)"><input type="checkbox" name="oraux" [(ngModel)]="suivi.liquidesOraux"> Liquides per os</label>
+        </div>
+        <label class="ui-field" [class.rouge]="alerte('posture', suivi)">Posture
+          <select name="posture" [(ngModel)]="suivi.posture"><option [ngValue]="null">—</option>@for (p of liste(l.postures); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Bébé</legend>
+        <div class="mesures">
+          <label class="ui-field" [class.rouge]="alerte('rcfBase', suivi)">RCF de base /min <input type="number" name="rcf" [(ngModel)]="suivi.rcfBase" min="40" max="240"></label>
+          <label class="ui-field" [class.rouge]="alerte('ralentissement', suivi)">Ralentissements
+            <select name="ral" [(ngModel)]="suivi.ralentissement"><option [ngValue]="null">—</option>@for (p of liste(l.ralentissements); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field" [class.rouge]="alerte('liquide', suivi)">Liquide amniotique
+            <select name="liq" [(ngModel)]="suivi.liquide"><option [ngValue]="null">—</option>@for (p of liste(l.liquidesTravail); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field" [class.rouge]="alerte('position', suivi)">Position de la tête
+            <select name="pos" [(ngModel)]="suivi.position"><option [ngValue]="null">—</option>@for (p of liste(l.positions); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field" [class.rouge]="alerte('bosse', suivi)">Bosse séro-sanguine
+            <select name="bosse" [(ngModel)]="suivi.bosse"><option [ngValue]="null">—</option>@for (c of croix; track $index) { <option [ngValue]="$index">{{ c }}</option> }</select></label>
+          <label class="ui-field" [class.rouge]="alerte('modelage', suivi)">Modelage
+            <select name="modelage" [(ngModel)]="suivi.modelage"><option [ngValue]="null">—</option>@for (c of croix; track $index) { <option [ngValue]="$index">{{ c }}</option> }</select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Femme</legend>
+        <div class="mesures">
+          <label class="ui-field" [class.rouge]="alerte('pouls', suivi)">Pouls /min <input type="number" name="pouls" [(ngModel)]="suivi.pouls" min="30" max="220"></label>
+          <label class="ui-field" [class.rouge]="alerte('tensionSystolique', suivi)">TA systolique <input type="number" name="sys" [(ngModel)]="suivi.tensionSystolique" min="50" max="260"></label>
+          <label class="ui-field" [class.rouge]="alerte('tensionDiastolique', suivi)">TA diastolique <input type="number" name="dia" [(ngModel)]="suivi.tensionDiastolique" min="30" max="180"></label>
+          <label class="ui-field" [class.rouge]="alerte('temperature', suivi)">Température °C <input type="number" name="t" [(ngModel)]="suivi.temperature" min="34" max="43" step="0.1"></label>
+          <label class="ui-field" [class.rouge]="(suivi.proteinurie ?? 0) >= 2">Protéinurie
+            <select name="prot" [(ngModel)]="suivi.proteinurie"><option [ngValue]="null">—</option>@for (c of croix; track $index) { <option [ngValue]="$index">{{ c }}</option> }</select></label>
+          <label class="ui-field" [class.rouge]="(suivi.acetonurie ?? 0) >= 2">Acétonurie
+            <select name="acet" [(ngModel)]="suivi.acetonurie"><option [ngValue]="null">—</option>@for (c of croix; track $index) { <option [ngValue]="$index">{{ c }}</option> }</select></label>
+        </div>
+        @if ((suivi.tensionSystolique == null) !== (suivi.tensionDiastolique == null)) { <p class="ui-erreur-champ">Saisissez les deux chiffres de la tension.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Progression du travail</legend>
+        <div class="mesures">
+          <label class="ui-field" [class.rouge]="alerte('contractions', suivi)">Contractions /10 min <input type="number" name="cu" [(ngModel)]="suivi.contractions" min="0" max="10"></label>
+          <label class="ui-field" [class.rouge]="alerte('dureeContractions', suivi)">Durée (secondes) <input type="number" name="duree" [(ngModel)]="suivi.dureeContractions" min="0" max="180"></label>
+          <label class="ui-field">Dilatation (cm) « X » <input type="number" name="dil" [(ngModel)]="suivi.dilatation" min="0" max="10"></label>
+          <label class="ui-field">Descente (5es) « O » <input type="number" name="desc" [(ngModel)]="suivi.descente" min="0" max="5"></label>
+        </div>
+        @if (suivi.dilatation !== null && limites[suivi.dilatation]) { <p class="aide">À {{ suivi.dilatation }} cm, l’alerte se déclenche après {{ duree(limites[suivi.dilatation]) }} sans progrès.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Médicaments et décision partagée</legend>
+        <div class="ui-grille">
+          <label class="ui-field">Ocytocine (UI/L, gouttes/min) <input name="ocy" [(ngModel)]="suivi.ocytocine" maxlength="60"></label>
+          <label class="ui-field">Médicament <input name="med" [(ngModel)]="suivi.medicaments" maxlength="300"></label>
+          <label class="ui-field">Liquides IV <input name="iv" [(ngModel)]="suivi.liquidesIv" maxlength="300"></label>
+        </div>
+        <div class="ui-grille">
+          <label class="ui-field">Évaluation <textarea name="eval" [(ngModel)]="suivi.evaluation" maxlength="600" rows="2"></textarea></label>
+          <label class="ui-field">Plan de soins <textarea name="plan" [(ngModel)]="suivi.planSoins" maxlength="600" rows="2"></textarea></label>
+        </div>
+      </fieldset>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-suivi" [disabled]="occupe || !suiviValide">Enregistrer</button>
+  </ng-container>
+</app-modale>

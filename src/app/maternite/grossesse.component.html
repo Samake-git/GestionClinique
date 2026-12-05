@@ -235,6 +235,10 @@
 
     <!-- ================================================= Accouchement -->
     @if (onglet === 'accouchement') {
+      @if (d.admission || (enCours && d.ageGestationnel >= 154)) {
+        <app-salle-naissance [dossier]="d" (dossierChange)="dossier = $event" [ref]="ref" [peutSaisir]="peutSaisir" [peutGerer]="peutGerer"
+          (accoucher)="ouvrirAccouchement()" />
+      }
       <section class="ui-panel bloc">
         @if (d.accouchement; as a) {
           <div class="bloc-tete"><h2>Accouchement du {{ a.survenuLe | date:'d MMMM y à HH:mm':'UTC':'fr' }}</h2>
@@ -334,7 +338,9 @@
           <p class="vide">Grossesse interrompue le {{ d.finLe | date:'d MMMM y':'':'fr' }} : {{ d.motifInterruption }}</p>
         } @else {
           <div class="ui-etat-vide"><mat-icon aria-hidden="true">child_friendly</mat-icon><h3>Accouchement non encore survenu</h3>
-            <p>{{ d.ageGestationnel < 154 ? 'Avant 22 SA, une issue de grossesse s’enregistre comme une interruption.' : 'Enregistrez le travail, l’accouchement, la délivrance et les nouveau-nés selon les recommandations de l’OMS.' }}</p>
+            <p>{{ d.ageGestationnel < 154 ? 'Avant 22 SA, une issue de grossesse s’enregistre comme une interruption.'
+              : d.admission ? 'À la naissance, le formulaire reprend l’admission et le partographe : il reste la naissance, la délivrance et le nouveau-né.'
+              : 'Admettez d’abord la patiente en salle de naissance pour suivre le travail au partographe, ou enregistrez directement un accouchement déjà survenu.' }}</p>
             @if (peutAccoucher) {
               <button class="ui-button primary" type="button" (click)="ouvrirAccouchement()"><mat-icon aria-hidden="true">add</mat-icon> Enregistrer l’accouchement</button>
             }
@@ -725,9 +731,15 @@
     <form id="form-accouchement" class="formulaire" (ngSubmit)="enregistrerAccouchement()">
       <fieldset>
         <legend>1re période · Travail</legend>
-        <div class="mesures">
+        @if (!editionId && dossier?.admission; as adm) {
+          <p class="repris"><mat-icon aria-hidden="true">auto_fix_high</mat-icon> Repris de l’admission du {{ adm.admiseLe | date:'d MMM à HH:mm':'UTC':'fr' }}
+            et des {{ dossier!.partographe.length }} contrôle(s) du partographe : vérifiez et complétez.</p>
+        }
+        <div class="dates">
           <label class="ui-field">Début du travail <input type="datetime-local" name="debutTravail" [(ngModel)]="accouchement.debutTravail"></label>
           <label class="ui-field">Rupture des membranes <input type="datetime-local" name="rupture" [(ngModel)]="accouchement.ruptureMembranes"></label>
+        </div>
+        <div class="mesures">
           <label class="ui-field">Liquide amniotique
             <select name="liquide" [(ngModel)]="accouchement.liquide"><option [ngValue]="null">—</option>@for (p of liste(l.liquides); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
           <label class="ui-field">Dilatation à l’admission (cm) <input type="number" name="dilatation" [(ngModel)]="accouchement.dilatationAdmission" min="0" max="10"></label>
