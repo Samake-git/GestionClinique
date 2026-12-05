@@ -4,11 +4,11 @@ import { Cpn, sa } from '../service/maternite.service';
 
 /** Repères cliniques, identiques à ceux du serveur (AlertesMaternite). */
 export const HU_MAXIMUM = 35;
-export const HU_MINIMUM_TERME = 19;
+export const HU_MINIMUM_TERME = 29;
 
 type Point = {x: number; y: number; valeur: number; libelle: string; anormal: boolean};
 
-/** Hauteur utérine anormale : > 35 cm, < 19 cm à terme, ou discordante (± 4 cm de SA − 4) après 20 SA. */
+/** Hauteur utérine anormale : > 35 cm, < 29 cm à terme, ou discordante (± 4 cm de SA − 4) après 20 SA. */
 export function huAnormale(hu: number, jours: number): boolean {
   return hu > HU_MAXIMUM || (jours >= 37 * 7 && hu < HU_MINIMUM_TERME) || (jours >= 20 * 7 && Math.abs(hu - (jours / 7 - 4)) > 4);
 }

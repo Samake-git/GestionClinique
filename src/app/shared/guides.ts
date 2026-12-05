@@ -234,7 +234,7 @@ export const GUIDES: Record<string, Guide> = {
       {titre: 'Suites de couches puis CPoN', texte: 'Surveillance pendant les 6 heures qui suivent l’accouchement, puis CPoN 1 (avant J3), CPoN 2 (J7 à J14) et 6 semaines.'},
       {titre: 'PTME et PF', texte: 'Le suivi PTME s’ouvre dès un VIH positif. La PF calcule le prochain rendez-vous et liste les femmes en retard.'},
     ],
-    automatique: ['Alertes : HU > 35 cm, HU < 19 cm à terme, BCF hors 110–160, TPI dose 1 non donnée à 15 SA, VAT en retard, IIG < 2 ans, '
+    automatique: ['Alertes : HU > 35 cm, HU < 29 cm à terme, BCF hors 110–160, TPI dose 1 non donnée à 15 SA, VAT en retard, IIG < 2 ans, '
       + 'siège ou transverse en fin de grossesse, plaintes de danger, CPN en retard sur le calendrier OMS (sans rien bloquer), hémorragie, '
       + 'GATPA incomplète, hypothermie du nouveau-né, CPoN à faire.'],
   },
