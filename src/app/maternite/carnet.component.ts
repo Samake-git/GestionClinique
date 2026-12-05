@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +23,8 @@ export class CarnetComponent implements OnInit, OnDestroy {
   private readonly service = inject(MaterniteService);
   private readonly structures = inject(StructureService);
   private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
+  private stylePage?: HTMLStyleElement;
   readonly sa = sa;
   readonly libelle = libelle;
   readonly huAnormale = huAnormale;
@@ -75,7 +77,41 @@ export class CarnetComponent implements OnInit, OnDestroy {
     return groupes;
   }
 
+  /** A5 par défaut, comme les carnets standard ; A4 reste possible pour l'archive. */
+  format: 'A5' | 'A4' = 'A5';
+
+  /** Signes de danger rappelés à la mère sur la page de garde. */
+  readonly signesDanger = [
+    'Saignement par le vagin', 'Maux de tête violents, vision trouble', 'Convulsions ou perte de connaissance',
+    'Fièvre, grande fatigue', 'Douleurs fortes au ventre', 'Perte des eaux avant le travail',
+    'Le bébé bouge moins ou ne bouge plus', 'Gonflement du visage et des mains', 'Respiration difficile',
+  ];
+
+  /** Calendrier OMS des 8 contacts : date de chaque contact d'après le début de la grossesse, coché s'il a eu lieu. */
+  get rendezVousOms(): {sa: number; date: Date; fait: boolean}[] {
+    const debut = this.dossier?.debut;
+    if (!debut) return [];
+    const faites = this.cpn.map(c => Math.floor(c.ageGestationnel / 7));
+    // Un contact est fait si une CPN tombe dans sa fenêtre : après le contact précédent, jusqu'à une semaine après la date prévue.
+    return (this.ref?.calendrierCpn ?? [12, 20, 26, 30, 34, 36, 38, 40]).map((sa, i, liste) => {
+      const apres = i === 0 ? -1 : liste[i - 1] + 1;
+      return {sa, date: new Date(Date.parse(`${debut}T12:00:00Z`) + sa * 7 * 86_400_000),
+        fait: faites.some(f => f > apres && f <= sa + 1)};
+    });
+  }
+
+  changerFormat(f: 'A5' | 'A4'): void { this.format = f; this.reglerPage(); }
+
+  private reglerPage(): void {
+    if (!this.stylePage) {
+      this.stylePage = this.document.createElement('style');
+      this.document.head.appendChild(this.stylePage);
+    }
+    this.stylePage.textContent = this.format === 'A5' ? '@page { size: A5 portrait; margin: 8mm; }' : '@page { size: A4 portrait; margin: 12mm; }';
+  }
+
   ngOnInit(): void {
+    this.reglerPage();
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.service.referentiels().subscribe({next: r => this.ref = r});
     this.service.dossier(id).subscribe({
@@ -88,7 +124,7 @@ export class CarnetComponent implements OnInit, OnDestroy {
     }});
   }
 
-  ngOnDestroy(): void { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); }
+  ngOnDestroy(): void { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); this.stylePage?.remove(); }
 
   libelles(liste: Choix[] | undefined, codes: string[] | null | undefined): string {
     return (codes ?? []).map(c => libelle(liste, c)).join(', ') || '—';

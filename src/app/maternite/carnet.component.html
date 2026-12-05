@@ -8,12 +8,70 @@
     @let d = dossier;
     <nav class="actions no-print" aria-label="Actions du carnet">
       <a class="ui-button" [routerLink]="['/maternite/grossesses', d.id]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour au dossier</a>
+      <span class="formats" role="radiogroup" aria-label="Format du carnet">
+        <label class="ui-choix"><input type="radio" name="format" value="A5" [checked]="format === 'A5'" (change)="changerFormat('A5')"> A5 (carnet)</label>
+        <label class="ui-choix"><input type="radio" name="format" value="A4" [checked]="format === 'A4'" (change)="changerFormat('A4')"> A4</label>
+      </span>
       <label class="ui-choix"><input type="checkbox" [(ngModel)]="avecPtme"> Inclure le suivi PTME (statut VIH confidentiel)</label>
       <button class="ui-button primary" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer le carnet</button>
     </nav>
 
-    <article class="ui-panel papier">
-      <header class="entete">
+    <!-- Couverture : carte personnalisée de la mère -->
+    <article class="ui-panel feuille couverture" [class.a5]="format === 'A5'">
+      <div class="couv-structure">
+        @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
+        <div><strong>{{ structure?.nom }}</strong><small>Service de maternité@if (structure?.telephone) { · {{ structure?.telephone }} }</small></div>
+      </div>
+      <svg class="illustration" viewBox="0 0 200 150" aria-hidden="true">
+        <circle cx="100" cy="75" r="70" fill="#fbe4ee" />
+        <circle cx="100" cy="75" r="56" fill="none" stroke="#f3bfd5" stroke-width="2" stroke-dasharray="3 5" />
+        <circle cx="86" cy="46" r="15" fill="#b8467a" />
+        <path d="M58 122c0-30 12-55 28-55s30 18 34 40" fill="#b8467a" />
+        <path d="M96 84c16-10 38-6 44 10 5 14-6 26-22 26-14 0-26-9-30-20" fill="#f6d7e4" stroke="#8a2452" stroke-width="2.5" />
+        <circle cx="124" cy="92" r="10" fill="#fff" stroke="#8a2452" stroke-width="2.5" />
+        <path d="M143 40c-4-7-14-4-12 4 1 5 12 11 12 11s11-6 12-11c2-8-8-11-12-4z" fill="#e0679f" />
+      </svg>
+      <h1>Carnet de santé<br><span>de la mère et de l’enfant</span></h1>
+      <div class="carte">
+        <div class="carte-tete"><span>Carte de suivi</span><span>Nº {{ d.numeroDossier ?? d.id }}</span></div>
+        <div class="carte-corps">
+          <div class="nom">{{ d.patiente }}</div>
+          <dl>
+            <div><dt>Née le</dt><dd>{{ d.dateNaissance ? (d.dateNaissance | date:'dd/MM/y') : '—' }}@if (d.age !== null) { ({{ d.age }} ans) }</dd></div>
+            <div><dt>Téléphone</dt><dd>{{ d.telephone ?? '—' }}</dd></div>
+            <div><dt>Terme prévu</dt><dd>{{ d.termePrevu | date:'d MMMM y':'':'fr' }}</dd></div>
+            <div><dt>G · P</dt><dd>G{{ d.gestite }} P{{ d.parite }}</dd></div>
+            <div class="large"><dt>Personne à prévenir</dt><dd>{{ d.contactUrgence ?? '—' }}</dd></div>
+          </dl>
+          <div class="groupe"><small>Groupe sanguin</small><b>{{ d.groupeSanguin ?? '?' }}</b></div>
+        </div>
+        @if (d.risques.length) { <div class="carte-pied">Grossesse à surveiller</div> }
+      </div>
+      <p class="couv-bas">À apporter à chaque consultation, à l’accouchement et aux visites de l’enfant.</p>
+    </article>
+
+    <!-- Page de garde : urgences, calendrier des CPN, signes de danger -->
+    <article class="ui-panel feuille garde" [class.a5]="format === 'A5'">
+      <h2>En cas d’urgence</h2>
+      <dl class="grille">
+        <div><dt>Groupe sanguin</dt><dd class="sang">{{ d.groupeSanguin ?? 'À faire' }}</dd></div>
+        <div><dt>Personne à prévenir</dt><dd>{{ d.contactUrgence ?? '—' }}</dd></div>
+        <div><dt>Maternité</dt><dd>{{ structure?.nom }}<small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small></dd></div>
+        <div><dt>Facteurs de risque</dt><dd>@if (d.risques.length) { @for (r of d.risques; track r; let last = $last) { <span class="rouge">{{ l.risques[r] }}</span>{{ last ? '' : ', ' }} } } @else { Aucun connu }</dd></div>
+      </dl>
+      <h2>Venez tout de suite si…</h2>
+      <ul class="danger">@for (s of signesDanger; track s) { <li>{{ s }}</li> }</ul>
+      <h2>Mes rendez-vous de CPN (8 contacts)</h2>
+      <table class="rdv">
+        <thead><tr><th>Contact</th><th>Semaines</th><th>Vers le</th><th>Fait</th></tr></thead>
+        <tbody>@for (r of rendezVousOms; track r.sa; let i = $index) {
+          <tr><td>{{ i + 1 }}</td><td>{{ r.sa }} SA</td><td>{{ r.date | date:'d MMM y':'UTC':'fr' }}</td><td class="case">{{ r.fait ? '✓' : '' }}</td></tr>
+        }</tbody>
+      </table>
+    </article>
+
+    <article class="ui-panel papier" [class.a5]="format === 'A5'">
+      <header class="entete" [class.compacte]="format === 'A5'">
         @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
         <div class="structure">
           <strong>{{ structure?.nom }}</strong>
@@ -77,7 +135,27 @@
       <!-- CPN -->
       <section>
         <h2>Consultations prénatales · {{ d.calendrier.cpnFaites }} faite(s) sur {{ d.calendrier.cpnAttendues }} attendue(s)</h2>
-        @if (!cpn.length) { <p class="vide">Aucune CPN.</p> } @else {
+        @if (!cpn.length) { <p class="vide">Aucune CPN.</p> } @else if (format === 'A5') {
+          <!-- En A5, une fiche par CPN : le tableau à 13 colonnes ne tient pas dans la largeur. -->
+          @for (c of cpn; track c.id) {
+            <div class="fiche-cpn">
+              <div class="fiche-tete"><b>CPN {{ c.numero }}</b> · {{ c.faiteLe | date:'dd/MM/yy' }} · {{ sa(c.ageGestationnel) }}@if (c.prochainRendezVous) { <span>RDV {{ c.prochainRendezVous | date:'dd/MM/yy' }}</span> }</div>
+              <dl>
+                <div><dt>Poids</dt><dd>{{ c.poids ?? '—' }}</dd></div>
+                <div><dt>TA</dt><dd [class.rouge]="(c.tensionSystolique ?? 0) >= 140 || (c.tensionDiastolique ?? 0) >= 90">{{ ta(c.tensionSystolique, c.tensionDiastolique) }}</dd></div>
+                <div><dt>Pouls · T°</dt><dd>{{ c.pouls ?? '—' }} · {{ c.temperature ?? '—' }}</dd></div>
+                <div><dt>HU</dt><dd [class.rouge]="c.hauteurUterine !== null && huAnormale(c.hauteurUterine, c.ageGestationnel)">{{ c.hauteurUterine ?? '—' }}</dd></div>
+                <div><dt>BCF</dt><dd [class.rouge]="c.bruitsCoeur !== null && (c.bruitsCoeur < 110 || c.bruitsCoeur > 160)">{{ c.bruitsCoeur ?? '—' }}</dd></div>
+                <div><dt>Hb</dt><dd [class.rouge]="c.hemoglobine !== null && c.hemoglobine < 11">{{ c.hemoglobine ?? '—' }}</dd></div>
+                <div class="large"><dt>Présentation</dt><dd>{{ libelle(ref?.presentations, c.presentation) }}</dd></div>
+                <div class="large"><dt>Urines · œdèmes</dt><dd>Prot. {{ c.proteinurie ? l.proteinuries[c.proteinurie] : '—' }} · Gluc. {{ c.glycosurie === null ? '—' : c.glycosurie ? '+' : '−' }} · œdèmes {{ oui(c.oedemes) }}</dd></div>
+              </dl>
+              <p><b>Plaintes :</b> {{ libelles(ref?.plaintes, c.plaintes) }}@if (c.plaintesDetail) { ({{ c.plaintesDetail }}) } · <b>Préventions :</b> {{ preventionsDe(c) }}</p>
+              @if (c.examens || c.observations) { <p class="obs">@if (c.examens) { Examens : {{ c.examens }}. }{{ c.observations ?? '' }} <small>{{ c.auteur }}</small></p> }
+            </div>
+          }
+          <app-courbes-grossesse [consultations]="cpn" />
+        } @else {
           <table>
             <thead><tr><th>Nº</th><th>Date · SA</th><th>Plaintes</th><th>Poids</th><th>TA</th><th>Pouls · T°</th><th>HU</th><th>BCF</th><th>Présentation</th><th>Œdèmes · urines</th><th>Hb</th><th>Préventions</th><th>RDV</th></tr></thead>
             <tbody>
