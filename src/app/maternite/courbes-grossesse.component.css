@@ -1,0 +1,40 @@
+:host { display: grid; gap: 1rem; }
+.courbe { margin: 0; max-width: 34rem; }
+.courbe svg { width: 100%; height: auto; display: block; }
+.courbe .zone { fill: #fbe4ee; }
+.courbe .grille { stroke: #e6ecea; stroke-width: .6; }
+.courbe .axe { fill: #6b7a76; font-size: 8px; text-anchor: middle; }
+.courbe .axe.fin { text-anchor: end; }
+.courbe .trace { fill: none; stroke: #8a2452; stroke-width: 1.6; stroke-linejoin: round; }
+.courbe .point { fill: #fff; stroke: #8a2452; stroke-width: 1.6; }
+.courbe figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: .3rem; color: var(--muted); font-size: .8rem; }
+.cle { display: inline-block; width: .9rem; height: .6rem; border-radius: 3px; }
+.cle.zone { background: #fbe4ee; }
+.cle.trace { height: 3px; background: #8a2452; }
+.courbes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
+.courbes .courbe { max-width: none; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 14px; }
+.courbe .titre { margin: 0 0 .3rem; color: inherit; font-weight: 700; font-size: .9rem; }
+.courbe .zone-bcf { fill: #e4effa; }
+.courbe .seuil { stroke: #b42318; stroke-width: 1.2; stroke-dasharray: 5 3; }
+.courbe .seuil-txt { fill: #b42318; font-size: 9px; }
+.courbe .seuil-txt.fin { text-anchor: end; }
+.courbe .terme-ligne { stroke: #d9a400; stroke-width: .8; stroke-dasharray: 2 2; }
+.courbe .mediane { fill: none; stroke: #d8a9c0; stroke-width: 1; stroke-dasharray: 3 3; }
+.courbe .axe.debut { text-anchor: start; }
+.courbe .axe.petit { font-size: 7px; }
+.courbe .axe.hu, .courbe .axe-titre.hu { fill: #8a2452; }
+.courbe .axe.bcf, .courbe .axe-titre.bcf { fill: #1f5f99; }
+.courbe .axe-titre { fill: #6b7a76; font-size: 9px; text-anchor: middle; }
+.courbe .trace-hu { fill: none; stroke: #8a2452; stroke-width: 1.8; stroke-linejoin: round; }
+.courbe .trace-bcf { fill: none; stroke: #1f5f99; stroke-width: 1.8; stroke-linejoin: round; stroke-dasharray: 4 2; }
+.courbe .point-hu { fill: #fff; stroke: #8a2452; stroke-width: 1.8; }
+.courbe .point-bcf { fill: #fff; stroke: #1f5f99; stroke-width: 1.8; }
+.courbe .anormal { fill: #b42318 !important; stroke: #b42318 !important; }
+.cle.hu { height: 3px; background: #8a2452; }
+.cle.bcf { height: 3px; background: #1f5f99; }
+.cle.zone-bcf { background: #e4effa; }
+.cle.seuil { height: 0; border-top: 2px dashed #b42318; }
+.cle.anormal { width: .6rem; height: .6rem; border-radius: 50%; background: #b42318; }
+.anomalies { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.anomalies li { display: flex; align-items: center; gap: .4rem; padding: .4rem .7rem; border-radius: 10px; background: #fff0e8; color: #9a3412; font-size: .88rem; font-weight: 600; }
+.anomalies mat-icon { flex: none; font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }

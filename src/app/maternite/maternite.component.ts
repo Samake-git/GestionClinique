@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../service/auth.service';
 import {
-  FicheGrossesse, libellesModes, libellesRisques, libellesStatuts, MaterniteService, ResumeGrossesse, sa, TableauMaternite,
+  FicheGrossesse, FichePf, libellesModes, libellesRisques, libellesStatuts, MaterniteService, messageErreur, Referentiels, RendezVousPf,
+  ResumeGrossesse, sa, TableauMaternite,
 } from '../service/maternite.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ModaleComponent } from '../shared/modale.component';
@@ -32,7 +34,7 @@ export class MaterniteComponent implements OnInit {
 
   tableau?: TableauMaternite;
   erreur = '';
-  onglet: 'enCours' | 'recentes' = 'enCours';
+  onglet: 'enCours' | 'recentes' | 'pf' = 'enCours';
   filtre: Filtre = 'toutes';
   recherche = '';
 
@@ -41,6 +43,10 @@ export class MaterniteComponent implements OnInit {
   erreurModale = '';
   patiente: PatientChoisi | null = null;
   fiche: FicheGrossesse = ficheVide();
+  readonly referentiels = toSignal(this.service.referentiels());
+  readonly aujourdhui = new Date().toISOString().slice(0, 10);
+  ouverturePf = false;
+  pf: FichePf = this.pfVide();
 
   get peutCreer(): boolean { return this.auth.hasPermission('MATERNITE.CREATE'); }
   get ficheValide(): boolean { return !!this.patiente && ficheValide(this.fiche); }
@@ -53,6 +59,11 @@ export class MaterniteComponent implements OnInit {
         || (this.filtre === 'risque' && g.alertes.some(a => a.niveau === 'DANGER'))
         || (this.filtre === 'terme' && this.joursAvantTerme(g) <= 14)
         || (this.filtre === 'manque' && !!g.prochainRendezVous && g.prochainRendezVous < (this.tableau?.jour ?? ''))));
+  }
+
+  get pfVisibles(): RendezVousPf[] {
+    const terme = this.recherche.trim().toLowerCase();
+    return (this.tableau?.pf ?? []).filter(r => !terme || `${r.patiente} ${r.numeroDossier ?? ''} ${r.telephone ?? ''}`.toLowerCase().includes(terme));
   }
 
   ngOnInit(): void { this.charger(); }
@@ -98,6 +109,43 @@ export class MaterniteComponent implements OnInit {
         this.erreurModale = e.status === 403 ? 'Votre compte ne permet pas d’ouvrir un suivi de grossesse.'
           : typeof e.error?.detail === 'string' ? e.error.detail : 'L’ouverture du suivi a échoué.';
       },
+    });
+  }
+
+  // ------------------------------------------------------------ Planification familiale
+
+  pfVide(): FichePf {
+    return {grossesseId: null, faiteLe: new Date().toISOString().slice(0, 10), type: 'PREMIERE', methode: 'INJECTABLE_3_MOIS', quantite: null,
+      poids: null, tensionSystolique: null, tensionDiastolique: null, prochainRendezVous: null, retraitPrevu: null, effetsSecondaires: null,
+      observations: null};
+  }
+
+  methodePf(ref: Referentiels) { return ref.methodesPf.find(m => m.code === this.pf.methode); }
+
+  /** Nouvelle consultation PF ; depuis la liste des rendez-vous, la patiente et sa méthode sont reprises. */
+  ouvrirPf(r?: RendezVousPf): void {
+    this.pf = this.pfVide();
+    this.patiente = null;
+    if (r) {
+      this.patiente = {id: r.patientId, nom: r.patiente, prenom: '', phone: r.telephone};
+      this.pf.type = 'RENOUVELLEMENT';
+      this.pf.methode = r.methode;
+    }
+    this.erreurModale = '';
+    this.ouverturePf = true;
+  }
+
+  fermerPf(): void { if (!this.occupe) this.ouverturePf = false; }
+
+  enregistrerPf(): void {
+    if (!this.patiente || this.occupe) return;
+    this.occupe = true;
+    this.erreurModale = '';
+    const p = this.pf;
+    this.service.consultationPf(this.patiente.id, {...p, effetsSecondaires: p.effetsSecondaires?.trim() || null,
+      observations: p.observations?.trim() || null}).subscribe({
+      next: () => { this.occupe = false; this.ouverturePf = false; this.onglet = 'pf'; this.charger(); },
+      error: e => { this.occupe = false; this.erreurModale = messageErreur(e, 'La consultation PF n’a pas pu être enregistrée.'); },
     });
   }
 }

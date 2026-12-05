@@ -48,18 +48,6 @@
 .bloc-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 
 /* Courbe de hauteur utérine */
-.courbe { margin: 0; max-width: 34rem; }
-.courbe svg { width: 100%; height: auto; display: block; }
-.courbe .zone { fill: #fbe4ee; }
-.courbe .grille { stroke: #e6ecea; stroke-width: .6; }
-.courbe .axe { fill: #6b7a76; font-size: 8px; text-anchor: middle; }
-.courbe .axe.fin { text-anchor: end; }
-.courbe .trace { fill: none; stroke: #8a2452; stroke-width: 1.6; stroke-linejoin: round; }
-.courbe .point { fill: #fff; stroke: #8a2452; stroke-width: 1.6; }
-.courbe figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: .3rem; color: var(--muted); font-size: .8rem; }
-.cle { display: inline-block; width: .9rem; height: .6rem; border-radius: 3px; }
-.cle.zone { background: #fbe4ee; }
-.cle.trace { height: 3px; background: #8a2452; }
 
 /* Tableau des CPN */
 .tableau { overflow: auto; }
@@ -139,3 +127,43 @@
   .entete, .bloc { box-shadow: none; border: 0; }
   .tableau tr { break-inside: avoid; }
 }
+
+/* ---------- Maternité complète : calendrier, courbes, bilans */
+.calendrier { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.calendrier > div { display: grid; gap: .15rem; padding: .6rem .8rem; border-radius: 12px; background: #fdf2f6; }
+.calendrier > div span { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; }
+.calendrier > div strong { color: #5b1638; }
+.calendrier > div small { color: var(--muted); font-weight: 400; }
+.calendrier > div.alerte { background: #fff0e8; }
+.calendrier > div.alerte strong { color: #b42318; }
+.note-cal { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .82rem; }
+.tableau td.texte { white-space: normal; min-width: 8rem; }
+.tableau tr.ligne-danger td { background: #fff4f2; }
+.bilans { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .6rem; }
+.bilan { display: grid; gap: .2rem; align-content: start; padding: .6rem .75rem; border: 1px solid var(--line); border-left: 4px solid #c9d3d0; border-radius: 12px; }
+.bilan header { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.bilan small { color: var(--muted); }
+.bilan p { margin: .1rem 0; font-size: .88rem; }
+.bilan .lien { justify-self: start; min-height: 0; padding: .1rem .4rem; font-size: .8rem; }
+.bilan[data-etat=NORMAL], .bilan[data-etat=NEGATIF] { border-left-color: #1d6b49; }
+.bilan[data-etat=POSITIF], .bilan[data-etat=ANORMAL] { border-left-color: #b42318; }
+.bilan[data-etat=EN_ATTENTE] { border-left-color: #d9a400; }
+.bilan[data-etat=MANQUANT] { border-left-color: #c2410c; background: #fffaf7; }
+.actions-ligne { display: inline-flex; align-items: center; gap: .5rem; }
+.enfant header .modifier-enfant { margin-left: auto; }
+.suites .jour { width: 4.2rem; height: 3.4rem; text-align: center; font-size: .8rem; line-height: 1.1; }
+.suites .jour small { display: block; color: #8a5670; font-weight: 400; }
+.suites .ui-icone { vertical-align: middle; }
+.etiquette-bloc { display: inline-block; margin-right: .3rem; padding: 0 .4rem; border-radius: 6px; background: #f1f2f2; color: #3c4744; font-size: .75rem; font-weight: 700; }
+.antecedents { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; }
+.antecedents h3 { margin: 0 0 .2rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.antecedents ul { margin: 0; padding-left: 1.1rem; }
+.choix-danger { color: #b42318; }
+.desactive { opacity: .55; }
+.alerte-douce { color: #8a4b00 !important; }
+.en-ligne { display: inline-flex !important; align-items: center; gap: .4rem; }
+.mesures .large-2 { grid-column: span 2; }
+.sous-titre { margin: 0; font-weight: 600; font-size: .85rem; }
+.conseils { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.pastille-choix { min-height: 0; padding: .2rem .7rem; border-radius: 99px; }
+.pastille-choix.actif { background: #8a2452; color: #fff; border-color: #8a2452; }

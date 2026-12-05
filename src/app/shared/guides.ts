@@ -221,14 +221,20 @@ export const GUIDES: Record<string, Guide> = {
 
   maternite: {
     titre: 'Suivre une grossesse', icone: 'pregnant_woman',
-    resume: 'Consultations prénatales, accouchement, nouveau-né et suites de couches dans un seul dossier.',
+    resume: 'CPN, bilans, PTME, accouchement (recommandations OMS), suites de couches des 6 premières heures, CPoN et planification '
+      + 'familiale dans un seul dossier, imprimable en carnet complet.',
     etapes: [
-      {titre: 'Ouvrez une grossesse', texte: '« Nouvelle grossesse » à partir de la date des dernières règles : le terme est calculé.'},
-      {titre: 'Enregistrez chaque CPN', texte: 'Tension, hauteur utérine, bruits du cœur fœtal, TPI, examens.'},
-      {titre: 'Déclarez l’accouchement', texte: 'Mode, Apgar, poids. Le nouveau-né peut recevoir son propre dossier.'},
-      {titre: 'Assurez les suites de couches', texte: 'Consultations postnatales et surveillance.'},
+      {titre: 'Ouvrez une grossesse', texte: '« Nouvelle grossesse » : DDR ou terme échographique, antécédents cochés par grand type, dernier accouchement (l’IIG se calcule), VAT déjà reçues.'},
+      {titre: 'Enregistrez chaque CPN', texte: 'Plaintes, constantes, hauteur utérine, BCF, présentation (céphalique ou siège et leurs variétés), TPI dès 13 SA, VAT 1 à 5, conseils donnés. Le crayon permet de corriger une CPN.'},
+      {titre: 'Saisissez les bilans', texte: 'Onglet « Bilans » : groupe-rhésus, NFS, VIH, syphilis, AgHBs, échographies… Les bilans essentiels manquants sont signalés.'},
+      {titre: 'Surveillez les deux courbes', texte: 'BCF + hauteur utérine par CPN, et hauteur utérine selon les SA : les points anormaux sont en rouge et expliqués.'},
+      {titre: 'Déclarez l’accouchement', texte: 'Travail, partogramme, naissance, GATPA, pertes, complications et soins essentiels du nouveau-né.'},
+      {titre: 'Suites de couches puis CPoN', texte: 'Surveillance pendant les 6 heures qui suivent l’accouchement, puis CPoN 1 (avant J3), CPoN 2 (J7 à J14) et 6 semaines.'},
+      {titre: 'PTME et PF', texte: 'Le suivi PTME s’ouvre dès un VIH positif. La PF calcule le prochain rendez-vous et liste les femmes en retard.'},
     ],
-    automatique: ['Alertes : terme dépassé, hypertension, BCF anormal, anémie, RDV manqué, hémorragie, petit poids.'],
+    automatique: ['Alertes : HU > 35 cm, HU < 19 cm à terme, BCF hors 110–160, TPI dose 1 non donnée à 15 SA, VAT en retard, IIG < 2 ans, '
+      + 'siège ou transverse en fin de grossesse, plaintes de danger, CPN en retard sur le calendrier OMS (sans rien bloquer), hémorragie, '
+      + 'GATPA incomplète, hypothermie du nouveau-né, CPoN à faire.'],
   },
 
   reeducation: {

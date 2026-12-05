@@ -1,0 +1,257 @@
+<main class="ui-page carnet-page">
+  @if (erreur) {
+    <p class="ui-alerte" role="alert">{{ erreur }}</p>
+    <a class="ui-button" routerLink="/maternite">Retour à la maternité</a>
+  } @else if (!dossier) {
+    <p role="status">Chargement du carnet…</p>
+  } @else {
+    @let d = dossier;
+    <nav class="actions no-print" aria-label="Actions du carnet">
+      <a class="ui-button" [routerLink]="['/maternite/grossesses', d.id]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour au dossier</a>
+      <label class="ui-choix"><input type="checkbox" [(ngModel)]="avecPtme"> Inclure le suivi PTME (statut VIH confidentiel)</label>
+      <button class="ui-button primary" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer le carnet</button>
+    </nav>
+
+    <article class="ui-panel papier">
+      <header class="entete">
+        @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
+        <div class="structure">
+          <strong>{{ structure?.nom }}</strong>
+          <span>Service de maternité</span>
+          <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
+        </div>
+        <div class="titre">
+          <h1>Carnet de santé de la mère et de l’enfant</h1>
+          <small>Édité le {{ imprimeLe | date:'d MMMM y à HH:mm':'':'fr' }}</small>
+        </div>
+      </header>
+
+      <!-- Identité -->
+      <section>
+        <h2>Identité de la mère</h2>
+        <dl class="grille">
+          <div><dt>Nom et prénom</dt><dd>{{ d.patiente }}</dd></div>
+          <div><dt>Nº de dossier</dt><dd>{{ d.numeroDossier ?? '—' }}</dd></div>
+          <div><dt>Date de naissance</dt><dd>{{ d.dateNaissance ? (d.dateNaissance | date:'d MMM y':'':'fr') : '—' }}@if (d.age !== null) { <small>({{ d.age }} ans)</small> }</dd></div>
+          <div><dt>Téléphone</dt><dd>{{ d.telephone ?? '—' }}</dd></div>
+          <div><dt>Adresse</dt><dd>{{ d.adresse ?? '—' }}</dd></div>
+          <div><dt>Personne à prévenir</dt><dd>{{ d.contactUrgence ?? '—' }}</dd></div>
+          <div><dt>Groupe sanguin</dt><dd class="sang">{{ d.groupeSanguin ?? '—' }}</dd></div>
+          <div><dt>Taille</dt><dd>{{ d.tailleMere !== null ? d.tailleMere + ' cm' : '—' }}</dd></div>
+        </dl>
+      </section>
+
+      <!-- Grossesse et antécédents -->
+      <section>
+        <h2>Grossesse actuelle</h2>
+        <dl class="grille">
+          <div><dt>Statut</dt><dd>{{ l.statuts[d.statut] }}@if (d.finLe) { <small>le {{ d.finLe | date:'d MMM y':'':'fr' }}</small> }</dd></div>
+          <div><dt>Dernières règles</dt><dd>{{ d.ddr ? (d.ddr | date:'d MMM y':'':'fr') : 'Datation échographique' }}</dd></div>
+          <div><dt>Terme prévu</dt><dd>{{ d.termePrevu | date:'d MMM y':'':'fr' }}</dd></div>
+          <div><dt>Âge gestationnel</dt><dd>{{ sa(d.ageGestationnel) }}</dd></div>
+          <div><dt>Gestité · parité</dt><dd>G{{ d.gestite }} P{{ d.parite }}</dd></div>
+          <div><dt>Enfants vivants</dt><dd>{{ d.enfantsVivants }}</dd></div>
+          <div><dt>Avortements · césariennes</dt><dd>{{ d.avortements }} · {{ d.cesariennes }}</dd></div>
+          <div><dt>Dernier accouchement · IIG</dt><dd>{{ d.dernierAccouchement ? (d.dernierAccouchement | date:'MMM y':'':'fr') : '—' }}@if (d.intervalleMois !== null) { · <span [class.rouge]="d.intervalleMois < 24">{{ d.intervalleMois }} mois</span> }</dd></div>
+          <div><dt>VAT avant la grossesse</dt><dd>{{ d.vatAnterieures ?? '—' }}</dd></div>
+        </dl>
+        @if (d.risques.length) {
+          <p class="ligne"><b>Facteurs de risque :</b> @for (r of d.risques; track r; let last = $last) { <span class="rouge">{{ l.risques[r] }}</span>{{ last ? '' : ', ' }} }</p>
+        }
+        <h3>Antécédents</h3>
+        @if (antecedentsGroupes.length) {
+          <dl class="grille">
+            @for (g of antecedentsGroupes; track g.nom) { <div><dt>{{ g.nom }}</dt><dd>{{ g.libelles.join(', ') }}</dd></div> }
+          </dl>
+        } @else { <p class="vide">Aucun antécédent coché.</p> }
+        @if (d.antecedents) { <p class="ligne"><b>Précisions :</b> {{ d.antecedents }}</p> }
+      </section>
+
+      @if (d.alertes.length) {
+        <section>
+          <h2>Points d’attention</h2>
+          <ul class="alertes">@for (a of d.alertes; track $index) { <li [attr.data-niveau]="a.niveau">{{ a.texte }}</li> }</ul>
+        </section>
+      }
+
+      <!-- CPN -->
+      <section>
+        <h2>Consultations prénatales · {{ d.calendrier.cpnFaites }} faite(s) sur {{ d.calendrier.cpnAttendues }} attendue(s)</h2>
+        @if (!cpn.length) { <p class="vide">Aucune CPN.</p> } @else {
+          <table>
+            <thead><tr><th>Nº</th><th>Date · SA</th><th>Plaintes</th><th>Poids</th><th>TA</th><th>Pouls · T°</th><th>HU</th><th>BCF</th><th>Présentation</th><th>Œdèmes · urines</th><th>Hb</th><th>Préventions</th><th>RDV</th></tr></thead>
+            <tbody>
+              @for (c of cpn; track c.id) {
+                <tr>
+                  <td>{{ c.numero }}</td>
+                  <td>{{ c.faiteLe | date:'dd/MM/yy' }}<small>{{ sa(c.ageGestationnel) }}</small></td>
+                  <td>{{ libelles(ref?.plaintes, c.plaintes) }}@if (c.plaintesDetail) { <small>{{ c.plaintesDetail }}</small> }</td>
+                  <td>{{ c.poids ?? '—' }}</td>
+                  <td [class.rouge]="(c.tensionSystolique ?? 0) >= 140 || (c.tensionDiastolique ?? 0) >= 90">{{ ta(c.tensionSystolique, c.tensionDiastolique) }}</td>
+                  <td>{{ c.pouls ?? '—' }} · {{ c.temperature ?? '—' }}</td>
+                  <td [class.rouge]="c.hauteurUterine !== null && huAnormale(c.hauteurUterine, c.ageGestationnel)">{{ c.hauteurUterine ?? '—' }}</td>
+                  <td [class.rouge]="c.bruitsCoeur !== null && (c.bruitsCoeur < 110 || c.bruitsCoeur > 160)">{{ c.bruitsCoeur ?? '—' }}@if (c.mouvementsActifs !== null) { <small>MAF {{ c.mouvementsActifs ? '+' : '−' }}</small> }</td>
+                  <td>{{ libelle(ref?.presentations, c.presentation) }}</td>
+                  <td>{{ oui(c.oedemes) }}<small>Prot. {{ c.proteinurie ? l.proteinuries[c.proteinurie] : '—' }} · Gluc. {{ c.glycosurie === null ? '—' : c.glycosurie ? '+' : '−' }}</small></td>
+                  <td [class.rouge]="c.hemoglobine !== null && c.hemoglobine < 11">{{ c.hemoglobine ?? '—' }}</td>
+                  <td>{{ preventionsDe(c) }}</td>
+                  <td>{{ c.prochainRendezVous ? (c.prochainRendezVous | date:'dd/MM/yy') : '—' }}</td>
+                </tr>
+                @if (c.examens || c.observations) {
+                  <tr class="note"><td></td><td colspan="12">@if (c.examens) { Examens : {{ c.examens }}. }@if (c.observations) { {{ c.observations }} }<small>{{ c.auteur }}</small></td></tr>
+                }
+              }
+            </tbody>
+          </table>
+          <app-courbes-grossesse [consultations]="cpn" />
+        }
+      </section>
+
+      <section class="deux">
+        <div>
+          <h2>Vaccination et préventions</h2>
+          @if (preventions.length) {
+            <table><thead><tr><th>Date</th><th>Âge</th><th>Prévention</th></tr></thead>
+              <tbody>@for (p of preventions; track $index) { <tr><td>{{ p.date | date:'dd/MM/yy' }}</td><td>{{ sa(p.sa) }}</td><td>{{ p.quoi }}</td></tr> }</tbody></table>
+          } @else { <p class="vide">Aucune dose de TPI ni de VAT enregistrée.</p> }
+        </div>
+        <div>
+          <h2>Conseils donnés</h2>
+          @if (conseils.length) {
+            <ul class="coches">@for (c of conseils; track c.libelle) { <li>{{ c.libelle }} <small>({{ c.date | date:'dd/MM/yy' }})</small></li> }</ul>
+          } @else { <p class="vide">Aucun conseil enregistré.</p> }
+        </div>
+      </section>
+
+      <!-- Bilans -->
+      <section>
+        <h2>Bilan prénatal</h2>
+        @if (d.examens.length) {
+          <table><thead><tr><th>Date</th><th>Examen</th><th>Résultat</th><th>Interprétation</th><th>Commentaire</th></tr></thead>
+            <tbody>@for (e of d.examens; track e.id) {
+              @if (avecPtme || e.code !== 'VIH') {
+                <tr><td>{{ e.faitLe | date:'dd/MM/yy' }}</td><td>{{ e.libelle }}</td><td><b>{{ e.resultat ?? '—' }}</b></td>
+                  <td [class.rouge]="e.interpretation === 'ANORMAL'">{{ l.interpretations[e.interpretation] }}</td><td>{{ e.commentaire ?? '' }}</td></tr>
+              }
+            }</tbody></table>
+        } @else { <p class="vide">Aucun résultat saisi.</p> }
+        @if (d.calendrier.bilansManquants.length) { <p class="ligne"><b>Bilans essentiels manquants :</b> {{ d.calendrier.bilansManquants.join(', ') }}</p> }
+      </section>
+
+      @if (avecPtme) { @if (d.ptme; as p) {
+        <section>
+          <h2>PTME</h2>
+          <dl class="grille">
+            <div><dt>Statut VIH</dt><dd>{{ libelle(ref?.statutsVih, p.statut) }}</dd></div>
+            <div><dt>Dépistage</dt><dd>{{ p.dateDepistage ? (p.dateDepistage | date:'dd/MM/yy') : '—' }} · conseil {{ oui(p.conseilPreTest) }} · annoncé {{ oui(p.resultatAnnonce) }}</dd></div>
+            <div><dt>Partenaire</dt><dd>{{ p.partenaire ? l.resultats[p.partenaire] : '—' }}</dd></div>
+            <div><dt>ARV</dt><dd>{{ oui(p.sousArv) }}@if (p.schemaArv) { · {{ p.schemaArv }} }@if (p.debutArv) { <small>depuis le {{ p.debutArv | date:'dd/MM/yy' }}</small> }</dd></div>
+            <div><dt>Observance · charge virale</dt><dd>{{ p.observance ? l.observances[p.observance] : '—' }} · {{ p.chargeVirale ?? '—' }}</dd></div>
+            <div><dt>Enfant</dt><dd>{{ p.prophylaxieEnfant ?? '—' }} · cotrimoxazole {{ oui(p.cotrimoxazoleEnfant) }}</dd></div>
+            <div><dt>Alimentation</dt><dd>{{ p.alimentation ? l.alimentations[p.alimentation] : '—' }}</dd></div>
+            <div><dt>PCR · sérologie 18 mois</dt><dd>{{ p.pcrEnfant ? l.resultats[p.pcrEnfant] : '—' }} · {{ p.serologie18Mois ? l.resultats[p.serologie18Mois] : '—' }}</dd></div>
+          </dl>
+        </section>
+      } }
+
+      <!-- Accouchement -->
+      @if (d.accouchement; as a) {
+        <section class="saut">
+          <h2>Accouchement du {{ a.survenuLe | date:'d MMMM y à HH:mm':'UTC':'fr' }} · {{ l.modes[a.mode] }} à {{ sa(a.ageGestationnel) }}</h2>
+          <dl class="grille">
+            <div><dt>Début du travail</dt><dd>{{ a.debutTravail ? (a.debutTravail | date:'dd/MM HH:mm':'UTC') : '—' }}</dd></div>
+            <div><dt>Rupture des membranes</dt><dd>{{ a.ruptureMembranes ? (a.ruptureMembranes | date:'dd/MM HH:mm':'UTC') : '—' }}</dd></div>
+            <div><dt>Liquide</dt><dd>{{ a.liquide ? l.liquides[a.liquide] : '—' }}</dd></div>
+            <div><dt>Dilatation à l’admission</dt><dd>{{ a.dilatationAdmission !== null ? a.dilatationAdmission + ' cm' : '—' }}</dd></div>
+            <div><dt>Partogramme</dt><dd>{{ oui(a.partogramme) }}</dd></div>
+            <div><dt>Durée travail · expulsion</dt><dd>{{ duree(a.dureeTravail) }} · {{ duree(a.dureeExpulsion) }}</dd></div>
+            <div><dt>Présentation</dt><dd>{{ libelle(ref?.presentations, a.presentation) }}</dd></div>
+            @if (a.mode === 'CESARIENNE') {
+              <div><dt>Indication · anesthésie</dt><dd>{{ a.indicationCesarienne ?? '—' }} · {{ a.anesthesie ? l.anesthesies[a.anesthesie] : '—' }}</dd></div>
+            } @else {
+              <div><dt>Périnée</dt><dd>{{ a.perinee ? l.perinees[a.perinee] : '—' }}@if (a.dechirureDegre) { · {{ a.dechirureDegre }}e degré }@if (a.suture) { · suturé }</dd></div>
+            }
+            <div><dt>GATPA</dt><dd>{{ a.mode === 'CESARIENNE' ? 'Non concernée' : a.gatpa ? 'Complète' : 'Incomplète' }}<small>{{ a.uterotonique ? l.uterotoniques[a.uterotonique] : '' }}</small></dd></div>
+            <div><dt>Délivrance · placenta</dt><dd>{{ a.delivrance ? l.delivrances[a.delivrance] : '—' }} · {{ a.placentaComplet === false ? 'incomplet' : a.placentaComplet ? 'complet' : '—' }}</dd></div>
+            <div><dt>Clampage tardif · révision</dt><dd>{{ oui(a.clampageTardif) }} · {{ oui(a.revisionUterine) }}</dd></div>
+            <div><dt>Perte sanguine</dt><dd [class.rouge]="(a.perteSanguine ?? 0) >= (a.mode === 'CESARIENNE' ? 1000 : 500)">{{ a.perteSanguine !== null ? a.perteSanguine + ' mL' : '—' }}</dd></div>
+            <div><dt>Traitements</dt><dd>MgSO4 {{ oui(a.sulfateMagnesium) }} · ATB {{ oui(a.antibiotiques) }} · transfusion {{ oui(a.transfusion) }}</dd></div>
+            <div><dt>État de la mère</dt><dd>{{ l.etatsMere[a.etatMere] }}</dd></div>
+            <div><dt>Accoucheur</dt><dd>{{ a.accoucheur ?? '—' }}@if (a.qualification) { <small>{{ l.qualifications[a.qualification] }}</small> }</dd></div>
+          </dl>
+          @if (a.complicationsCochees.length || a.complications) {
+            <p class="ligne"><b>Complications :</b> <span class="rouge">{{ libelles(ref?.complications, a.complicationsCochees) }}</span>@if (a.complications) { — {{ a.complications }} }</p>
+          }
+          <h3>{{ a.enfants.length > 1 ? 'Nouveau-nés' : 'Nouveau-né' }}</h3>
+          <table>
+            <thead><tr><th>Enfant</th><th>Issue</th><th>Poids</th><th>Taille · PC</th><th>T°</th><th>Apgar</th><th>Soins essentiels</th><th>Vaccins</th><th>Observations</th></tr></thead>
+            <tbody>
+              @for (e of a.enfants; track e.id) {
+                <tr>
+                  <td>{{ e.patient ?? l.sexes[e.sexe] }}<small>{{ l.sexes[e.sexe] }}@if (e.numeroDossier) { · {{ e.numeroDossier }} }</small></td>
+                  <td>{{ l.issues[e.issue] }}</td>
+                  <td [class.rouge]="(e.poids ?? 9999) < 2500">{{ e.poids !== null ? e.poids + ' g' : '—' }}</td>
+                  <td>{{ e.taille ?? '—' }} · {{ e.perimetreCranien ?? '—' }}</td>
+                  <td [class.rouge]="e.temperature !== null && e.temperature < 36.5">{{ e.temperature ?? '—' }}</td>
+                  <td [class.rouge]="(e.apgar5 ?? 10) < 7">{{ e.apgar1 ?? '—' }}/{{ e.apgar5 ?? '—' }}/{{ e.apgar10 ?? '—' }}</td>
+                  <td>@if (e.sechage) { Séchage · }@if (e.peauAPeau) { Peau à peau · }@if (e.allaitementPrecoce) { Sein &lt; 1 h · }@if (e.soinsCordon) { Cordon · }@if (e.soinsYeux) { Yeux · }@if (e.vitamineK) { Vit. K }@if (e.reanimation) { · <b>Réanimé</b> }@if (e.refere) { · <b>Référé</b> }</td>
+                  <td>@if (e.bcg) { BCG }@if (e.polio0) { · Polio 0 }@if (e.hepatiteB0) { · Hép. B 0 }@if (avecPtme && e.prophylaxieArv) { · ARV }</td>
+                  <td>@if (e.malformation) { <span class="rouge">{{ e.malformation }}</span> }{{ e.observations ?? '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <h2>Suites de couches immédiates (6 heures)</h2>
+          @if (d.surveillances.length) {
+            <table><thead><tr><th>Heure</th><th>Après</th><th>TA</th><th>Pouls</th><th>T°</th><th>Globe</th><th>Saignement</th><th>Miction</th><th>Tétée</th><th>Observations</th></tr></thead>
+              <tbody>@for (s of d.surveillances; track s.id) {
+                <tr [class.ligne-rouge]="s.danger"><td>{{ s.faiteLe | date:'HH:mm':'UTC' }}</td><td>H+{{ duree(s.minutesApres) }}</td><td>{{ ta(s.tensionSystolique, s.tensionDiastolique) }}</td>
+                  <td>{{ s.pouls ?? '—' }}</td><td>{{ s.temperature ?? '—' }}</td><td>{{ s.globe ? l.globes[s.globe] : '—' }}</td><td>{{ s.saignement ? l.saignements[s.saignement] : '—' }}</td>
+                  <td>{{ oui(s.miction) }}</td><td>{{ oui(s.teteeEnfant) }}</td><td>{{ s.etatEnfant ?? '' }} {{ s.observations ?? '' }}</td></tr>
+              }</tbody></table>
+          } @else { <p class="vide">Aucune surveillance enregistrée.</p> }
+        </section>
+
+        <section>
+          <h2>Consultations postnatales (CPoN)</h2>
+          @if (d.suites.length) {
+            <table><thead><tr><th>CPoN</th><th>Date</th><th>Mère</th><th>Enfant</th><th>PF · RDV</th></tr></thead>
+              <tbody>@for (s of d.suites; track s.id) {
+                <tr>
+                  <td>CPoN {{ s.numero }}<small>J{{ s.joursApres }}</small></td>
+                  <td>{{ s.faiteLe | date:'dd/MM/yy' }}</td>
+                  <td>TA {{ ta(s.tensionSystolique, s.tensionDiastolique) }} · T° {{ s.temperature ?? '—' }} · Hb {{ s.hemoglobine ?? '—' }}
+                    <small>Involution {{ s.involutionNormale === false ? 'anormale' : s.involutionNormale ? 'normale' : '—' }} · lochies {{ s.lochies ? l.lochies[s.lochies] : '—' }} · seins {{ s.seins ? l.seins[s.seins] : '—' }}@if (s.cicatrice && s.cicatrice !== 'NON_CONCERNEE') { · cicatrice {{ l.cicatrices[s.cicatrice] }} } · allaitement {{ s.allaitement ? l.allaitements[s.allaitement] : '—' }}@if (s.signesDepression) { · <b class="rouge">dépression</b> } · fer {{ oui(s.ferDonne) }} · vit. A {{ oui(s.vitamineA) }}</small></td>
+                  <td>{{ s.poidsEnfant !== null ? s.poidsEnfant + ' g' : '—' }} · T° {{ s.temperatureEnfant ?? '—' }}
+                    <small>Cordon {{ s.cordon ? l.cordons[s.cordon] : '—' }} · ictère {{ oui(s.ictere) }} · vaccins à jour {{ oui(s.vaccinsEnfantAJour) }}@if (s.etatEnfant) { · {{ s.etatEnfant }} }</small></td>
+                  <td>{{ libelle(ref?.methodesPf, s.methodePf) }}@if (s.prochainRendezVous) { <small>RDV {{ s.prochainRendezVous | date:'dd/MM/yy' }}</small> }</td>
+                </tr>
+              }</tbody></table>
+          } @else { <p class="vide">Aucune CPoN enregistrée. Repères : avant J3, entre J7 et J14, à 6 semaines.</p> }
+        </section>
+      }
+
+      <section>
+        <h2>Planification familiale</h2>
+        @if (d.planification.length) {
+          <table><thead><tr><th>Date</th><th>Type</th><th>Méthode</th><th>Prochain RDV</th><th>Retrait prévu</th><th>Observations</th></tr></thead>
+            <tbody>@for (p of d.planification; track p.id) {
+              @if (!p.annuleLe) {
+                <tr><td>{{ p.faiteLe | date:'dd/MM/yy' }}</td><td>{{ libelle(ref?.typesPf, p.type) }}</td><td><b>{{ libelle(ref?.methodesPf, p.methode) }}</b>@if (p.quantite) { × {{ p.quantite }} }</td>
+                  <td>{{ p.prochainRendezVous ? (p.prochainRendezVous | date:'dd/MM/yy') : '—' }}</td><td>{{ p.retraitPrevu ? (p.retraitPrevu | date:'dd/MM/yy') : '—' }}</td>
+                  <td>{{ p.effetsSecondaires ?? '' }} {{ p.observations ?? '' }}</td></tr>
+              }
+            }</tbody></table>
+        } @else { <p class="vide">Aucune consultation de planification familiale.</p> }
+      </section>
+
+      <footer class="pied">
+        <span>Suivi ouvert le {{ d.ouverteLe | date:'d MMMM y':'UTC':'fr' }}</span>
+        <span>Signature et cachet</span>
+      </footer>
+    </article>
+  }
+</main>
