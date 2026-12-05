@@ -5,7 +5,8 @@
       <button class="ui-button primary" type="button" (click)="ouvrirReception()">
         <mat-icon aria-hidden="true">inventory_2</mat-icon> Réceptionner un lot</button>
     }
-  </header>
+    <app-guide cle="pharmacie" />
+      </header>
 
   <nav class="onglets" aria-label="Espace pharmacie">
     <button type="button" [attr.aria-pressed]="onglet === 'delivrance'" [disabled]="occupe" (click)="changerOnglet('delivrance')">
@@ -202,19 +203,23 @@
   @if (ligne; as selection) {
     <form id="form-delivrance" class="ui-grille" (ngSubmit)="delivrer()" #remiseForm="ngForm">
       <label class="ui-field large">Lot et présentation
-        <select name="lot" [(ngModel)]="lotId" required>
+        <select name="lot" [(ngModel)]="lotId" (ngModelChange)="lotChoisi()" required>
           <option [ngValue]="null">Sélectionner un lot</option>
           @for (lot of lots; track lot.id) {
             <option [ngValue]="lot.id">{{ lot.presentation }} · lot {{ lot.numeroLot }} · stock {{ lot.disponible }} · expire le {{ lot.peremption | date:'dd/MM/yyyy' }}</option>
           }
         </select>
       </label>
-      @if (!lots.length && !occupe) { <p class="ui-alerte large">Aucun lot utilisable sur cette page.</p> }
+      @if (!lots.length && !occupe) { <p class="ui-alerte large">Aucun lot utilisable : le médicament est en rupture ou périmé. Le patient peut l’acheter à l’extérieur.</p> }
       @if (pageLots > 0 || suiteLots) {
         <div class="large pages-lots">
           <button class="ui-button" type="button" [disabled]="occupe || pageLots === 0" (click)="chargerLotsPourRemise(pageLots - 1)">Lots précédents</button>
           <button class="ui-button" type="button" [disabled]="occupe || !suiteLots" (click)="chargerLotsPourRemise(pageLots + 1)">Lots suivants</button>
         </div>
+      }
+      @if (selection.quantitePrescrite) {
+        <p class="ui-info large"><span>Le médecin a prescrit <strong>{{ selection.quantitePrescrite }}</strong>.
+          Les quantités ci-dessous se comptent en {{ (lots.length ? lots[0].presentation : 'unités') | lowercase }}.</span></p>
       }
       <label class="ui-field">Quantité prescrite au total
         <input name="autorisee" type="number" [(ngModel)]="autorisee" [readonly]="selection.autorisee !== null" min="1" max="100000" required></label>

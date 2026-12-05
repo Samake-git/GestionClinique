@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ModaleComponent } from '../shared/modale.component';
+import { GuideComponent } from '../shared/guide.component';
 
 interface Structure {
   version: number;
@@ -24,7 +25,7 @@ interface Structure {
 /** Identité officielle de la structure : elle figure en tête des ordonnances, reçus et comptes rendus. */
 @Component({
   standalone: true,
-  imports: [FormsModule, MatIconModule, RouterLink, ModaleComponent],
+  imports: [GuideComponent, FormsModule, MatIconModule, RouterLink, ModaleComponent],
   template: `
     <main class="ui-page">
       <header class="ui-heading">
@@ -33,6 +34,7 @@ interface Structure {
         @if (structure) {
           <button type="button" class="ui-button primary" (click)="ouvrir()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier les coordonnées</button>
         }
+        <app-guide cle="structure" />
       </header>
 
       @if (message) { <p class="ui-info" role="status">{{ message }}</p> }

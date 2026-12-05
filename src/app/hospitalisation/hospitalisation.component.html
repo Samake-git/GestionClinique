@@ -9,7 +9,8 @@
       <button class="ui-button primary" type="button" (click)="ouvrirUnite()">
         <mat-icon aria-hidden="true">add_business</mat-icon> Nouveau service</button>
     }
-  </header>
+    <app-guide cle="hospitalisation" />
+      </header>
 
   <nav class="ui-onglets onglets" aria-label="Espace hospitalisation">
     <button type="button" [class.actif]="onglet === 'plan'" [attr.aria-pressed]="onglet === 'plan'" (click)="changerOnglet('plan')">

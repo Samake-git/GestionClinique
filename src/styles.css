@@ -33,6 +33,10 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 .ui-field input[type=file] { font-weight: 400; }
 .ui-page { max-width: 1440px; margin-inline: auto; }
 .ui-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin: 0 0 1.5rem; }
+/* Le titre prend la place libre : boutons d’action et « Guide » restent groupés à droite. */
+.ui-heading > div:first-child { flex: 1 1 20rem; }
+/* Guide ouvert sur grand écran : la page se décale au lieu d’être recouverte. */
+@media (min-width: 1280px) { body.guide-ouvert .ui-page { margin-right: 27rem; } }
 .ui-heading h1 { margin: 0 0 .45rem; font: 700 clamp(1.85rem, 3.2vw, 2.6rem)/1.08 var(--title-font); letter-spacing: -.045em; }
 .ui-heading p, .muted { color: var(--muted); }
 .ui-heading p { margin: 0; }
@@ -165,3 +169,4 @@ app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
 .ui-jalon { position: absolute; left: -1.38rem; top: 1.2rem; width: .95rem; height: .95rem; border-radius: 50%; background: #fff;
   border: 3px solid var(--accent); box-shadow: 0 0 0 4px var(--canvas); }
 .ui-jalon[data-rang=SECONDAIRE] { border-color: #8aa7a2; }
+.facultatif { color: var(--muted); font-weight: 500; font-size: .85em; }

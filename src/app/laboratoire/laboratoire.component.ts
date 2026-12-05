@@ -18,10 +18,11 @@ import {
 import { TypeAnalyseService } from '../service/type-analyse.service';
 import { AppareilDisponible, etatsControle, QualiteLaboService } from '../service/qualite-labo.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent,
+  imports: [GuideComponent, CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent,
     PrescriptionLaboComponent, OrganisationLaboComponent],
   templateUrl: './laboratoire.component.html',
   styleUrl: './laboratoire.component.css',

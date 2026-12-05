@@ -11,7 +11,8 @@
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer la facture
       </button>
     </div>
-  </header>
+    <app-guide cle="caisse" />
+      </header>
 
   <p *ngIf="chargement && !dossier" class="notice" role="status">{{ numero === null ? 'Chargement des visites…' : 'Chargement de la facture…' }}</p>
   <div *ngIf="erreur" class="notice notice-error">

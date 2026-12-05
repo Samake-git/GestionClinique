@@ -10,7 +10,8 @@
         <button class="ui-button primary" type="button" (click)="modifier()">
           <mat-icon aria-hidden="true">{{ derniere ? 'edit_note' : 'add' }}</mat-icon> {{ derniere ? 'Corriger la fiche' : 'Saisir le triage' }}</button>
       }
-    </header>
+      <app-guide cle="triage" />
+      </header>
   }
 
   @if (chargement) { <p role="status">Chargement du triage…</p> }

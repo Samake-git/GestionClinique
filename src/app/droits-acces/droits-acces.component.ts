@@ -9,6 +9,7 @@ import { Utilisateurs } from '../interfaces/personnels.model';
 import { UserService } from '../service/user.service';
 import { PermissionPickerComponent } from '../shared/permission-picker.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 const libellesRoles: Record<string, string> = {
   ADMIN: 'Administration',
@@ -21,7 +22,7 @@ const libellesRoles: Record<string, string> = {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, MatIconModule, RouterLink, PermissionPickerComponent, TablePagesComponent],
+  imports: [GuideComponent, FormsModule, MatIconModule, RouterLink, PermissionPickerComponent, TablePagesComponent],
   templateUrl: './droits-acces.component.html',
   styleUrl: './droits-acces.component.css',
 })

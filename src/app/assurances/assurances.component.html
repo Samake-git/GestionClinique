@@ -14,7 +14,8 @@
       <button class="ui-button primary" type="button" (click)="ouvrirCouverture()" [disabled]="!conventionsActives.length">
         <mat-icon aria-hidden="true">add_moderator</mat-icon> Ajouter une couverture</button>
     }
-  </header>
+    <app-guide cle="assurances" />
+      </header>
 
   <nav class="ui-onglets onglets" aria-label="Espace assurances">
     <button type="button" [class.actif]="onglet === 'creances'" [attr.aria-pressed]="onglet === 'creances'" (click)="changerOnglet('creances')">

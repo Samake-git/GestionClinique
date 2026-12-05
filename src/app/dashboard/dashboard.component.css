@@ -39,3 +39,4 @@ summary { cursor: pointer; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .status-chart.has-chart { grid-template-columns: 1fr; }
 }
+.actions-entete { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }

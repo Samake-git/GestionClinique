@@ -11,10 +11,11 @@ import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent, ModaleComponent, PriseEnChargeComponent],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ServerPagesComponent, ModaleComponent, PriseEnChargeComponent],
   templateUrl: './caisse.component.html',
   styleUrl: './caisse.component.css',
 })

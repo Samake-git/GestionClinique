@@ -4,7 +4,8 @@
     @if (peutCreer) {
       <button class="ui-button primary" type="button" (click)="ouvrir()"><mat-icon aria-hidden="true">pregnant_woman</mat-icon> Nouvelle grossesse</button>
     }
-  </header>
+    <app-guide cle="maternite" />
+      </header>
 
   @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
 

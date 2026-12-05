@@ -42,7 +42,11 @@
               <input formControlName="nomMedicament" list="liste-medicaments" maxlength="150" autocomplete="off"
                      placeholder="Ex. Amoxicilline 500 mg" (change)="medicamentChoisi(i)" (blur)="medicamentChoisi(i)">
               @if (stock(ligne.controls.nomMedicament.value)?.source === 'STOCK') {
-                <small class="stock ok">En stock à la pharmacie : {{ stock(ligne.controls.nomMedicament.value)?.stock }}</small>
+                <small class="stock ok">En stock à la pharmacie : {{ stock(ligne.controls.nomMedicament.value)?.stock }}
+                  {{ stock(ligne.controls.nomMedicament.value)?.presentation ? '× ' + stock(ligne.controls.nomMedicament.value)?.presentation : '' }}</small>
+                @if (manque(i)) {
+                  <small class="stock">Stock insuffisant : il manquera {{ manque(i) }} à la pharmacie, à acheter à l’extérieur.</small>
+                }
               } @else if (ligne.controls.nomMedicament.value.trim()) {
                 <small class="stock">Absent du stock : le patient l’achètera à l’extérieur.</small>
               }
@@ -56,7 +60,7 @@
               <input formControlName="frequence" list="liste-frequences" maxlength="80" placeholder="3 → 3 fois par jour" (input)="posologieModifiee(i)" (blur)="enLettres(i)"></label>
             <label class="ui-field">Durée
               <input formControlName="duree" list="liste-durees" maxlength="80" placeholder="5 → 5 jours" (input)="posologieModifiee(i)" (blur)="enLettres(i)"></label>
-            <label class="ui-field">Quantité à acheter
+            <label class="ui-field quantite">Quantité à acheter
               <input formControlName="quantite" maxlength="60" placeholder="Calculée automatiquement"
                      title="Nombre d’unités et de boîtes ou flacons pour tout le traitement"></label>
             <label class="ui-field large">Consigne

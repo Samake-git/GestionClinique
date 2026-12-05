@@ -78,6 +78,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-
 @media (max-width: 560px) { .totaux, .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .file { display: grid; gap: .6rem; margin-top: 1rem; }
 .file h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1rem; }
+.file h2 .ui-tag { min-height: 0; padding: .1rem .55rem; line-height: 1.3; }
 .file-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .6rem; }
 .file-carte { display: grid; gap: .2rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 14px; background: #fff;
   text-align: left; font: inherit; color: var(--ink); cursor: pointer; transition: border-color .12s, background .12s; }

@@ -5,9 +5,12 @@
       <h1>Tableau de bord</h1>
       <span>Suivez l’activité de la clinique et les demandes en attente.</span>
     </div>
-    @if (auth.hasPermission('ACCUEIL.READ')) {
-      <a class="ui-button" routerLink="/tickets">Ouvrir l’accueil <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
-    }
+    <div class="actions-entete">
+      @if (auth.isUserAdmin()) { <app-guide cle="dashboard" /> }
+      @if (auth.hasPermission('ACCUEIL.READ')) {
+        <a class="ui-button" routerLink="/tickets">Ouvrir l’accueil <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      }
+    </div>
   </header>
 
   <app-bandeau-abonnement />

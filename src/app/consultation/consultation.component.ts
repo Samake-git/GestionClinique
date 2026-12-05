@@ -16,11 +16,12 @@ import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { TriageComponent } from '../triage/triage.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-consultation',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent,
+  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent,
     ChoixPatientComponent, TriageComponent],
   templateUrl: './consultation.component.html',
   styleUrl: './consultation.component.css',
@@ -38,7 +39,7 @@ export class ConsultationComponent implements OnInit {
     (q, page, taille) => this.consultations.getConsultationsPage(q, page, taille), inject(DestroyRef));
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    description: ['', [Validators.required, Validators.maxLength(4000)]],
+    description: ['', [Validators.maxLength(4000)]],
     note: ['', [Validators.required, Validators.maxLength(4000)]],
   });
 
@@ -107,7 +108,7 @@ export class ConsultationComponent implements OnInit {
     if (this.enregistrement) return;
     if (this.form.invalid || !this.patient) {
       this.form.markAllAsTouched();
-      this.erreurFormulaire = this.patient ? 'Renseignez les antécédents et la note.' : 'Choisissez le patient.';
+      this.erreurFormulaire = this.patient ? 'Renseignez la note de consultation.' : 'Choisissez le patient.';
       return;
     }
     this.erreurFormulaire = '';
@@ -117,7 +118,7 @@ export class ConsultationComponent implements OnInit {
       id: this.selection?.id ?? 0,
       ticketId: this.ticket?.id,
       patient: {id: this.patient.id, nom: this.patient.nom, prenom: this.patient.prenom},
-      description, note,
+      description: description.trim() || 'Aucun antécédent connu', note,
       dateCreation: this.selection?.dateCreation ?? new Date().toISOString(),
     };
     const requete = this.selection

@@ -14,13 +14,14 @@ import { ModeReglement } from '../service/caisse.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
+import { GuideComponent } from '../shared/guide.component';
 
 type Onglet = 'creances' | 'bordereaux' | 'organismes' | 'assures';
 type Modale = 'organisme' | 'convention' | 'couverture' | 'bordereau' | 'rejet' | 'encaissement' | null;
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
   templateUrl: './assurances.component.html',
   styleUrl: './assurances.component.css',
 })

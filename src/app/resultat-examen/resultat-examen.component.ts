@@ -15,13 +15,14 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 type AnalyseChoisie = Pick<Analyse, 'id'> & Partial<Analyse>;
 
 @Component({
   selector: 'app-resultat-examen',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent],
+  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent],
   templateUrl: './resultat-examen.component.html',
   styleUrl: './resultat-examen.component.css',
 })

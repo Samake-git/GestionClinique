@@ -15,11 +15,12 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './tickets.component.html',
   styleUrls: ['./tickets.component.css'],
 })

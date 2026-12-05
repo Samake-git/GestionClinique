@@ -10,6 +10,7 @@ import { EmploiDuTempsService } from '../service/emploi-du-temps.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 /** L'API échange les jours au format jj/mm/aaaa ; le champ date du navigateur attend aaaa-mm-jj. */
 const versSaisie = (jour: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(jour) ? jour.split('/').reverse().join('-') : jour;
@@ -24,7 +25,7 @@ function finApresDebut(groupe: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-emplois-du-temps',
   standalone: true,
-  imports: [ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
+  imports: [GuideComponent, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './emplois-du-temps.component.html',
   styleUrls: ['./emplois-du-temps.component.css'],
 })

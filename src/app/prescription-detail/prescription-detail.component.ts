@@ -13,12 +13,13 @@ import { PrescriptionService } from '../service/prescription.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 /** Médicaments d'une ordonnance : ajout et modification en fenêtre modale. */
 @Component({
   selector: 'app-prescription-detail',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
+  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './prescription-detail.component.html',
   styleUrls: ['./prescription-detail.component.css'],
 })

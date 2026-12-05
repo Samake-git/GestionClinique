@@ -172,6 +172,23 @@ export function quantiteCalculee(dose: string, frequence: string, duree: string,
   return boites ? `${quantite}, soit ${boites}` : quantite;
 }
 
+/**
+ * « 21 gélules, soit 2 boîtes de 12 » délivrées en « Boîte de 12 » → 2 ; délivrées à l’unité → 21.
+ * Null quand l’ordonnance ne donne pas de quantité exploitable.
+ */
+export function quantiteEnPresentations(prescrite: string | null | undefined, presentation: string): number | null {
+  const texte = (prescrite ?? '').toLocaleLowerCase('fr');
+  const boites = /soit (\d+) (\p{L}+) de (\d+)/u.exec(texte);
+  const contenu = /(\d+)/.exec(presentation ?? '');
+  if (boites && contenu && Number(boites[3]) === Number(contenu[1])) return Number(boites[1]);
+  if (contenu && Number(contenu[1]) > 1) {
+    const unites = /^(\d+)/.exec(texte);
+    return unites ? Math.ceil(Number(unites[1]) / Number(contenu[1])) : null;
+  }
+  const premier = /^(\d+)/.exec(texte);
+  return premier ? Number(premier[1]) : null;
+}
+
 /** Ouvre le PDF dans un nouvel onglet (impression) ; sans fenêtre possible, le télécharge. */
 export function ouvrirPdf(fichier: Blob, nom: string): void {
   const url = URL.createObjectURL(fichier);

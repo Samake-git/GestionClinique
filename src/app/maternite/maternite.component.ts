@@ -10,13 +10,14 @@ import {
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ficheValide, ficheVide, FormulaireGrossesseComponent } from './formulaire-grossesse.component';
+import { GuideComponent } from '../shared/guide.component';
 
 type Filtre = 'toutes' | 'risque' | 'terme' | 'manque';
 
 /** Tableau de la maternité : grossesses suivies, alertes, issues récentes et chiffres du mois. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireGrossesseComponent],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireGrossesseComponent],
   templateUrl: './maternite.component.html',
   styleUrl: './maternite.component.css',
 })

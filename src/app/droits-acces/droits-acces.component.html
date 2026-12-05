@@ -2,7 +2,8 @@
   <header class="ui-heading">
     <div><h1>Droits d’accès</h1><p>Choisissez ce que chaque membre du personnel peut consulter ou modifier.</p></div>
     <a class="ui-button" routerLink="/utilisateurs"><mat-icon aria-hidden="true">people_outline</mat-icon>Comptes du personnel</a>
-  </header>
+    <app-guide cle="droits-acces" />
+      </header>
   @if (chargement) {
     <div class="ui-panel" role="status">Chargement des comptes…</div>
   }

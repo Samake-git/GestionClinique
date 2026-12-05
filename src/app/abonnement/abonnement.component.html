@@ -8,7 +8,8 @@
     @if (abonnement) {
       <span class="etat" [attr.data-etat]="abonnement.etat">{{ etats[abonnement.etat] }}</span>
     }
-  </header>
+    <app-guide cle="abonnement" />
+      </header>
 
   @if (message) { <p class="notice succes" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ message }}</p> }
   @if (erreur) { <p class="notice erreur" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ erreur }}</p> }

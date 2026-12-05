@@ -5,7 +5,8 @@
       <button class="ui-button primary" type="button" (click)="ouvrir(null)">
         <mat-icon aria-hidden="true">add</mat-icon> Nouveau créneau</button>
     }
-  </header>
+    <app-guide cle="emplois" />
+      </header>
 
   <section class="ui-panel" aria-label="Créneaux de disponibilité">
     @if (chargement) { <p role="status">Chargement des créneaux…</p> }

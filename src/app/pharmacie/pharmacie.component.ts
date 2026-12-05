@@ -13,10 +13,12 @@ import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieServi
 import { ModeReglement } from '../service/caisse.service';
 import { AlertesComponent } from './alertes.component';
 import { ReferentielComponent } from './referentiel.component';
+import { GuideComponent } from '../shared/guide.component';
+import { quantiteEnPresentations } from '../prescription/posologie';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
     PriseEnChargeComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
@@ -197,7 +199,20 @@ export class PharmacieComponent {
       this.lotId = null;
       const presentation = ligne.mouvements.find(mouvement => !mouvement.annuleLe)?.presentation.toLocaleLowerCase();
       this.lots = items.filter(lot => !presentation || lot.presentation.toLocaleLowerCase() === presentation);
+      // Premier lot à expirer proposé d’office (règle FEFO) ; quantités préremplies depuis l’ordonnance.
+      const lot = this.lots[0];
+      if (!lot) return;
+      this.lotId = lot.id;
+      this.autorisee ??= quantiteEnPresentations(ligne.quantitePrescrite, lot.presentation);
+      if (this.autorisee) this.quantite = Math.max(0, Math.min(this.autorisee - ligne.remise, lot.disponible)) || null;
     }, 'Impossible de charger les lots disponibles.');
+  }
+
+  /** Le pharmacien change de lot : la quantité remise suit le stock de ce lot. */
+  lotChoisi(): void {
+    const lot = this.lots.find(l => l.id === this.lotId);
+    if (!lot || !this.ligne || !this.autorisee) return;
+    this.quantite = Math.max(0, Math.min(this.autorisee - this.ligne.remise, lot.disponible)) || null;
   }
 
   delivrer(): void {

@@ -11,12 +11,13 @@ import {
   Abonnement, CodeModule, Consommation, fcfa, FactureResume, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_NATURE, LIBELLES_STATUT_FACTURE,
   DeclarationPaiement, messageErreur, ModuleAbonnement, MoyenPaiement, Paiement,
 } from './abonnement.models';
+import { GuideComponent } from '../shared/guide.component';
 
 interface Confirmation { titre: string; texte: string; bouton: string; danger?: boolean; action: () => Observable<unknown>; succes: string; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, PaiementFactureComponent],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, PaiementFactureComponent],
   templateUrl: './abonnement.component.html',
   styleUrl: './abonnement.component.css',
 })

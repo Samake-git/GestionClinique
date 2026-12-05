@@ -5,7 +5,8 @@
       <button class="ui-button primary" type="button" (click)="nouvelle()" [disabled]="ticketEnCours">
         <mat-icon aria-hidden="true">add</mat-icon> Nouvelle consultation</button>
     }
-  </header>
+    <app-guide cle="consultation" />
+      </header>
 
   @if (ticketEnCours) { <p class="ui-info" role="status">Ouverture du ticket…</p> }
   @if (message) { <p class="ui-alerte" role="alert">{{ message }}</p> }
@@ -79,9 +80,8 @@
   <form id="form-consultation" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
     <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection || !!ticket"
                        (patientChange)="patient = $event" />
-    <label class="ui-field large">Antécédents
-      <textarea formControlName="description" maxlength="4000" placeholder="Antécédents médicaux, allergies, traitements en cours…"></textarea>
-      @if (form.controls.description.invalid && form.controls.description.touched) { <small class="erreur">Les antécédents sont requis.</small> }
+    <label class="ui-field large">Antécédents <small class="facultatif">(facultatif)</small>
+      <textarea formControlName="description" maxlength="4000" placeholder="Antécédents médicaux, allergies, traitements en cours… Laissez vide si aucun n’est connu."></textarea>
     </label>
     <label class="ui-field large">Note de consultation
       <textarea formControlName="note" maxlength="4000" placeholder="Motif, examen clinique, conclusion…"></textarea>

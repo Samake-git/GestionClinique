@@ -19,11 +19,12 @@ import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-analyse',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [GuideComponent, DatePipe, DecimalPipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './analyse.component.html',
   styleUrl: './analyse.component.css',
 })

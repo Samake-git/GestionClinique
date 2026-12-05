@@ -8,7 +8,7 @@ import { PrescriptionService } from '../service/prescription.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { CONSIGNES, consigneEnLettres, DOSES, doseEnLettres, DUREES, dureeEnLettres, FORMES, FREQUENCES, frequenceEnLettres,
-  phrasePosologie, quantiteCalculee, VOIES } from './posologie';
+  phrasePosologie, quantiteCalculee, quantiteEnPresentations, VOIES } from './posologie';
 
 /**
  * Rédaction d’une ordonnance complète en une étape : le patient, son âge, son poids et ses allergies sous les yeux,
@@ -148,6 +148,15 @@ export class RedactionOrdonnanceComponent {
     corriger('duree', dureeEnLettres(v.duree));
     corriger('instructions', consigneEnLettres(v.instructions));
     this.posologieModifiee(index);
+  }
+
+  /** Stock de la pharmacie insuffisant pour toute la quantité prescrite : le reste s’achètera dehors. */
+  manque(index: number): number {
+    const v = this.lignes.at(index).getRawValue();
+    const produit = this.stock(v.nomMedicament);
+    if (produit?.source !== 'STOCK' || !produit.stock || !v.quantite) return 0;
+    const besoin = quantiteEnPresentations(v.quantite, produit.presentation ?? '');
+    return besoin && besoin > produit.stock ? besoin - produit.stock : 0;
   }
 
   /** Ce que le patient lira sur l’ordonnance. */

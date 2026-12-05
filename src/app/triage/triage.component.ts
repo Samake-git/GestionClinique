@@ -7,11 +7,12 @@ import { ModaleComponent } from '../shared/modale.component';
 import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { FicheTriage, PrioriteTriage, RevisionTriage, TriageService } from '../service/triage.service';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   standalone: true,
   selector: 'app-triage',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent],
+  imports: [GuideComponent, CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent],
   templateUrl: './triage.component.html',
   styleUrl: './triage.component.css',
 })

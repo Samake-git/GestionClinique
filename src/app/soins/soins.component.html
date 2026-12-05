@@ -7,7 +7,8 @@
       <button class="ui-button ui-icone" type="button" (click)="changerJour(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
       @if (!estAujourdhui) { <button class="ui-button" type="button" (click)="revenirAujourdhui()">Aujourd’hui</button> }
     </div>
-  </header>
+    <app-guide cle="soins" />
+      </header>
 
   @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
 

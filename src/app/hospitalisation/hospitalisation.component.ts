@@ -13,12 +13,13 @@ import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.co
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 interface LitLibre { id: number; libelle: string; tarif: number; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent],
   templateUrl: './hospitalisation.component.html',
   styleUrl: './hospitalisation.component.css',
 })

@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { aujourdhui, decaler, heure, libellesEtats, LigneTableau, Prise, SoinsService } from '../service/soins.service';
+import { GuideComponent } from '../shared/guide.component';
 
 /** Tableau du service infirmier : tous les patients hospitalisés et leurs prises du jour. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink],
   templateUrl: './soins.component.html',
   styleUrl: './soins.component.css',
 })

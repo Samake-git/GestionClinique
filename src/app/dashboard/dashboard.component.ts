@@ -15,6 +15,7 @@ import { AuthService } from '../service/auth.service';
 import { EtapeAnalyse } from '../service/laboratoire.service';
 import { TicketService } from '../service/ticket.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 interface Jour { date: string; montant: number; }
 interface Indicateur {
@@ -29,7 +30,7 @@ interface Indicateur {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent, BandeauAbonnementComponent],
+  imports: [GuideComponent, CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent, BandeauAbonnementComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

@@ -16,11 +16,12 @@ import { TablePagesComponent } from '../shared/table-pages.component';
 import { ouvrirPdf } from './posologie';
 import { MonCachetComponent } from './mon-cachet.component';
 import { RedactionOrdonnanceComponent } from './redaction-ordonnance.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
+  imports: [GuideComponent, DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
   templateUrl: './prescription.component.html',
   styleUrls: ['./prescription.component.css'],
 })

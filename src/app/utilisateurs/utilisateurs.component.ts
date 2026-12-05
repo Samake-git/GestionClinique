@@ -9,11 +9,12 @@ import { UserService } from '../service/user.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { AjouterUtilisateurComponent } from './ajouter-utilisateurisateur/ajouter-utilisateur.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-utilisateurs',
   standalone: true,
-  imports: [RouterLink, MatIconModule, TablePagesComponent],
+  imports: [GuideComponent, RouterLink, MatIconModule, TablePagesComponent],
   templateUrl: './utilisateurs.component.html',
 })
 export class UtilisateursComponent implements OnInit {

@@ -19,11 +19,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [TablePagesComponent, CommonModule, RouterLink,
+  imports: [GuideComponent, TablePagesComponent, CommonModule, RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
