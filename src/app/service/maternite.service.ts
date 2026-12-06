@@ -64,7 +64,8 @@ export interface Cpn {
   hauteurUterine: number | null; bruitsCoeur: number | null; mouvementsActifs: boolean | null; presentation: Presentation | null;
   oedemes: boolean | null; proteinurie: Proteinurie | null; glycosurie: boolean | null; hemoglobine: number | null;
   dosePaludisme: number | null; doseTetanos: number | null; ferAcideFolique: boolean; moustiquaire: boolean; deparasitage: boolean;
-  conseils: string[]; examens: string | null; observations: string | null; prochainRendezVous: string | null; auteur: string | null;
+  conseils: string[]; conseilsTexte: string | null; examens: string | null; observations: string | null; prochainRendezVous: string | null;
+  auteur: string | null;
   modifieLe: string | null; annuleLe: string | null; motifAnnulation: string | null;
 }
 export interface Examen {

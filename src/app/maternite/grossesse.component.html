@@ -127,11 +127,12 @@
                   </tr>
                   @if (c.annuleLe) {
                     <tr class="note annulee"><td></td><td colspan="14">Annulée : {{ c.motifAnnulation }}</td></tr>
-                  } @else if (c.plaintesDetail || c.observations || c.examens || c.conseils.length) {
+                  } @else if (c.plaintesDetail || c.observations || c.examens || c.conseils.length || c.conseilsTexte) {
                     <tr class="note"><td></td><td colspan="14">
                       @if (c.plaintesDetail) { <span><strong>Plainte :</strong> {{ c.plaintesDetail }}</span> }
                       @if (c.examens) { <span><strong>Examens :</strong> {{ c.examens }}</span> }
-                      @if (c.conseils.length) { <span><strong>Conseils :</strong> {{ libelles(ref?.conseils, c.conseils) }}</span> }
+                      @if (c.conseilsTexte) { <span class="texte"><strong>Conseils :</strong> {{ c.conseilsTexte }}</span> }
+                      @else if (c.conseils.length) { <span><strong>Conseils :</strong> {{ libelles(ref?.conseils, c.conseils) }}</span> }
                       @if (c.observations) { <span>{{ c.observations }}</span> }
                     </td></tr>
                   }
@@ -614,9 +615,14 @@
 
       <fieldset>
         <legend>Conseils donnés à la patiente</legend>
-        <div class="ui-choix-groupe conseils">
+        <label class="ui-field">Ce qui a été dit à la femme, avec ses mots
+          <textarea name="conseilsTexte" rows="4" maxlength="1500" [(ngModel)]="cpn.conseilsTexte"
+            placeholder="Ex. : se reposer sur le côté gauche, revenir tout de suite si saignement ou maux de tête, préparer le transport pour l’accouchement…"></textarea>
+        </label>
+        <div class="suggestions" role="group" aria-label="Ajouter un conseil courant">
+          <small>Conseils courants (un clic les ajoute au texte) :</small>
           @for (c of ref.conseils; track c.code) {
-            <label class="ui-choix"><input type="checkbox" [checked]="cpn.conseils?.includes(c.code)" (change)="cpn.conseils = basculer(cpn.conseils, c.code)"> {{ c.libelle }}</label>
+            <button type="button" class="ui-chip" (click)="ajouterConseil(c.libelle)">+ {{ c.libelle }}</button>
           }
         </div>
       </fieldset>

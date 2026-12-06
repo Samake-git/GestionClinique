@@ -53,6 +53,7 @@ const staffRoutes: Routes = [
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
   {path: 'soins/sejours/:id', loadComponent: () => import('./soins/fiche-soins.component').then(module => module.FicheSoinsComponent), data: {access: ['SOINS.READ']}},
   {path: 'maternite/grossesses/:id/carnet', loadComponent: () => import('./maternite/carnet.component').then(module => module.CarnetComponent), data: {access: ['MATERNITE.READ']}},
+  {path: 'maternite/grossesses/:id/partogramme', loadComponent: () => import('./maternite/partogramme.component').then(module => module.PartogrammeComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id', loadComponent: () => import('./maternite/grossesse.component').then(module => module.GrossesseComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'reeducation/programmes/:id', loadComponent: () => import('./reeducation/programme.component').then(module => module.ProgrammeComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'hospitalisation/sejours/:id', loadComponent: () => import('./hospitalisation/sejour.component').then(module => module.SejourComponent), data: {access: ['HOSPITALISATION.READ']}},

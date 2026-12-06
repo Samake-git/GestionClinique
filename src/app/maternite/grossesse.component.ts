@@ -132,6 +132,13 @@ export class GrossesseComponent implements OnInit {
     this.cpn.dosePaludisme = this.cpn.dosePaludisme == null ? Math.min(this.doseTpiSuivante, 6) : null;
   }
 
+  /** Ajoute un conseil courant à la fin du texte libre, sans doublon ; la sage-femme peut ensuite l'adapter. */
+  ajouterConseil(libelle: string): void {
+    const texte = (this.cpn.conseilsTexte ?? '').trimEnd();
+    if (texte.toLowerCase().includes(libelle.toLowerCase())) return;
+    this.cpn.conseilsTexte = (texte ? `${texte}\n` : '') + `- ${libelle}`;
+  }
+
   basculer(liste: string[] | undefined | null, code: string): string[] {
     const l = liste ?? [];
     return l.includes(code) ? l.filter(c => c !== code) : [...l, code];
@@ -166,13 +173,14 @@ export class GrossesseComponent implements OnInit {
       bruitsCoeur: c.bruitsCoeur, mouvementsActifs: c.mouvementsActifs, presentation: c.presentation, oedemes: c.oedemes,
       proteinurie: c.proteinurie, glycosurie: c.glycosurie, hemoglobine: c.hemoglobine, dosePaludisme: c.dosePaludisme,
       doseTetanos: c.doseTetanos, ferAcideFolique: c.ferAcideFolique, moustiquaire: c.moustiquaire, deparasitage: c.deparasitage,
-      conseils: [...c.conseils], examens: c.examens, observations: c.observations, prochainRendezVous: c.prochainRendezVous,
+      // Les anciens conseils cochés passent dans le texte libre, qui devient la seule saisie.
+      conseils: [], conseilsTexte: c.conseilsTexte ?? (c.conseils.length ? this.libelles(this.ref?.conseils, c.conseils) : null), examens: c.examens, observations: c.observations, prochainRendezVous: c.prochainRendezVous,
       antecedents: [...this.dossier!.antecedentsCoches],
     } : {
       faiteLe: this.aujourdhui, plaintes: [], plaintesDetail: null, poids: null, tensionSystolique: null, tensionDiastolique: null, pouls: null,
       temperature: null, hauteurUterine: null, bruitsCoeur: null, mouvementsActifs: null, presentation: null, oedemes: null, proteinurie: null,
       glycosurie: null, hemoglobine: null, dosePaludisme: null, doseTetanos: null, ferAcideFolique: true, moustiquaire: false,
-      deparasitage: false, conseils: [], examens: null, observations: null, prochainRendezVous: this.decaler(this.aujourdhui, 28),
+      deparasitage: false, conseils: [], conseilsTexte: null, examens: null, observations: null, prochainRendezVous: this.decaler(this.aujourdhui, 28),
       antecedents: [...this.dossier!.antecedentsCoches],
     };
     this.ouvrir('cpn');

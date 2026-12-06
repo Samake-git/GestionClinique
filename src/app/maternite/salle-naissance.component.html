@@ -53,6 +53,7 @@
           <span class="rappel" [class.en-retard]="retard > 0"><mat-icon aria-hidden="true">{{ retard > 0 ? 'alarm' : 'schedule' }}</mat-icon>
             @if (retard > 0) { Contrôle en retard de {{ duree(retard) }} } @else { Prochain contrôle à {{ a.prochainControle | date:'HH:mm':'UTC' }} (dans {{ duree(-retard) }}) }</span>
         }
+        @if (colonnes.length) { <a class="ui-button" [routerLink]="['/maternite/grossesses', d.id, 'partogramme']"><mat-icon aria-hidden="true">print</mat-icon> Partogramme imprimable</a> }
         @if (enTravail && peutSaisir()) { <button class="ui-button primary" type="button" (click)="ouvrirSuivi()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau contrôle</button> }
       </span>
     </div>
@@ -74,7 +75,7 @@
               }
             </tr>
           </thead>
-          @for (g of groupes(); track g.nom) {
+          @for (g of groupes; track g.nom) {
             <tbody>
               @for (l of g.lignes; track l.champ; let premier = $first) {
                 <tr>

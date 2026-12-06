@@ -164,7 +164,12 @@
 .en-ligne { display: inline-flex !important; align-items: center; gap: .4rem; }
 .mesures .large-2 { grid-column: span 2; }
 .sous-titre { margin: 0; font-weight: 600; font-size: .85rem; }
-.conseils { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.suggestions { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .5rem; }
+.suggestions small { flex-basis: 100%; color: var(--muted); }
+.ui-chip { padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface, #fff); color: inherit; font: inherit;
+  font-size: .8rem; cursor: pointer; }
+.ui-chip:hover, .ui-chip:focus-visible { border-color: #b8467a; color: #8a2452; }
+.note .texte { white-space: pre-line; }
 .pastille-choix { min-height: 0; padding: .2rem .7rem; border-radius: 99px; }
 .pastille-choix.actif { background: #8a2452; color: #fff; border-color: #8a2452; }
 

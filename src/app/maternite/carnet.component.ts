@@ -58,11 +58,11 @@ export class CarnetComponent implements OnInit, OnDestroy {
     return liste;
   }
 
-  /** Conseils donnés au fil des CPN, sans doublon, avec la date de la première fois. */
+  /** Conseils donnés à chaque CPN : le texte libre, ou les anciens conseils cochés. */
   get conseils(): {libelle: string; date: string}[] {
-    const vus = new Map<string, string>();
-    for (const c of this.cpn) for (const code of c.conseils) if (!vus.has(code)) vus.set(code, c.faiteLe);
-    return [...vus].map(([code, date]) => ({libelle: libelle(this.ref?.conseils, code), date}));
+    return this.cpn.filter(c => c.conseilsTexte || c.conseils.length).map(c => ({
+      date: c.faiteLe, libelle: c.conseilsTexte ?? c.conseils.map(code => libelle(this.ref?.conseils, code)).join(', '),
+    }));
   }
 
   get antecedentsGroupes(): {nom: string; libelles: string[]}[] {
