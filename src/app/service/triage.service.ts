@@ -27,6 +27,8 @@ export interface RevisionTriage extends Omit<DemandeTriage, 'observations' | 'so
   auteurId: number;
   imc: number | null;
   dateSaisie: string;
+  /** TRIAGE : fiche de triage d'un passage ; HOSPITALISATION : relevé infirmier pendant un séjour. */
+  source?: 'TRIAGE' | 'HOSPITALISATION';
 }
 
 export interface FicheTriage {

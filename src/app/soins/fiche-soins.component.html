@@ -186,17 +186,11 @@
         @if (!fiche.constantes.length) {
           <p class="vide">Aucune constante relevée pendant ce séjour.</p>
         } @else {
-          @if (courbes.points.length > 1) {
-            <figure class="courbes">
-              <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Évolution de la température et du pouls">
-                <line x1="0" x2="300" [attr.y1]="90 - (38 - 35) / 6 * 80" [attr.y2]="90 - (38 - 35) / 6 * 80" class="seuil" />
-                <polyline [attr.points]="courbes.pouls" class="pouls" />
-                <polyline [attr.points]="courbes.temperature" class="temperature" />
-              </svg>
-              <figcaption><span class="cle temperature"></span> Température (35–41 °C, trait : 38 °C)
-                <span class="cle pouls"></span> Pouls (40–160 /min)</figcaption>
-            </figure>
-          }
+          <div class="courbes-constantes">
+            @for (k of courbes; track k.cle) {
+              <app-courbe-constante [titre]="k.titre" [unite]="k.unite" [icone]="k.icone" [norme]="k.norme" [decimales]="k.decimales" [mesures]="k.mesures" />
+            }
+          </div>
           <div class="tableau">
             <table>
               <thead><tr><th>Date</th><th>T °C</th><th>TA</th><th>Pouls</th><th>FR</th><th>SpO₂</th><th>Glycémie</th><th>Diurèse</th><th>Douleur</th><th>Par</th></tr></thead>

@@ -130,7 +130,7 @@
                   <div><dt>IMC</dt><dd>{{ c.imc ?? '—' }}</dd></div>
                 </dl>
                 <button class="lien" type="button" (click)="onglet.set('constantes')">Voir l’évolution <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
-              } @else { <p class="vide-texte">Les constantes apparaîtront ici dès le premier triage.</p> }
+              } @else { <p class="vide-texte">Les constantes apparaîtront ici dès le premier triage ou relevé d’hospitalisation.</p> }
             </section>
 
             <section class="carte">
@@ -160,20 +160,20 @@
         <!-- ================================================== Constantes -->
         @case ('constantes') {
           <div class="barre">
-            <p class="muted">Chaque point est la dernière version de la fiche de triage d’un passage. La bande verte indique la norme adulte (pédiatrique avant 12 ans).</p>
+            <p class="muted">Les points viennent des fiches de triage et des constantes relevées pendant les hospitalisations. La bande verte indique la norme adulte (pédiatrique avant 12 ans).</p>
             <button class="ui-button" type="button" (click)="vueTableau.set(!vueTableau())">
               <mat-icon aria-hidden="true">{{ vueTableau() ? 'show_chart' : 'table_rows' }}</mat-icon> {{ vueTableau() ? 'Voir les courbes' : 'Voir le tableau' }}</button>
           </div>
           @if (!dossier()!.constantes.length) {
             <div class="ui-etat-vide"><mat-icon aria-hidden="true">monitor_heart</mat-icon><h3>Pas encore de constantes</h3>
-              <p>Elles sont saisies lors du triage infirmier de chaque ticket.</p></div>
+              <p>Elles sont saisies au triage infirmier de chaque ticket et pendant les hospitalisations.</p></div>
           } @else if (vueTableau()) {
             <div class="data-table-scroll tableau">
               <table>
-                <thead><tr><th>Date</th><th>Temp.</th><th>TA</th><th>Pouls</th><th>SpO₂</th><th>FR</th><th>Glycémie</th><th>Poids</th><th>Taille</th><th>IMC</th></tr></thead>
+                <thead><tr><th>Date</th><th>Origine</th><th>Temp.</th><th>TA</th><th>Pouls</th><th>SpO₂</th><th>FR</th><th>Glycémie</th><th>Poids</th><th>Taille</th><th>IMC</th></tr></thead>
                 <tbody>
-                  @for (c of dossier()!.constantes; track c.dateSaisie) {
-                    <tr><td>{{ c.dateSaisie | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ c.temperature ?? '—' }}</td>
+                  @for (c of dossier()!.constantes; track $index) {
+                    <tr><td>{{ c.dateSaisie | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ c.source === 'HOSPITALISATION' ? 'Hospitalisation' : 'Triage' }}</td><td>{{ c.temperature ?? '—' }}</td>
                       <td>{{ c.systolique !== null ? c.systolique + '/' + c.diastolique : '—' }}</td><td>{{ c.pouls ?? '—' }}</td>
                       <td>{{ c.saturation ?? '—' }}</td><td>{{ c.frequenceRespiratoire ?? '—' }}</td><td>{{ c.glycemie ?? '—' }}</td>
                       <td>{{ c.poids ?? '—' }}</td><td>{{ c.taille ?? '—' }}</td><td>{{ c.imc ?? '—' }}</td></tr>

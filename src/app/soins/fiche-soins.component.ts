@@ -12,13 +12,14 @@ import {
 } from '../service/soins.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
+import { CourbeConstanteComponent, PointConstante } from '../dossier/courbe-constante.component';
 
 type Onglet = 'planning' | 'traitement' | 'surveillance' | 'transmissions';
 type Modale = 'prescription' | 'nonFait' | 'constantes' | null;
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, CourbeConstanteComponent],
   templateUrl: './fiche-soins.component.html',
   styleUrl: './fiche-soins.component.css',
 })
@@ -87,14 +88,22 @@ export class FicheSoinsComponent implements OnInit {
     return valeurs.some(v => v !== null && v !== undefined) && (m.tensionSystolique == null) === (m.tensionDiastolique == null);
   }
 
-  /** Points des courbes température et pouls (du plus ancien au plus récent). */
-  get courbes(): {temperature: string; pouls: string; points: Constante[]} {
-    const points = [...(this.fiche?.constantes ?? [])].reverse().slice(-20);
-    const x = (i: number) => points.length < 2 ? 150 : 10 + i * 280 / (points.length - 1);
-    const ligne = (valeur: (c: Constante) => number | null, min: number, max: number) => points
-      .map((c, i) => ({i, v: valeur(c)})).filter(p => p.v !== null)
-      .map(p => `${x(p.i).toFixed(1)},${(90 - (Math.min(Math.max(p.v!, min), max) - min) / (max - min) * 80).toFixed(1)}`).join(' ');
-    return {temperature: ligne(c => c.temperature, 35, 41), pouls: ligne(c => c.pouls, 40, 160), points};
+  /** Courbes du séjour, visibles dès le premier relevé : une par constante renseignée (relevés du plus récent au plus ancien, comme le dossier). */
+  get courbes(): {cle: string; titre: string; unite: string; icone: string; norme: [number, number] | null; decimales: number;
+                  mesures: PointConstante[]}[] {
+    const c = this.fiche?.constantes ?? [];
+    const serie = (valeur: (x: Constante) => number | null) => c.filter(x => valeur(x) !== null).map(x => ({date: x.priseLe, valeur: valeur(x)!}));
+    return [
+      {cle: 'temperature', titre: 'Température', unite: '°C', icone: 'device_thermostat', norme: [36.1, 37.5] as [number, number], decimales: 1, mesures: serie(x => x.temperature)},
+      {cle: 'tension', titre: 'Tension artérielle', unite: 'mmHg', icone: 'favorite', norme: [90, 139] as [number, number], decimales: 0,
+        mesures: c.filter(x => x.tensionSystolique !== null && x.tensionDiastolique !== null)
+          .map(x => ({date: x.priseLe, valeur: x.tensionSystolique!, bas: x.tensionDiastolique!}))},
+      {cle: 'pouls', titre: 'Pouls', unite: 'bpm', icone: 'monitor_heart', norme: [60, 100] as [number, number], decimales: 0, mesures: serie(x => x.pouls)},
+      {cle: 'saturation', titre: 'Saturation (SpO₂)', unite: '%', icone: 'bubble_chart', norme: [94, 100] as [number, number], decimales: 0, mesures: serie(x => x.saturation)},
+      {cle: 'frequence', titre: 'Fréquence respiratoire', unite: '/min', icone: 'air', norme: [12, 20] as [number, number], decimales: 0, mesures: serie(x => x.frequenceRespiratoire)},
+      {cle: 'glycemie', titre: 'Glycémie capillaire', unite: 'g/L', icone: 'opacity', norme: [0.7, 1.4] as [number, number], decimales: 2, mesures: serie(x => x.glycemie)},
+      {cle: 'douleur', titre: 'Douleur (EVA)', unite: '/10', icone: 'sentiment_dissatisfied', norme: [0, 3] as [number, number], decimales: 0, mesures: serie(x => x.douleur)},
+    ].filter(k => k.mesures.length);
   }
 
   ngOnInit(): void {

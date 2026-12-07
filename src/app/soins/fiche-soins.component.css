@@ -127,3 +127,6 @@ button.ui-choix.actif { border-color: var(--accent); background: var(--accent-so
   .no-print, .onglets { display: none !important; }
   .bloc, .entete { border: 0; box-shadow: none; }
 }
+
+.courbes-constantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .8rem; margin-bottom: .8rem; }
+@media print { .courbes-constantes { grid-template-columns: repeat(3, 1fr); } }
