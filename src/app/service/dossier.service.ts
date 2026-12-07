@@ -86,6 +86,12 @@ export interface DossierPatient {
   constantes: RevisionTriage[];
   consultations: ConsultationDossier[];
   nombreConsultations: number;
+  hospitalisations: SejourDossier[];
+}
+
+export interface SejourDossier {
+  id: number; entreeLe: string; sortieLe: string | null; enCours: boolean; unite: string; chambre: string; lit: string;
+  motif: string; medecinReferent: string | null; modeSortie: string | null;
 }
 
 export interface CodeCim10 {

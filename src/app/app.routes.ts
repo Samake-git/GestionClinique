@@ -51,6 +51,7 @@ const staffRoutes: Routes = [
   {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
     .then(module => module.RapportLaboratoireComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'triage/:ticketId', loadComponent: () => import('./triage/triage.component').then(module => module.TriageComponent), data: {access: ['TRIAGE.READ']}},
+  {path: 'soins/sejours/:id/temperature', loadComponent: () => import('./soins/feuille-temperature.component').then(module => module.FeuilleTemperatureComponent), data: {access: ['SOINS.READ']}},
   {path: 'soins/sejours/:id', loadComponent: () => import('./soins/fiche-soins.component').then(module => module.FicheSoinsComponent), data: {access: ['SOINS.READ']}},
   {path: 'maternite/grossesses/:id/carnet', loadComponent: () => import('./maternite/carnet.component').then(module => module.CarnetComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id/partogramme', loadComponent: () => import('./maternite/partogramme.component').then(module => module.PartogrammeComponent), data: {access: ['MATERNITE.READ']}},

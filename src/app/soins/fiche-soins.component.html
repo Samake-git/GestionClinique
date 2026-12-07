@@ -18,6 +18,8 @@
       @if (!fiche.enCours) { <span class="ui-tag sorti">Séjour clôturé</span> }
       <div class="actions no-print">
         <a class="ui-button" [routerLink]="['/hospitalisation/sejours', fiche.sejourId]"><mat-icon aria-hidden="true">bed</mat-icon> Séjour</a>
+        <a class="ui-button" [routerLink]="['/soins/sejours', fiche.sejourId, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
+        <a class="ui-button" [routerLink]="['/dossier', fiche.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
         <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
       </div>
     </header>

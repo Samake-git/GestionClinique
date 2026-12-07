@@ -104,6 +104,28 @@
 
         <!-- ================================================== Synthèse -->
         @case ('synthese') {
+          @if (dossier()!.hospitalisations.length) {
+            <section class="carte hospitalisations">
+              <header class="carte-tete"><h2><mat-icon aria-hidden="true">bed</mat-icon> Hospitalisations</h2>
+                <small>{{ dossier()!.hospitalisations.length }} séjour(s)</small></header>
+              @for (s of dossier()!.hospitalisations; track s.id) {
+                <div class="sejour" [class.en-cours]="s.enCours">
+                  <div>
+                    <strong>{{ s.unite }} · chambre {{ s.chambre }}, lit {{ s.lit }}</strong>
+                    @if (s.enCours) { <span class="ui-tag">Hospitalisé</span> } @else { <span class="ui-tag neutral">Sorti le {{ s.sortieLe | date:'d MMM yyyy' }}</span> }
+                    <small>Entré le {{ s.entreeLe | date:'d MMM yyyy · HH:mm' }} · {{ s.motif }}@if (s.medecinReferent) { · {{ s.medecinReferent }} }</small>
+                  </div>
+                  <span class="liens">
+                    @if (peutVoirSoins) {
+                      <a class="ui-button" [routerLink]="['/soins/sejours', s.id]"><mat-icon aria-hidden="true">vaccines</mat-icon> Fiche de soins</a>
+                      <a class="ui-button" [routerLink]="['/soins/sejours', s.id, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
+                    }
+                    @if (peutVoirSejour) { <a class="ui-button" [routerLink]="['/hospitalisation/sejours', s.id]"><mat-icon aria-hidden="true">bed</mat-icon> Séjour</a> }
+                  </span>
+                </div>
+              }
+            </section>
+          }
           <div class="synthese">
             <section class="carte">
               <header class="carte-tete"><h2><mat-icon aria-hidden="true">medical_information</mat-icon> Problèmes et diagnostics récents</h2>

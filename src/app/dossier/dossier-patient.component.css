@@ -170,3 +170,13 @@ a.contact:hover { background: #0b2b2955; transform: translateY(-1px); }
   .ui-onglets, .retour, .lien, .diag-actions, .retirer, .barre button { display: none !important; }
   .hero { box-shadow: none; }
 }
+
+.hospitalisations { margin-bottom: 1rem; }
+.hospitalisations .sejour { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
+  padding: .6rem 0; border-top: 1px solid var(--line); }
+.hospitalisations .sejour > div { display: grid; gap: .2rem; }
+.hospitalisations .sejour > div .ui-tag { justify-self: start; }
+.hospitalisations .sejour small { color: var(--muted); }
+.hospitalisations .sejour.en-cours strong { color: var(--primary, #0f5f57); }
+.hospitalisations .liens { display: flex; flex-wrap: wrap; gap: .4rem; }
+.hospitalisations .liens .ui-button { display: inline-flex; align-items: center; gap: .3rem; }

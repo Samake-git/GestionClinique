@@ -18,6 +18,12 @@ export interface LigneTraitement {
   debut: string; fin: string | null; instructions: string | null; prescripteur: string | null; creeLe: string;
   arreteLe: string | null; motifArret: string | null; stock: number | null;
 }
+/** Feuille de température : tous les relevés du séjour (du plus ancien au plus récent) et les traitements prescrits. */
+export interface FeuilleTemperature {
+  sejourId: number; patientId: number; patient: string; numeroDossier: string | null; dateNaissance: string | null; sexe: string | null;
+  unite: string; chambre: string; lit: string; motif: string; medecinReferent: string | null; entreeLe: string; sortieLe: string | null;
+  constantes: Constante[]; lignes: LigneTraitement[];
+}
 export interface Administration {
   id: number; ligneId: number; libelle: string; prevueLe: string | null; faiteLe: string; statut: StatutAdministration; quantite: number;
   commentaire: string | null; auteur: string | null; facture: boolean; annuleLe: string | null; motifAnnulation: string | null;
@@ -65,6 +71,7 @@ export class SoinsService {
   private readonly base = '/api/soins';
 
   tableau(jour: string) { return this.http.get<LigneTableau[]>(`${this.base}/tableau`, {...this.options(), params: {jour}}); }
+  feuilleTemperature(sejour: number) { return this.http.get<FeuilleTemperature>(`${this.base}/sejours/${sejour}/temperature`, this.options()); }
   fiche(sejour: number, jour: string) { return this.http.get<FicheSoins>(`${this.base}/sejours/${sejour}`, {...this.options(), params: {jour}}); }
   medicaments(recherche: string) {
     return this.http.get<MedicamentDisponible[]>(`${this.base}/medicaments`, {...this.options(), params: {recherche}});

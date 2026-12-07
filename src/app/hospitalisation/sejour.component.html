@@ -21,6 +21,7 @@
         }
         @if (auth.hasPermission('SOINS.READ')) {
           <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id]"><mat-icon aria-hidden="true">vaccines</mat-icon> Fiche de soins</a>
+          <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
         }
         @if (peutModifier) {
           <button class="ui-button" type="button" (click)="ouvrir('transfert')"><mat-icon aria-hidden="true">swap_horiz</mat-icon> Transférer</button>

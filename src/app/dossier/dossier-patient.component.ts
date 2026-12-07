@@ -149,6 +149,8 @@ export class DossierPatientComponent implements OnInit {
   readonly recherche = this.fb.nonNullable.control('');
 
   get peutAjouter(): boolean { return this.auth.hasPermission('DOSSIER.CREATE'); }
+  get peutVoirSoins(): boolean { return this.auth.hasPermission('SOINS.READ'); }
+  get peutVoirSejour(): boolean { return this.auth.hasPermission('HOSPITALISATION.READ'); }
   get peutModifier(): boolean { return this.auth.hasPermission('DOSSIER.UPDATE'); }
   get aujourdhui(): string { return new Date().toISOString().slice(0, 10); }
 
