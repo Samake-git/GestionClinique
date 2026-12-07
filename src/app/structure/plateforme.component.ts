@@ -1,104 +1,153 @@
-import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { ApiAbonnement } from '../abonnement/api-abonnement.service';
 import { finalize } from 'rxjs';
+import { TablePagesComponent } from '../shared/table-pages.component';
 
-interface Structure { id: number; version: number; nom: string; active: boolean; abonnementJusquau: string | null; modules: string[]; }
+interface Structure {
+  id: number;
+  version: number;
+  nom: string;
+  active: boolean;
+  abonnementJusquau: string | null;
+  modules: string[];
+}
 interface Tarif { module: string; montantMensuel: number | null; }
+
 @Component({
-  standalone: true, imports: [CommonModule, FormsModule],
-  template: `
-  <main class="page-shell">
-    <h1>Structures et abonnements</h1>
-    <p role="status" *ngIf="message">{{ message }}</p>
-    <button class="ui-button primary" (click)="creation = !creation">Nouvelle structure</button>
-    <form class="ui-panel" *ngIf="creation" #form="ngForm" (ngSubmit)="creer()">
-      <label class="ui-field">Nom officiel<input name="nom" [(ngModel)]="nom" required maxlength="180"></label>
-      <label class="ui-field">Email de l’administrateur<input name="email" type="email" email [(ngModel)]="email" required></label>
-      <label class="ui-field">Mot de passe initial<input name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required minlength="12" maxlength="72"></label>
-      <p>Activez ensuite les modules souscrits dans la ligne de la structure.</p>
-      <button class="ui-button primary" [disabled]="form.invalid || busy">Créer la structure</button>
-    </form>
-    <section class="ui-panel" aria-labelledby="titre-tarifs">
-      <h2 id="titre-tarifs">Tarifs mensuels par module</h2>
-      <p>Définissez les montants en FCFA. Un tarif absent reste « à définir » et n’entre pas dans un total indicatif.</p>
-      <div *ngFor="let module of modules" class="table-actions">
-        <label class="ui-field">{{ module.nom }}
-          <input type="number" min="0" max="1000000000" step="1" [(ngModel)]="tarifs[module.code]" [name]="'tarif-' + module.code" placeholder="À définir">
-        </label>
-        <button type="button" class="ui-button" [disabled]="busy || !tarifValide(module.code)" (click)="enregistrerTarif(module.code)">Enregistrer le tarif</button>
-      </div>
-    </section>
-    <div class="data-table-scroll ui-panel">
-    <table><thead><tr><th>Structure</th><th>Active</th><th>Fin d’abonnement</th><th>Modules</th><th>Total mensuel indicatif</th><th>Action</th></tr></thead>
-      <tbody><tr *ngFor="let s of structures">
-        <th scope="row">{{ s.nom }}</th>
-        <td><input type="checkbox" [(ngModel)]="s.active" [attr.aria-label]="'Activer ' + s.nom"></td>
-        <td><input type="date" [(ngModel)]="s.abonnementJusquau" [attr.aria-label]="'Fin d’abonnement de ' + s.nom"></td>
-        <td><label *ngFor="let module of modules" style="display:block">
-          <input type="checkbox" [checked]="s.modules.includes(module.code)" (change)="choisir(s, module.code, $event)"> {{ module.nom }}
-        </label></td>
-        <td>{{ totalMensuel(s) }}</td>
-        <td><button class="ui-button" [disabled]="busy" (click)="enregistrer(s)">Enregistrer</button></td>
-      </tr></tbody>
-    </table></div>
-  </main>`
+  standalone: true,
+  imports: [CommonModule, FormsModule, TablePagesComponent],
+  templateUrl: './plateforme.component.html',
+  styleUrl: './plateforme.component.css',
 })
 export class PlateformeComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly http = inject(ApiAbonnement); // ajoute le jeton de session
+  readonly modules = [
+    {code: 'ACCUEIL', nom: 'Accueil et caisse', description: 'Entrée des patients, triage et règlements'},
+    {code: 'CONSULTATIONS', nom: 'Consultations', description: 'Consultations et prescriptions'},
+    {code: 'LABORATOIRE', nom: 'Laboratoire', description: 'Demandes, résultats et références'},
+    {code: 'PHARMACIE', nom: 'Pharmacie', description: 'Lots et délivrances'},
+    {code: 'RENDEZ_VOUS', nom: 'Rendez-vous', description: 'Planning et disponibilités'},
+    {code: 'HOSPITALISATION', nom: 'Hospitalisation', description: 'Lits, admissions et séjours'},
+    {code: 'ASSURANCES', nom: 'Assurances et tiers payant', description: 'Organismes, prises en charge et bordereaux'},
+    {code: 'SOINS', nom: 'Soins infirmiers', description: 'Plan de soins, administrations, constantes et transmissions'},
+    {code: 'MATERNITE', nom: 'Maternité', description: 'Suivi prénatal, accouchements, nouveau-nés et suites de couches'},
+    {code: 'REEDUCATION', nom: 'Rééducation et kinésithérapie', description: 'Programmes de rééducation, planning des séances, bilans et forfaits'},
+  ];
   structures: Structure[] = [];
-  modules = [{code: 'ACCUEIL', nom: 'Accueil et caisse'}, {code: 'CONSULTATIONS', nom: 'Consultations'},
-    {code: 'LABORATOIRE', nom: 'Laboratoire'}, {code: 'PHARMACIE', nom: 'Pharmacie'}, {code: 'RENDEZ_VOUS', nom: 'Rendez-vous'},
-    {code: 'HOSPITALISATION', nom: 'Hospitalisation'}, {code: 'ASSURANCES', nom: 'Assurances et tiers payant'}, {code: 'SOINS', nom: 'Soins infirmiers'},
-    {code: 'MATERNITE', nom: 'Maternité'}, {code: 'REEDUCATION', nom: 'Rééducation et kinésithérapie'}];
   tarifs: Record<string, number | null> = {};
-  message = ''; busy = false; creation = false; nom = ''; email = ''; password = '';
+  tarifsBrouillon: Record<string, number | null> = {};
+  selection?: Structure;
+  brouillon?: Structure;
+  recherche = '';
+  message = '';
+  erreur = '';
+  chargement = true;
+  busy = false;
+  creation = false;
+  nom = '';
+  email = '';
+  password = '';
+
+  get visibles(): Structure[] {
+    const terme = this.recherche.trim().toLocaleLowerCase('fr');
+    return this.structures.filter(s => `${s.nom} ${s.id}`.toLocaleLowerCase('fr').includes(terme));
+  }
+  get actives(): number { return this.structures.filter(s => this.statut(s) === 'Active').length; }
+  get modulesActifs(): number { return this.structures.reduce((total, s) => total + (this.statut(s) === 'Active' ? s.modules.length : 0), 0); }
+
   ngOnInit(): void { this.charger(); this.chargerTarifs(); }
-  chargerTarifs(): void {
-    this.http.get<Tarif[]>('/api/plateforme/structures/tarifs').subscribe({
-      next: tarifs => tarifs.forEach(tarif => this.tarifs[tarif.module] = tarif.montantMensuel),
-      error: () => this.message = 'Impossible de charger les tarifs.',
+  charger(): void {
+    this.chargement = true;
+    this.http.get<Structure[]>('/api/plateforme/structures').pipe(finalize(() => this.chargement = false)).subscribe({
+      next: rows => this.structures = rows,
+      error: () => this.erreur = 'Impossible de charger les structures. Réessayez.',
     });
   }
-  tarifValide(module: string): boolean {
-    const montant = this.tarifs[module];
-    return montant !== null && Number.isSafeInteger(montant) && montant >= 0 && montant <= 1_000_000_000;
+  chargerTarifs(): void {
+    this.http.get<Tarif[]>('/api/plateforme/structures/tarifs').subscribe({
+      next: rows => rows.forEach(tarif => {
+        this.tarifs[tarif.module] = tarif.montantMensuel;
+        this.tarifsBrouillon[tarif.module] = tarif.montantMensuel;
+      }),
+      error: () => this.erreur = 'Impossible de charger les tarifs des modules.',
+    });
   }
-  enregistrerTarif(module: string): void {
-    if (!this.tarifValide(module)) return;
-    this.busy = true;
-    this.http.put<Tarif>(`/api/plateforme/structures/tarifs/${module}`, {montantMensuel: this.tarifs[module]})
-      .pipe(finalize(() => this.busy = false)).subscribe({
-        next: tarif => { this.tarifs[module] = tarif.montantMensuel; this.message = 'Tarif enregistré.'; },
-        error: () => this.message = 'Impossible d’enregistrer ce tarif.',
-      });
+  statut(s: Structure): 'Active' | 'Suspendue' | 'Expirée' | 'Sans module' {
+    if (!s.active) return 'Suspendue';
+    if (s.abonnementJusquau && s.abonnementJusquau < new Date().toISOString().slice(0, 10)) return 'Expirée';
+    return s.modules.length ? 'Active' : 'Sans module';
   }
   totalMensuel(s: Structure): string {
     if (!s.modules.length) return 'Aucun module';
-    if (s.modules.some(module => !Number.isSafeInteger(this.tarifs[module]))) return 'À définir';
-    return `${s.modules.reduce((total, module) => total + (this.tarifs[module] ?? 0), 0).toLocaleString('fr-FR')} FCFA / mois`;
+    if (s.modules.some(module => !Number.isSafeInteger(this.tarifs[module]))) return 'Tarif à définir';
+    const montant = s.modules.reduce((total, module) => total + (this.tarifs[module] ?? 0), 0);
+    return `${montant.toLocaleString('fr-FR')} FCFA / mois`;
   }
-  charger(): void {
-    this.http.get<Structure[]>('/api/plateforme/structures').subscribe({next: rows => this.structures = rows,
-      error: () => this.message = 'Impossible de charger les structures.'});
+  ouvrir(s: Structure): void {
+    this.selection = s;
+    this.brouillon = {...s, modules: [...s.modules]};
+    this.creation = false;
+    this.message = '';
+    this.erreur = '';
   }
-  choisir(s: Structure, module: string, event: Event): void {
-    s.modules = (event.target as HTMLInputElement).checked ? [...s.modules, module] : s.modules.filter(item => item !== module);
+  fermer(): void { if (!this.busy) { this.selection = undefined; this.brouillon = undefined; } }
+  choisir(module: string, event: Event): void {
+    if (!this.brouillon) return;
+    this.brouillon.modules = (event.target as HTMLInputElement).checked
+      ? [...this.brouillon.modules, module]
+      : this.brouillon.modules.filter(item => item !== module);
   }
-  enregistrer(s: Structure): void {
+  enregistrer(): void {
+    if (!this.selection || !this.brouillon || this.busy) return;
     this.busy = true;
-    this.http.put<Structure>('/api/plateforme/structures/' + s.id + '/abonnement',
-      {version: s.version, active: s.active, jusquau: s.abonnementJusquau || null, modules: s.modules})
-      .pipe(finalize(() => this.busy = false)).subscribe({next: updated => {
-        Object.assign(s, updated); this.message = 'Abonnement enregistré.';
-      }, error: () => this.message = 'Enregistrement impossible. Actualisez la page pour vérifier les changements.'});
+    this.erreur = '';
+    const id = this.selection.id;
+    const demande = {version: this.brouillon.version, active: this.brouillon.active,
+      jusquau: this.brouillon.abonnementJusquau || null, modules: this.brouillon.modules};
+    this.http.put<Structure>(`/api/plateforme/structures/${id}/abonnement`, demande)
+      .pipe(finalize(() => this.busy = false)).subscribe({
+        next: updated => {
+          this.structures = this.structures.map(s => s.id === id ? updated : s);
+          this.selection = undefined;
+          this.brouillon = undefined;
+          this.message = `Abonnement de ${updated.nom} enregistré.`;
+        },
+        error: error => this.erreur = error.status === 409
+          ? 'Cet abonnement a changé. Rechargez la liste avant de réessayer.'
+          : 'Enregistrement impossible. Vérifiez la connexion et réessayez.',
+      });
+  }
+  tarifValide(module: string): boolean {
+    const montant = this.tarifsBrouillon[module];
+    return montant !== null && Number.isSafeInteger(montant) && montant >= 0 && montant <= 1_000_000_000;
+  }
+  enregistrerTarif(module: string): void {
+    if (!this.tarifValide(module) || this.busy) return;
+    this.busy = true;
+    this.erreur = '';
+    this.http.put<Tarif>(`/api/plateforme/structures/tarifs/${module}`,
+      {montantMensuel: this.tarifsBrouillon[module]}).pipe(finalize(() => this.busy = false)).subscribe({
+        next: tarif => { this.tarifs[tarif.module] = tarif.montantMensuel; this.message = 'Tarif enregistré.'; },
+        error: () => this.erreur = 'Impossible d’enregistrer ce tarif.',
+      });
   }
   creer(): void {
+    if (this.busy) return;
     this.busy = true;
-    this.http.post<Structure>('/api/plateforme/structures', {nom: this.nom, email: this.email, password: this.password, modules: []})
-      .pipe(finalize(() => this.busy = false)).subscribe({next: () => {
-        this.password = ''; this.nom = ''; this.email = ''; this.creation = false; this.charger(); this.message = 'Structure créée.';
-      }, error: () => this.message = 'Création impossible. Vérifiez les champs et la disponibilité de l’email.'});
+    this.erreur = '';
+    this.http.post<Structure>('/api/plateforme/structures',
+      {nom: this.nom, email: this.email, password: this.password, modules: []})
+      .pipe(finalize(() => this.busy = false)).subscribe({
+        next: created => {
+          this.structures = [...this.structures, created];
+          this.password = ''; this.nom = ''; this.email = ''; this.creation = false;
+          this.message = `${created.nom} créée. Activez les modules souscrits avec « Gérer ».`;
+        },
+        error: error => this.erreur = error.status === 409
+          ? 'Cet email est déjà utilisé. Choisissez un autre administrateur.'
+          : 'Création impossible. Vérifiez les champs et la connexion.',
+      });
   }
 }

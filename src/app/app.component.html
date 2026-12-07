@@ -4,12 +4,14 @@
     <div class="app-brand">
       <button mat-icon-button type="button" aria-label="Menu des services" [attr.aria-expanded]="drawer.opened"
               aria-controls="services-nav" (click)="drawer.toggle()"><mat-icon>menu</mat-icon></button>
-      <a class="brand-link" routerLink="/dashboard" aria-label="Keneyaso, tableau de bord">
+      <a class="brand-link" [routerLink]="auth.isPlatformAdmin() ? '/plateforme' : '/dashboard'" aria-label="Keneyaso, accueil">
         <span class="brand-mark"><img src="assets/logo.svg" alt=""></span><span>Keneyaso</span>
       </a>
     </div>
     <div class="app-session">
-      @if (auth.getUserRole()?.nom === 'ADMIN') {
+      @if (auth.isPlatformAdmin()) {
+        <span class="staff-profile"><mat-icon aria-hidden="true">domain</mat-icon> Administration plateforme</span>
+      } @else if (auth.getUserRole()?.nom === 'ADMIN') {
         <span class="staff-profile"><mat-icon aria-hidden="true">verified_user</mat-icon> Administration</span>
       } @else {
         <span class="staff-profile"><mat-icon aria-hidden="true">badge</mat-icon> Espace du personnel</span>

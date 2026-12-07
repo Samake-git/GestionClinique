@@ -51,9 +51,13 @@ export const requireStaffAccess: CanActivateFn = route => {
   }));
 };
 
-export const onlyWhenSignedOut: CanActivateFn = () => inject(AuthService).isAuthenticated()
-  ? inject(Router).createUrlTree(['/dashboard'])
-  : true;
+export const onlyWhenSignedOut: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.isAuthenticated()) return true;
+  return auth.refreshPermissions().pipe(map(verified => verified
+    ? router.createUrlTree([auth.isPlatformAdmin() ? '/plateforme' : '/dashboard']) : true));
+};
 
 @Component({
   standalone: true,
