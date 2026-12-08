@@ -15,83 +15,109 @@
     }
     @for (p of pages; track $index; let n = $index) {
       <article class="ui-panel feuille">
-        <header class="entete">
-          <div class="structure"><strong>{{ structure?.nom }}</strong><small>{{ f.unite }} · chambre {{ f.chambre }}, lit {{ f.lit }}</small></div>
-          <h1>Feuille de température<small>remplie automatiquement depuis les relevés infirmiers</small></h1>
-          <small class="page">Page {{ n + 1 }} / {{ pages.length }}<br>Éditée le {{ imprimeLe | date:'d MMM y HH:mm':'':'fr' }}</small>
-        </header>
-        <dl class="identite">
-          <div><dt>Patient</dt><dd>{{ f.patient }}</dd></div>
-          <div><dt>Dossier</dt><dd>{{ f.numeroDossier ?? '—' }}</dd></div>
-          <div><dt>Né(e) le</dt><dd>{{ f.dateNaissance ? (f.dateNaissance | date:'dd/MM/yyyy') : '—' }}@if (f.sexe) { · {{ f.sexe }} }</dd></div>
-          <div><dt>Entrée</dt><dd>{{ f.entreeLe | date:'d MMM y HH:mm':'UTC':'fr' }}</dd></div>
-          <div><dt>Sortie</dt><dd>{{ f.sortieLe ? (f.sortieLe | date:'d MMM y HH:mm':'UTC':'fr') : 'En cours' }}</dd></div>
-          <div class="large"><dt>Motif</dt><dd>{{ f.motif }}@if (f.medecinReferent) { · {{ f.medecinReferent }} }</dd></div>
-        </dl>
+        <!-- En-tête du modèle homologué -->
+        <div class="entete">
+          <div class="bloc">
+            <p><span>Hôpital :</span> {{ structure?.nom }}</p>
+            <p><span>Service :</span> {{ f.unite }}</p>
+            <p class="double"><span><span>Salle :</span> {{ f.chambre }}</span><span><span>Lit :</span> {{ f.lit }}</span></p>
+          </div>
+          <div class="bloc">
+            <p><span>Nom :</span> <strong>{{ f.nom ?? f.patient }}</strong></p>
+            <p><span>Prénom :</span> <strong>{{ f.prenom }}</strong></p>
+            <p class="double"><span><span>Âge :</span> {{ f.age != null ? f.age + ' ans' : '' }}</span><span><span>Sexe :</span> {{ f.sexe }}</span></p>
+          </div>
+          <div class="bloc">
+            <p class="double"><span><span>Profession :</span> {{ f.profession }}</span><span><span>Ethnie :</span> {{ f.ethnie }}</span></p>
+            <p><span>Sit. matrimoniale :</span></p>
+            <p><span>Adresse :</span> {{ f.adresse }}</p>
+          </div>
+          <div class="bloc">
+            <p class="double"><span><span>Poids :</span> {{ f.poids ? f.poids + ' kg' : '' }}</span><span><span>Taille :</span> {{ f.taille ? f.taille + ' cm' : '' }}</span></p>
+            <p><span>Allergie :</span> <strong class="allergie">{{ f.allergies }}</strong></p>
+            <p><span>Groupe sanguin :</span> {{ f.groupeSanguin }}</p>
+          </div>
+          <div class="bloc">
+            <p><span>Date d’entrée :</span> {{ f.entreeLe | date:'dd/MM/yyyy HH:mm':'UTC' }}</p>
+            <p><span>Date de sortie :</span> {{ f.sortieLe ? (f.sortieLe | date:'dd/MM/yyyy HH:mm':'UTC') : '' }}</p>
+            <p><span>Diagnostic :</span> {{ f.motif }}</p>
+          </div>
+        </div>
 
         <table class="grille">
-          <colgroup><col class="etiq">@for (i of demiJournees; track i) { <col class="demi"> }</colgroup>
-          <thead>
-            <tr><th>Date</th>@for (j of p.jours; track $index) { <th colspan="2" class="jour">{{ j.date ? (j.date | date:'EEE dd/MM':'UTC':'fr') : '' }}</th> }</tr>
-            <tr><th>Jour d’hospitalisation</th>@for (j of p.jours; track $index) { <th colspan="2">{{ j.numero ? 'J' + j.numero : '' }}</th> }</tr>
-            <tr class="moments"><th></th>@for (c of p.colonnes; track $index) { <th>{{ c.soir ? 'S' : 'M' }}</th> }</tr>
-          </thead>
+          <colgroup>
+            <col [style.width.%]="partEtiquettes">
+            @for (i of demiJournees; track i) { <col [style.width.%]="partDemi"> }
+          </colgroup>
           <tbody>
-            <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
-              <svg [attr.viewBox]="(-etiquette) + ' 0 ' + (largeur + etiquette) + ' ' + haut" role="img" aria-label="Courbes de la température et du pouls">
-                @for (t of dixiemes; track t) { <line x1="0" [attr.x2]="largeur" [attr.y1]="yTemperature(t)" [attr.y2]="yTemperature(t)" class="fine" /> }
-                @for (t of graduations; track t) {
-                  <line [attr.x1]="-8" [attr.x2]="largeur" [attr.y1]="yTemperature(t)" [attr.y2]="yTemperature(t)" class="forte" [class.fievre]="t === 38" />
-                  <text [attr.x]="-etiquette + 8" [attr.y]="yTemperature(t) + 4" class="t">{{ t }}°</text>
-                  <text x="-12" [attr.y]="yTemperature(t) + 4" text-anchor="end" class="p">{{ 40 + (t - 35) * 20 }}</text>
+            <tr class="dates"><th class="droite">Date</th>
+              @for (j of p.jours; track $index) { <td colspan="2">{{ j ? (j | date:'dd/MM':'UTC') : '' }}</td> }</tr>
+            <tr class="moments"><th></th>
+              @for (i of demiJournees; track i) { <td [class.soir]="i % 2">{{ i % 2 ? 'S' : 'M' }}</td> }</tr>
+            <tr class="titre-traitement"><th>Traitement</th>@for (j of p.jours; track $index) { <td colspan="2"></td> }</tr>
+            @for (b of p.bandes; track $index) {
+              <tr class="traitement">
+                @if (b.ligne; as l) {
+                  <th [title]="l.libelle + ' · ' + detail(l)" [class.arrete]="l.arreteLe"><strong>{{ l.libelle }}</strong> <small>{{ detail(l) }}</small></th>
+                  @for (a of b.actifs; track $index) { <td colspan="2" [class.actif]="a">{{ a ? horaires(l) : '' }}</td> }
+                } @else {
+                  <th></th>@for (a of b.actifs; track $index) { <td colspan="2"></td> }
                 }
-                <text [attr.x]="-etiquette + 8" y="8" class="legende t">T °C</text>
-                <text x="-12" y="8" text-anchor="end" class="legende p">Pouls</text>
-                @for (i of demiJournees; track i) { <line [attr.x1]="i * col" [attr.x2]="i * col" y1="0" [attr.y2]="haut" [class]="i % 2 ? 'fine' : 'jour'" /> }
-                <line [attr.x1]="largeur" [attr.x2]="largeur" y1="0" [attr.y2]="haut" class="jour" />
+              </tr>
+            }
+            <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
+              <svg [attr.viewBox]="(-gauche) + ' 0 ' + (gauche + largeur) + ' ' + hauteur" role="img"
+                   aria-label="Courbes de la température, du pouls, de la respiration, de la tension et de la diurèse">
+                <!-- Échelles de gauche -->
+                @for (e of echelles; track e.nom; let i = $index) {
+                  <text [attr.x]="-gauche + i * etiq + etiq / 2" y="10" text-anchor="middle" class="titre-echelle">{{ e.nom }}</text>
+                  @if (i) { <line [attr.x1]="-gauche + i * etiq" [attr.x2]="-gauche + i * etiq" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="pointille" /> }
+                  @for (t of degres; track t) {
+                    <text [attr.x]="-gauche + i * etiq + etiq / 2" [attr.y]="t === 41 ? y(t) + 8 : y(t) - 2" text-anchor="middle"
+                          class="valeur-echelle" [class.t]="i === 4" [class.p]="i === 3">{{ e.valeur(t) }}</text>
+                  }
+                }
+                <line [attr.x1]="-gauche" [attr.x2]="largeur" [attr.y1]="entete - 13" [attr.y2]="entete - 13" class="forte" />
+                <!-- Grille : 5 lignes par degré, un trait fort par degré -->
+                @for (t of cinquiemes; track t) { <line x1="0" [attr.x2]="largeur" [attr.y1]="y(t)" [attr.y2]="y(t)" class="fine" /> }
+                @for (t of degres; track t) { <line [attr.x1]="-gauche" [attr.x2]="largeur" [attr.y1]="y(t)" [attr.y2]="y(t)" class="forte" /> }
+                <line x1="0" [attr.x2]="largeur" [attr.y1]="y(38)" [attr.y2]="y(38)" class="seuil" />
+                @for (i of demiJournees; track i) {
+                  <line [attr.x1]="i * col" [attr.x2]="i * col" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" [class]="i % 2 ? 'pointille' : 'jour'" />
+                }
+                <line [attr.x1]="largeur" [attr.x2]="largeur" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="jour" />
+                <line [attr.x1]="-gauche" [attr.x2]="-gauche" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="jour" />
+
+                <!-- Tension : barre de la maxima à la minima (échelle T.A. en cmHg) -->
+                @for (c of mesuresDe(p); track c.id) {
+                  @if (c.tensionSystolique != null && c.tensionDiastolique != null) {
+                    <g class="ta" [class.alerte]="hypertension(c)">
+                      <line [attr.x1]="x(p, c)" [attr.x2]="x(p, c)" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionDiastolique)" />
+                      <line [attr.x1]="x(p, c) - 3" [attr.x2]="x(p, c) + 3" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionSystolique)" />
+                      <line [attr.x1]="x(p, c) - 3" [attr.x2]="x(p, c) + 3" [attr.y1]="yTa(c.tensionDiastolique)" [attr.y2]="yTa(c.tensionDiastolique)" />
+                      <title>TA {{ c.tensionSystolique }}/{{ c.tensionDiastolique }} mmHg · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title>
+                    </g>
+                  }
+                }
+                <polyline [attr.points]="trace(p, diurese, yD)" class="courbe-diurese" />
+                <polyline [attr.points]="trace(p, respiration, yR)" class="courbe-resp" />
                 <polyline [attr.points]="trace(p, pouls, yP)" class="courbe-pouls" />
                 <polyline [attr.points]="trace(p, temperature, yT)" class="courbe-temperature" />
                 @for (c of mesuresDe(p); track c.id) {
-                  @if (c.pouls != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yPouls(c.pouls)" r="3.2" class="point-pouls" [class.alerte]="tachycardie(c.pouls)"><title>Pouls {{ c.pouls }}/min · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title></circle> }
-                  @if (c.temperature != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yTemperature(c.temperature)" r="3.6" class="point-temperature" [class.alerte]="fievre(c.temperature)"><title>{{ c.temperature }} °C · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title></circle> }
+                  @if (c.diurese != null) { <rect [attr.x]="x(p, c) - 2.2" [attr.y]="yDiurese(c.diurese) - 2.2" width="4.4" height="4.4" class="point-diurese"><title>{{ bulle(c) }}</title></rect> }
+                  @if (c.frequenceRespiratoire != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yResp(c.frequenceRespiratoire)" r="2.2" class="point-resp" [class.alerte]="polypnee(c.frequenceRespiratoire)"><title>{{ bulle(c) }}</title></circle> }
+                  @if (c.pouls != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yPouls(c.pouls)" r="2.4" class="point-pouls" [class.alerte]="tachycardie(c.pouls)"><title>{{ bulle(c) }}</title></circle> }
+                  @if (c.temperature != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="y(c.temperature)" r="2.6" class="point-temperature" [class.alerte]="fievre(c.temperature)"><title>{{ bulle(c) }}</title></circle> }
                 }
               </svg>
             </td></tr>
-            <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
-              <svg [attr.viewBox]="(-etiquette) + ' 0 ' + (largeur + etiquette) + ' ' + hautTa" role="img" aria-label="Tension artérielle">
-                @for (v of [60, 100, 140, 180]; track v) {
-                  <line x1="0" [attr.x2]="largeur" [attr.y1]="yTa(v)" [attr.y2]="yTa(v)" class="fine" [class.fievre]="v === 140" />
-                  <text x="-12" [attr.y]="yTa(v) + 4" text-anchor="end" class="g">{{ v }}</text>
-                }
-                <text [attr.x]="-etiquette + 8" [attr.y]="yTa(100) + 4" class="legende">TA (mmHg)</text>
-                @for (i of demiJournees; track i) { <line [attr.x1]="i * col" [attr.x2]="i * col" y1="0" [attr.y2]="hautTa" [class]="i % 2 ? 'fine' : 'jour'" /> }
-                <line [attr.x1]="largeur" [attr.x2]="largeur" y1="0" [attr.y2]="hautTa" class="jour" />
-                @for (c of mesuresDe(p); track c.id) {
-                  @if (c.tensionSystolique != null && c.tensionDiastolique != null) {
-                    <line [attr.x1]="x(p, c)" [attr.x2]="x(p, c)" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionDiastolique)" class="ta" [class.alerte]="hypertension(c)" />
-                    <line [attr.x1]="x(p, c) - 4" [attr.x2]="x(p, c) + 4" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionSystolique)" class="ta" [class.alerte]="hypertension(c)" />
-                    <line [attr.x1]="x(p, c) - 4" [attr.x2]="x(p, c) + 4" [attr.y1]="yTa(c.tensionDiastolique)" [attr.y2]="yTa(c.tensionDiastolique)" class="ta" [class.alerte]="hypertension(c)" />
-                  }
-                }
-              </svg>
-            </td></tr>
-            <tr class="titre-bloc"><th [attr.colspan]="demiJournees.length + 1">Relevés</th></tr>
-            <tr><th>Température (°C)</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, fievreDe)">@if (valeur(c, lireTemperature); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
-            <tr><th>Pouls (/min)</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, tachyDe)">@if (valeur(c, lirePouls); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
-            @for (l of lignes; track l.nom) {
-              <tr><th>{{ l.nom }}</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, l.alerte)">@if (valeur(c, l.lire); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
-            }
-            <tr class="titre-bloc"><th [attr.colspan]="demiJournees.length + 1">Traitements prescrits</th></tr>
-            @for (l of lignesDe(p); track l.id) {
-              <tr class="traitement"><th>{{ l.libelle }}<small>{{ detail(l) }}</small></th>
-                @for (j of p.jours; track $index) { <td colspan="2" [class.actif]="actif(l, j.date)">{{ actif(l, j.date) ? '✓' : '' }}</td> }</tr>
-            } @empty {
-              <tr><th>—</th><td [attr.colspan]="demiJournees.length" class="vide-cellule">Aucun traitement sur cette période.</td></tr>
-            }
           </tbody>
         </table>
-        <p class="legende-bas"><span class="cle temperature"></span> Température · <span class="cle pouls"></span> Pouls (même échelle : 1 °C = 20/min)
-          · trait orange : 38 °C · <b>rouge</b> : hors norme · M = 0 h–12 h, S = 12 h–24 h · chaque case donne le dernier relevé de la demi-journée (+n : autres relevés, tous sur la courbe)</p>
+        <footer class="pied">
+          <span><span class="cle temperature"></span> T° · <span class="cle pouls"></span> Pouls · <span class="cle resp"></span> Respiration
+            · <span class="cle ta"></span> T.A. (maxima–minima) · <span class="cle diurese"></span> Diurèse · <b>rouge</b> : hors norme · trait orange : 38 °C</span>
+          <span>Dossier {{ f.numeroDossier ?? '—' }} · remplie automatiquement depuis les relevés infirmiers · feuille {{ n + 1 }}/{{ pages.length }}</span>
+        </footer>
       </article>
     }
   }
