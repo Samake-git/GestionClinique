@@ -1,76 +1,101 @@
-<!-- Div principale contenant tout le contenu pour les Tickets -->
-<div class="main-container">
-  <h2>{{ isEditMode ? 'Modifier Ticket' : 'Ajouter Ticket' }}</h2>
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Accueil et tickets</h1><p>Retrouvez un patient et orientez sa visite vers le bon service.</p></div>
+    @if (auth.hasPermission('ACCUEIL.CREATE')) {
+      <button class="ui-button primary" type="button" (click)="nouveau()">
+        <mat-icon aria-hidden="true">add</mat-icon> Nouveau ticket</button>
+    }
+    <app-guide cle="tickets" />
+      </header>
 
-  <!-- Formulaire pour Ajouter ou Modifier un Ticket -->
-  <div class="form-container">
-    <form [formGroup]="ticketForm" (ngSubmit)="onSubmitTicket()">
-      <mat-form-field class="full-width">
-        <mat-label>Description du Ticket</mat-label>
-        <input matInput formControlName="description" placeholder="Description" required />
-      </mat-form-field>
+  <section class="ui-panel" aria-label="File d’accueil">
+    <div class="ui-toolbar">
+      <label class="ui-field">Rechercher un ticket
+        <input class="ui-input" type="search" #filtre (input)="liste.filtrer(filtre.value)"
+               placeholder="Patient, téléphone, description ou nº de ticket">
+      </label>
+    </div>
+    @if (liste.premierChargement) { <p role="status">Chargement des tickets…</p> }
+    @if (liste.erreur) {
+      <p class="ui-alerte" role="alert">Impossible de charger les tickets.
+        <button class="ui-button" type="button" (click)="liste.charger()">Réessayer</button></p>
+    }
+    @if (!liste.premierChargement) {
+      <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
+        [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
+        label="Tickets"
+        [emptyLabel]="liste.recherche ? 'Aucun ticket ne correspond à « ' + liste.recherche + ' ».' : 'Aucun ticket pour le moment.'">
+        <table>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Motif</th><th scope="col">Téléphone</th>
+            <th scope="col">État</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (t of pagination.rows; track t.id) {
+              <tr>
+                <td><span class="table-person">{{ t.patientAccueil ? t.patientAccueil.prenom + ' ' + t.patientAccueil.nom : 'Patient à associer' }}</span>
+                  <span class="table-secondary">Ticket nº {{ t.id }}{{ t.dateCreation ? ' · ' + (t.dateCreation | date:'dd/MM HH:mm') : '' }}</span></td>
+                <td>{{ t.motifConsultation.nom || '—' }}<span class="table-secondary">{{ t.description }}</span></td>
+                <td>{{ t.tel }}</td>
+                <td>
+                  <span class="ui-tag" [class.warning]="t.etat === 'En Attente' || t.etat === 'Attente'" [class.neutral]="t.etat === 'Traiter'">{{ etat(t) }}</span>
+                  @if (t.estPaye) { <span class="ui-tag paye">Payé</span> }
+                </td>
+                <td>
+                  <div class="table-actions">
+                    @if (t.patientAccueil && auth.hasPermission('TRIAGE.READ')) {
+                      <button class="ui-button" type="button" (click)="ouvrirTriage(t)">Triage</button>
+                    }
+                    @if (t.patientAccueil && t.etat !== 'Traiter' && auth.hasPermission('CONSULTATIONS.READ') && auth.hasPermission('CONSULTATIONS.CREATE')) {
+                      <button class="ui-button" type="button" (click)="ouvrirConsultation(t)">Consultation</button>
+                    }
+                    @if (auth.hasPermission('CAISSE.READ') && t.patientAccueil && !t.estPaye) {
+                      <a class="ui-button" [routerLink]="['/caisse', t.id]">Caisse</a>
+                    }
+                    @if (auth.hasPermission('CAISSE.READ') && t.estPaye) {
+                      <button class="ui-button ui-icone" type="button" (click)="imprimerRecu(t)" title="Imprimer le reçu"
+                              [attr.aria-label]="'Imprimer le reçu du ticket nº ' + t.id"><mat-icon aria-hidden="true">print</mat-icon></button>
+                    }
+                    @if (auth.hasPermission('ACCUEIL.UPDATE')) {
+                      <button class="ui-button ui-icone" type="button" (click)="modifier(t)" title="Modifier"
+                              [attr.aria-label]="'Modifier le ticket nº ' + t.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                    }
+                    @if (auth.hasPermission('ACCUEIL.DELETE')) {
+                      <button class="ui-button ui-icone danger" type="button" (click)="supprimer(t)" title="Supprimer" [disabled]="!!suppression"
+                              [attr.aria-label]="'Supprimer le ticket nº ' + t.id"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-pages>
+    }
+  </section>
+</main>
 
-      <mat-form-field class="full-width">
-        <mat-label>Téléphone</mat-label>
-        <input matInput formControlName="tel" placeholder="Téléphone" required />
-      </mat-form-field>
-
-      <mat-form-field class="full-width">
-        <mat-label>Motif de Consultation</mat-label>
-        <mat-select formControlName="motifConsultationId" required>
-          <mat-option *ngFor="let option of motifConsultation" [value]="option.id">
-            {{ option.nom }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <div class="button-container">
-        <!-- Bouton Ajouter ou Modifier selon l'état isEditMode -->
-        <button mat-raised-button color="primary" type="submit" *ngIf="!isEditMode">Ajouter Ticket</button>
-        <button mat-raised-button color="primary" type="submit" *ngIf="isEditMode">Modifier Ticket</button>
-
-        <!-- Bouton Annuler visible uniquement en mode édition -->
-        <button mat-raised-button color="warn" (click)="resetForm()" *ngIf="isEditMode">Annuler</button>
-      </div>
-    </form>
-  </div>
-
-  <h2>Liste des Tickets</h2>
-  <!-- Tableau des tickets -->
-  <div class="table-container">
-    <table mat-table [dataSource]="tickets" class="mat-elevation-z8">
-      <ng-container matColumnDef="description">
-        <th mat-header-cell *matHeaderCellDef> Description </th>
-        <td mat-cell *matCellDef="let ticket"> {{ ticket.description }} </td>
-      </ng-container>
-
-      <ng-container matColumnDef="tel">
-        <th mat-header-cell *matHeaderCellDef> Téléphone </th>
-        <td mat-cell *matCellDef="let ticket"> {{ ticket.tel }} </td>
-      </ng-container>
-
-      <ng-container matColumnDef="action">
-        <th mat-header-cell *matHeaderCellDef> Action </th>
-        <td mat-cell *matCellDef="let ticket">
-          <button mat-icon-button color="primary" (click)="editTicket(ticket)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="deleteTicket(ticket.id)">
-            <mat-icon>delete</mat-icon>
-          </button>
-          <!-- Bouton de paiement -->
-          <button mat-icon-button color="accent" (click)="payerTicket(ticket.id)">
-            <mat-icon>payment</mat-icon>
-          </button>
-          <!-- Bouton d'impression -->
-          <button mat-icon-button color="accent" (click)="imprimerRecu(ticket)">
-            <mat-icon>print</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="['description', 'tel', 'action']"></tr>
-      <tr mat-row *matRowDef="let row; columns: ['description', 'tel', 'action'];"></tr>
-    </table>
-  </div>
-</div>
+<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le ticket nº ' + selection.id : 'Nouveau ticket'"
+  [sousTitre]="selection ? '' : 'Retrouvez le patient puis indiquez le motif de sa visite.'" icone="confirmation_number"
+  largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
+  <form id="form-ticket" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+    <app-choix-patient class="large" libelle="Rechercher le patient" [patient]="patient" [source]="sourcePatients"
+                       [verrouille]="!!selection?.patientAccueil" (patientChange)="choisirPatient($event)" />
+    <label class="ui-field large">Motif de consultation
+      <select formControlName="motifConsultationId">
+        <option [ngValue]="0" disabled>Choisir un motif</option>
+        @for (m of motifConsultation; track m.id) { <option [ngValue]="m.id">{{ m.nom }}{{ m.prix ? ' · ' + m.prix + ' FCFA' : '' }}</option> }
+      </select>
+    </label>
+    <label class="ui-field">Description
+      <input formControlName="description" maxlength="255" placeholder="Ex. fièvre depuis 2 jours">
+    </label>
+    <label class="ui-field">Téléphone
+      <input formControlName="tel" maxlength="30" inputmode="tel" placeholder="Ex. 70 00 00 00">
+    </label>
+  </form>
+  @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-ticket" [disabled]="enregistrement">
+      {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Créer le ticket' }}</button>
+  </ng-container>
+</app-modale>

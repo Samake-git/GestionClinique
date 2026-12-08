@@ -1,0 +1,69 @@
+<app-modale [ouverte]="ouvert()" titre="Prescrire des analyses" icone="add_circle" largeur="58rem" [occupee]="envoi" (fermee)="fermer()"
+  sousTitre="Choisissez un bilan et/ou des examens, puis la priorité. Un examen déjà en cours pour cette consultation n’est pas prescrit deux fois.">
+  <form id="form-prescription" class="prescription" (ngSubmit)="prescrire()">
+    <fieldset class="priorite">
+      <legend>Priorité</legend>
+      <label [class.actif]="priorite === 'ROUTINE'"><input type="radio" name="priorite" value="ROUTINE" [(ngModel)]="priorite">
+        <mat-icon aria-hidden="true">schedule</mat-icon> Routine</label>
+      <label class="urgent" [class.actif]="priorite === 'URGENT'"><input type="radio" name="priorite" value="URGENT" [(ngModel)]="priorite">
+        <mat-icon aria-hidden="true">bolt</mat-icon> Urgent</label>
+    </fieldset>
+
+    @if (bilans.length) {
+      <section class="bilans" aria-label="Bilans">
+        <h3>Bilans</h3>
+        <div class="puces">
+          @for (b of bilans; track b.id) {
+            <button type="button" class="puce" [class.choisie]="bilanId === b.id" [attr.aria-pressed]="bilanId === b.id" (click)="choisirBilan(b)">
+              <strong>{{ b.nom }}</strong><small>{{ b.examens.length }} examens · {{ b.total | number }} FCFA</small></button>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="examens" aria-label="Examens">
+      <div class="examens-tete">
+        <h3>Examens</h3>
+        <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+          <input type="search" name="recherche" [(ngModel)]="recherche" placeholder="Rechercher un examen" aria-label="Rechercher un examen"></label>
+      </div>
+      <div class="liste">
+        @for (groupe of groupes; track groupe.discipline) {
+          <div class="discipline">
+            <h4>{{ groupe.discipline }}</h4>
+            @for (type of groupe.types; track type.id) {
+              <label class="examen" [class.coche]="choisis.has(type.id) || dansBilan(type)">
+                <input type="checkbox" [checked]="choisis.has(type.id) || dansBilan(type)" [disabled]="dansBilan(type) || envoi"
+                       (change)="basculer(type)" [name]="'examen-' + type.id">
+                <span>{{ type.nom }}@if (dansBilan(type)) { <small class="via">dans le bilan</small> }</span>
+                <small>{{ type.prix | number }} FCFA</small>
+              </label>
+            }
+          </div>
+        } @empty { <p class="vide">Aucun examen ne correspond.</p> }
+      </div>
+    </section>
+
+    <label class="ui-field">Renseignements cliniques <small class="muted">(facultatif)</small>
+      <textarea name="renseignements" [(ngModel)]="renseignements" maxlength="300" rows="2"
+                placeholder="Ex. fièvre depuis 3 jours, sous antipaludéen, à jeun…"></textarea></label>
+  </form>
+
+  @if (selection.length) {
+    <div class="recap" [class.urgent]="priorite === 'URGENT'">
+      <div><strong>{{ selection.length }} examen(s)</strong> · {{ total | number }} FCFA
+        @if (priorite === 'URGENT') { · <span class="ui-tag alert-tag">Urgent</span> }</div>
+      <ul>
+        @for (type of selection; track type.id) {
+          <li>{{ type.nom }} <small>rendu sous {{ duree(delai(type)) }}</small></li>
+        }
+      </ul>
+    </div>
+  }
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-prescription" [disabled]="!selection.length || envoi">
+      {{ envoi ? 'Enregistrement…' : selection.length ? 'Prescrire ' + selection.length + ' examen(s)' : 'Prescrire' }}</button>
+  </ng-container>
+</app-modale>

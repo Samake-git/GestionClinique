@@ -1,0 +1,152 @@
+<main class="partogramme-page report-page">
+  <nav class="actions no-print">
+    <a class="ui-button" [routerLink]="['/maternite/grossesses', dossier?.id ?? route.snapshot.paramMap.get('id')]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour au dossier</a>
+    @if (dossier && colonnes.length) { <button class="ui-button primary" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer (A4 paysage)</button> }
+  </nav>
+
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (dossier; as d) {
+    @if (!a || !colonnes.length) {
+      <p class="ui-panel vide">Le partogramme se génère dès que l’admission en salle de naissance et au moins un contrôle sont saisis.</p>
+    } @else {
+    <article class="ui-panel feuille">
+      <header class="entete">
+        <div>
+          <strong>{{ structure?.nom }}</strong>
+          <small>Maternité · {{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
+        </div>
+        <h1>Partogramme <small>guide de gestion du travail (GGTA, OMS)</small></h1>
+        <small class="edition">Généré le {{ imprimeLe | date:'d MMM y HH:mm':'':'fr' }}</small>
+      </header>
+
+      <dl class="identite">
+        <div><dt>Patiente</dt><dd>{{ d.patiente }}<small>{{ d.numeroDossier }} · {{ d.age ?? '—' }} ans</small></dd></div>
+        <div><dt>G · P · V</dt><dd>G{{ d.gestite }} P{{ d.parite }} V{{ d.enfantsVivants }}@if (d.cesariennes) { <small class="rouge">Utérus cicatriciel ({{ d.cesariennes }})</small> }</dd></div>
+        <div><dt>Terme à l’entrée</dt><dd>{{ sa(a.ageGestationnel) }}<small>Groupe {{ d.groupeSanguin ?? '—' }}</small></dd></div>
+        <div><dt>Entrée</dt><dd>{{ a.admiseLe | date:'d MMM HH:mm':'UTC':'fr' }}<small>{{ a.motif }}</small></dd></div>
+        <div><dt>Début du travail</dt><dd>{{ a.debutTravail ? (a.debutTravail | date:'d MMM HH:mm':'UTC':'fr') : '—' }}<small>{{ a.travailInduit ? 'Induit' : 'Spontané' }}</small></dd></div>
+        <div><dt>Rupture des membranes</dt><dd>{{ a.ruptureMembranes ? (a.ruptureMembranes | date:'d MMM HH:mm':'UTC':'fr') : 'Poche intacte' }}</dd></div>
+        <div><dt>Phase active</dt><dd>{{ a.phaseActiveLe ? (a.phaseActiveLe | date:'d MMM HH:mm':'UTC':'fr') : '—' }}</dd></div>
+        <div class="large"><dt>Facteurs de risque</dt><dd>@if (d.risques.length) { <span class="rouge">@for (r of d.risques; track r; let last = $last) { {{ l.risques[r] }}{{ last ? '' : ', ' }} }</span> } @else { Aucun }</dd></div>
+      </dl>
+      @if (a.controles.length) {
+        <p class="controles">@for (c of a.controles; track c.parametre) { @if (c.classe === 'ALERTE' || c.classe === 'REFERENCE') {
+          <span [attr.data-classe]="c.classe">{{ c.parametre }} : {{ c.valeur }}</span> } }</p>
+      }
+
+      <!-- ===== Courbes ===== -->
+      <section class="courbes">
+        <svg [attr.viewBox]="'0 0 ' + largeur + ' 24'" class="axe-heures" aria-hidden="true">
+          @for (g of graduations; track g.x) { <text [attr.x]="g.x" y="10" text-anchor="middle" class="h">{{ g.texte }}</text><text [attr.x]="g.x" y="22" text-anchor="middle" class="hh">{{ g.heure }}</text> }
+        </svg>
+
+        <figure>
+          <figcaption>Rythme cardiaque fœtal (/min) <small>zone normale 120–160</small></figcaption>
+          <svg [attr.viewBox]="'0 0 ' + largeur + ' ' + rcf.hauteur" role="img" aria-label="Courbe du rythme cardiaque fœtal">
+            <rect [attr.x]="gauche" [attr.y]="y(rcf, 160)" [attr.width]="largeur - gauche - 10" [attr.height]="y(rcf, 120) - y(rcf, 160)" class="zone-normale" />
+            @for (v of lignesY(rcf, 20); track v) { <line [attr.x1]="gauche" [attr.x2]="largeur - 10" [attr.y1]="y(rcf, v)" [attr.y2]="y(rcf, v)" class="grille" /><text [attr.x]="gauche - 6" [attr.y]="y(rcf, v) + 4" text-anchor="end" class="g">{{ v }}</text> }
+            @for (g of graduations; track g.x) { <line [attr.x1]="g.x" [attr.x2]="g.x" y1="8" [attr.y2]="rcf.hauteur - 8" class="grille" /> }
+            <polyline [attr.points]="trace(rcf, rcfDe)" class="courbe" />
+            @for (s of points(rcfDe); track s.id) { <circle [attr.cx]="x(s.faiteLe)" [attr.cy]="y(rcf, s.rcfBase!)" r="4.5" [class.hors]="alerte('rcfBase', s)" class="point" /> }
+          </svg>
+        </figure>
+
+        <figure>
+          <figcaption>Dilatation du col <b>X</b> (cm) et descente de la tête <b>O</b> (5es)
+            <small><span class="trait-limite"></span> limite du guide : 5 cm 6 h · 6 cm 5 h · 7 cm 3 h · 8 cm 2 h 30 · 9 cm 2 h</small></figcaption>
+          <svg [attr.viewBox]="'0 0 ' + largeur + ' ' + col.hauteur" role="img" aria-label="Courbe de la dilatation et de la descente">
+            <defs><clipPath id="zone-col"><rect [attr.x]="gauche" y="0" [attr.width]="largeur - gauche - 10" [attr.height]="col.hauteur" /></clipPath></defs>
+            @for (v of lignesY(col, 1); track v) {
+              <line [attr.x1]="gauche" [attr.x2]="largeur - 10" [attr.y1]="y(col, v)" [attr.y2]="y(col, v)" class="grille" [class.forte]="v === 5" />
+              <text [attr.x]="gauche - 6" [attr.y]="y(col, v) + 4" text-anchor="end" class="g">{{ v }}</text>
+              @if (v % 2 === 0) { <text [attr.x]="largeur - 4" [attr.y]="y(col, v) + 4" text-anchor="end" class="g o">{{ v / 2 }}</text> }
+            }
+            @for (g of graduations; track g.x) { <line [attr.x1]="g.x" [attr.x2]="g.x" y1="8" [attr.y2]="col.hauteur - 8" class="grille" /> }
+            <polyline [attr.points]="limite" class="limite" clip-path="url(#zone-col)" />
+            <polyline [attr.points]="trace(col, dilatationDe)" class="courbe" />
+            <polyline [attr.points]="trace(col, descenteDe)" class="courbe descente" />
+            @for (s of points(descenteDe); track s.id) { <circle [attr.cx]="x(s.faiteLe)" [attr.cy]="y(col, s.descente! * 2)" r="5.5" class="rond" /> }
+            @for (s of points(dilatationDe); track s.id) {
+              <text [attr.x]="x(s.faiteLe)" [attr.y]="y(col, s.dilatation!) + 6" text-anchor="middle" class="marque" [class.hors]="dilatationEnRetard(s)">X</text>
+            }
+          </svg>
+        </figure>
+
+        <figure>
+          <figcaption>Contractions par 10 minutes <small><span class="cu-faible leg"></span> &lt; 20 s · <span class="cu-moyenne leg"></span> 20–40 s · <span class="cu-forte leg"></span> &gt; 40 s · normal 3 à 5</small></figcaption>
+          <svg [attr.viewBox]="'0 0 ' + largeur + ' ' + cu.hauteur" role="img" aria-label="Contractions utérines">
+            @for (v of lignesY(cu, 1); track v) { <line [attr.x1]="gauche" [attr.x2]="largeur - 10" [attr.y1]="y(cu, v)" [attr.y2]="y(cu, v)" class="grille" /><text [attr.x]="gauche - 6" [attr.y]="y(cu, v) + 4" text-anchor="end" class="g">{{ v }}</text> }
+            @for (g of graduations; track g.x) { <line [attr.x1]="g.x" [attr.x2]="g.x" y1="8" [attr.y2]="cu.hauteur - 8" class="grille" /> }
+            @for (s of points(contractionsDe); track s.id) {
+              <rect [attr.x]="x(s.faiteLe) - barre / 2" [attr.y]="y(cu, s.contractions!)" [attr.width]="barre" [attr.height]="y(cu, 0) - y(cu, s.contractions!)"
+                [attr.class]="intensite(s) + (alerte('contractions', s) ? ' hors' : '')" />
+            }
+          </svg>
+        </figure>
+
+        <figure>
+          <figcaption>Pouls <b>•</b> et tension artérielle <b>↕</b> de la mère <small>alerte : pouls &lt; 60 ou ≥ 120 · TA ≥ 140/90</small></figcaption>
+          <svg [attr.viewBox]="'0 0 ' + largeur + ' ' + mere.hauteur" role="img" aria-label="Pouls et tension de la mère">
+            @for (v of lignesY(mere, 20); track v) { <line [attr.x1]="gauche" [attr.x2]="largeur - 10" [attr.y1]="y(mere, v)" [attr.y2]="y(mere, v)" class="grille" [class.forte]="v === 140" /><text [attr.x]="gauche - 6" [attr.y]="y(mere, v) + 4" text-anchor="end" class="g">{{ v }}</text> }
+            @for (g of graduations; track g.x) { <line [attr.x1]="g.x" [attr.x2]="g.x" y1="8" [attr.y2]="mere.hauteur - 8" class="grille" /> }
+            @for (s of colonnes; track s.id) {
+              @if (s.tensionSystolique != null && s.tensionDiastolique != null) {
+                <line [attr.x1]="x(s.faiteLe)" [attr.x2]="x(s.faiteLe)" [attr.y1]="y(mere, s.tensionSystolique)" [attr.y2]="y(mere, s.tensionDiastolique)" class="ta"
+                  [class.hors]="alerte('tensionSystolique', s) || alerte('tensionDiastolique', s)" />
+                <path [attr.d]="'M' + (x(s.faiteLe) - 5) + ',' + (y(mere, s.tensionSystolique) + 6) + 'l5,-6l5,6'" class="ta" [class.hors]="alerte('tensionSystolique', s)" />
+                <path [attr.d]="'M' + (x(s.faiteLe) - 5) + ',' + (y(mere, s.tensionDiastolique) - 6) + 'l5,6l5,-6'" class="ta" [class.hors]="alerte('tensionDiastolique', s)" />
+              }
+            }
+            <polyline [attr.points]="trace(mere, poulsDe)" class="courbe pouls" />
+            @for (s of points(poulsDe); track s.id) { <circle [attr.cx]="x(s.faiteLe)" [attr.cy]="y(mere, s.pouls!)" r="4" class="point" [class.hors]="alerte('pouls', s)" /> }
+          </svg>
+        </figure>
+      </section>
+    </article>
+
+    <!-- ===== Grille complète ===== -->
+    <article class="ui-panel feuille saut">
+      <h2>Grille de surveillance <small>· {{ colonnes.length }} contrôle(s) · durée {{ duree }} · {{ alertesTotales }} colonne(s) en alerte</small></h2>
+      <table class="grille-partographe">
+        <thead>
+          <tr><th colspan="2">Heure</th><th class="repere">Alerte</th>
+            @for (s of colonnes; track s.id) { <th class="col" [class.stade2]="s.deuxiemeStade">{{ s.faiteLe | date:'HH:mm':'UTC' }}<small>{{ heure(s) }}</small></th> }
+          </tr>
+        </thead>
+        @for (g of groupes; track g.nom) {
+          <tbody>
+            @for (ligne of g.lignes; track ligne.champ; let premier = $first) {
+              <tr>
+                @if (premier) { <th class="groupe" [attr.rowspan]="g.lignes.length"><span>{{ g.nom }}</span></th> }
+                <th scope="row">{{ ligne.nom }}</th><td class="repere">{{ ligne.repere }}</td>
+                @for (s of colonnes; track s.id) { <td [class.rouge]="alerte(ligne.champ, s, s.alertes)" [class.texte]="g.nom === 'Médicaments' || g.nom === 'Prise de décision partagée'">{{ ligne.texte(s) }}</td> }
+              </tr>
+            }
+          </tbody>
+        }
+        <tbody>
+          <tr class="bilan"><th colspan="3">Alertes de la colonne</th>
+            @for (s of colonnes; track s.id) { <td [class.rouge]="s.alertes.length">@if (s.alertes.length) { <ul>@for (x of s.alertes; track x) { <li>{{ x }}</li> }</ul> } @else { ✓ }</td> }
+          </tr>
+          <tr><th colspan="3">Initiales du prestataire</th>@for (s of colonnes; track s.id) { <td [title]="s.auteur ?? ''">{{ initiales(s.auteur) }}</td> }</tr>
+        </tbody>
+      </table>
+
+      @if (d.accouchement; as acc) {
+        <section class="issue">
+          <h2>Issue</h2>
+          <p><b>{{ l.modes[acc.mode] }}</b> le {{ acc.survenuLe | date:'d MMM y à HH:mm':'UTC':'fr' }} ({{ sa(acc.ageGestationnel) }})
+            @if (acc.indicationCesarienne) { · indication : {{ acc.indicationCesarienne }} }
+            @if (acc.perteSanguine != null) { · pertes {{ acc.perteSanguine }} mL }
+            @if (acc.accoucheur) { · par {{ acc.accoucheur }} }</p>
+          <ul>@for (e of acc.enfants; track e.id) {
+            <li>Enfant {{ e.rang }} : {{ l.sexes[e.sexe] }}, {{ l.issues[e.issue] }}@if (e.poids) { , {{ e.poids }} g }
+              @if (e.apgar1 != null) { · Apgar {{ e.apgar1 }}/{{ e.apgar5 ?? '—' }} }@if (e.reanimation) { · <span class="rouge">réanimé</span> }</li>
+          }</ul>
+        </section>
+      }
+      <footer class="signatures"><span>Sage-femme / accoucheur :</span><span>Médecin :</span></footer>
+    </article>
+    }
+  }
+</main>

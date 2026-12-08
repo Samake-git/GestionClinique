@@ -1,0 +1,100 @@
+.partogramme-page { max-width: 80rem; line-height: 1.3; }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .7rem; margin-bottom: 1rem; }
+.actions .ui-button { display: inline-flex; align-items: center; gap: .35rem; }
+.vide { color: var(--muted); }
+.feuille { display: grid; gap: .8rem; margin-bottom: 1.2rem; padding: clamp(.8rem, 2vw, 1.4rem); font-size: .86rem; }
+.rouge { color: #b42318; font-weight: 700; }
+
+.entete { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 1rem; padding-bottom: .5rem;
+  border-bottom: 3px solid #b8467a; }
+.entete div { display: grid; }
+.entete small { color: var(--muted); }
+.entete h1 { display: grid; margin: 0; text-align: center; font: 700 1.4rem/1.15 var(--title-font); color: #8a2452; }
+.entete h1 small { font-size: .78rem; font-weight: 500; }
+.edition { text-align: right; }
+
+.identite { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .4rem 1rem; margin: 0; }
+.identite dt { color: var(--muted); font-size: .66rem; text-transform: uppercase; letter-spacing: .03em; }
+.identite dd { margin: 0; font-weight: 600; }
+.identite dd small { display: block; color: var(--muted); font-weight: 400; font-size: .76rem; }
+.controles { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; }
+.controles span { padding: .1rem .5rem; border-radius: 99px; font-size: .76rem; font-weight: 600; }
+.controles [data-classe=ALERTE] { background: #fff6e8; color: #7a3f00; }
+.controles [data-classe=REFERENCE] { background: #fdeef0; color: #8f1d2c; }
+
+/* ---------- Courbes */
+.courbes { display: grid; gap: .2rem; }
+.courbes figure { margin: 0; }
+figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; padding: .15rem .5rem; border-radius: 5px; background: #fbe4ee;
+  color: #5b1638; font-size: .78rem; font-weight: 700; }
+figcaption small { color: #6d3550; font-weight: 500; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axe-heures .h { font-size: 13px; font-weight: 700; fill: #5b1638; }
+.axe-heures .hh { font-size: 11px; fill: #667085; }
+.g { font-size: 11px; fill: #667085; }
+.g.o { fill: #2f5d8a; }
+.grille { stroke: #e4e7ec; stroke-width: 1; }
+.grille.forte { stroke: #98a2b3; stroke-dasharray: 4 3; }
+.zone-normale { fill: #e8f5ee; }
+.courbe { fill: none; stroke: #8a2452; stroke-width: 2; }
+.courbe.descente { stroke: #2f5d8a; stroke-dasharray: 5 3; }
+.courbe.pouls { stroke: #475467; }
+.point { fill: #8a2452; }
+.point.hors, .marque.hors { fill: #d92d20; }
+.marque { font: 700 18px/1 sans-serif; fill: #8a2452; }
+.rond { fill: #fff; stroke: #2f5d8a; stroke-width: 2.2; }
+.limite { fill: none; stroke: #d92d20; stroke-width: 2; stroke-dasharray: 8 4; }
+.trait-limite { display: inline-block; width: 1.6rem; border-top: 2px dashed #d92d20; vertical-align: middle; }
+.ta { fill: none; stroke: #475467; stroke-width: 2.2; }
+.ta.hors { stroke: #d92d20; }
+.cu-inconnue { fill: #d0d5dd; }
+.cu-faible { fill: #f4c7da; }
+.cu-moyenne { fill: #d77aa3; }
+.cu-forte { fill: #8a2452; }
+rect.hors { stroke: #d92d20; stroke-width: 2; }
+.leg { display: inline-block; width: .8rem; height: .6rem; vertical-align: middle; }
+span.cu-faible { background: #f4c7da; }
+span.cu-moyenne { background: #d77aa3; }
+span.cu-forte { background: #8a2452; }
+
+/* ---------- Grille */
+h2 { margin: 0; font-size: 1rem; color: #5b1638; }
+h2 small { color: var(--muted); font-weight: 500; font-size: .8rem; }
+table { width: 100%; border-collapse: collapse; font-size: .74rem; line-height: 1.2; }
+th, td { padding: .15rem .3rem; border: 1px solid var(--line); text-align: center; vertical-align: middle; }
+thead th { background: #fdf2f6; color: #5b1638; }
+thead th small { display: block; font-weight: 500; color: var(--muted); }
+th[scope=row] { text-align: left; font-weight: 600; white-space: nowrap; }
+th.groupe { width: 1.6rem; padding: 0; background: #fdf2f6; color: #5b1638; }
+th.groupe span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .66rem; text-transform: uppercase; letter-spacing: .03em; }
+.repere { color: #b42318; font-size: .68rem; white-space: nowrap; }
+th.stade2 { background: #f3e1ea; }
+td.rouge { background: #fde2e0; color: #8f1d2c; }
+td.texte { min-width: 4rem; max-width: 9rem; text-align: left; font-size: .68rem; }
+tr.bilan td { text-align: left; font-size: .66rem; }
+tr.bilan ul { margin: 0; padding-left: .8rem; }
+tr.bilan li { line-height: 1.2; }
+.identite .large { grid-column: span 2; }
+.issue { display: grid; gap: .3rem; }
+.issue p, .issue ul { margin: 0; }
+.signatures { display: flex; gap: 4rem; padding-top: 2rem; color: var(--muted); }
+.signatures span { flex: 1; border-top: 1px dotted var(--line); padding-top: .3rem; }
+
+@media print {
+  .no-print { display: none !important; }
+  .partogramme-page { max-width: none; margin: 0; padding: 0; }
+  .feuille { margin: 0; padding: 0; border: 0; box-shadow: none; gap: 2mm; font-size: 8pt; }
+  .feuille.saut { break-before: page; }
+  .entete h1 { font-size: 15pt; }
+  .identite { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 1mm 3mm; }
+  .identite dd small { font-size: 6.5pt; }
+  .controles span { padding: 0 1.5mm; font-size: 6.5pt; }
+  th.groupe span { font-size: 5.5pt; }
+  th, td { padding: .3mm 1mm; }
+  tr.bilan td { font-size: 6pt; }
+  table { font-size: 6.5pt; }
+  td.texte { font-size: 6pt; }
+  figcaption { font-size: 7pt; padding: .3mm 2mm; }
+  figcaption, .zone-normale, td.rouge, th.groupe, thead th, .controles span, rect, .leg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr { break-inside: avoid; }
+}

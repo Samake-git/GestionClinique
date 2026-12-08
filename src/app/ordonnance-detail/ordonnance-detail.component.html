@@ -1,58 +1,61 @@
-<div class="ordonnance-details">
-  <h1>Ordonnance</h1>
+<article class="feuille" aria-label="Aperçu de l’ordonnance">
+  <header class="entete">
+    <div>
+      <strong class="structure">{{ structure?.nom }}</strong>
+      <small>{{ structure?.adresse }}{{ structure?.telephone ? ' · ' + structure?.telephone : '' }}</small>
+    </div>
+    @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure"> }
+  </header>
 
-  <h3>Informations du Patient</h3>
-  <table>
-    <tr>
-      <th>Nom</th>
-      <th>Prénom</th>
-      <th>Âge</th>
-      <th>Poids</th>
-      <th>Tel</th>
-      <th>Adresse</th>
-      <th>Sexe</th>
-      <th>Ethnie</th>
-    </tr>
-    <tr>
-      <td>{{ prescription.patient?.nom }}</td>
-      <td>{{ prescription.patient?.prenom }}</td>
-      <td>{{ prescription.patient?.age }}</td>
-      <td>{{ prescription.patient?.poids }}</td>
-      <td>{{ prescription.patient?.phone }}</td>
-      <td>{{ prescription.patient?.adresse }}</td>
-      <td>{{ prescription.patient?.sexe }}</td>
-      <td>{{ prescription.patient?.ethnie }}</td>
-    </tr>
-  </table>
-
-  <h3>Informations du Prescripteur</h3>
-  <table>
-    <tr>
-      <th>Nom</th>
-      <th>Prénom</th>
-      <th>Spécialité</th>
-      <th>Tel</th>
-    </tr>
-    <tr>
-      <td>{{ prescription.medecin?.nom }}</td>
-      <td>{{ prescription.medecin?.prenom }}</td>
-      <td>{{ prescription.medecin?.specialite }}</td>
-      <td>{{ prescription.medecin?.phone }}</td>
-    </tr>
-  </table>
-
-  <h5>Commentaire: {{ prescription.commentaire }}</h5>
-  <h5>Date de Prescription: {{ prescription.datePrescription }}</h5>
-
-  <h3>Détails de la Prescription:</h3>
-  <ul>
-    <li *ngFor="let detail of prescriptionDetails">
-      {{ detail.nomMedicament }} - {{ detail.dosage }} - {{ detail.frequence }} - {{ detail.duree }} - {{ detail.instructions }}
-    </li>
-  </ul>
-
-  <div class="buttons">
-    <button mat-button (click)="printOrdonnance()">Imprimer</button>
-    <button mat-button (click)="downloadOrdonnance()">Télécharger</button>
+  <div class="bandeau">
+    <div>
+      @if (prescription.medecin; as m) {
+        <strong>Dr {{ m.prenom }} {{ m.nom }}</strong>
+        @if (m.specialite) { <small>{{ m.specialite }}</small> }
+        @if (m.numeroOrdre) { <small>Nº d’Ordre : {{ m.numeroOrdre }}</small> }
+        @else { <small class="manque">Nº d’inscription à l’Ordre non renseigné</small> }
+      }
+    </div>
+    <div class="droite">
+      <small>Le {{ prescription.datePrescription | date:'dd/MM/yyyy' }}</small>
+      <strong>Ordonnance nº {{ prescription.id }}</strong>
+    </div>
   </div>
+
+  @if (prescription.patient; as p) {
+    <dl class="patient">
+      <div><dt>Patient</dt><dd>{{ p.prenom }} {{ p.nom }}</dd></div>
+      <div><dt>Âge</dt><dd>{{ (p.ageActuel ?? p.age) ? (p.ageActuel ?? p.age) + ' ans' : '—' }}</dd></div>
+      <div><dt>Sexe</dt><dd>{{ p.sexe || '—' }}</dd></div>
+      <div><dt>Poids</dt><dd>{{ prescription.poidsPatient ? prescription.poidsPatient + ' kg' : (p.poids ? p.poids + ' kg' : '—') }}</dd></div>
+    </dl>
+  }
+
+  <ol class="medicaments">
+    @for (l of prescriptionDetails; track l.id) {
+      <li>
+        <strong>{{ l.nomMedicament }}</strong>
+        @if (l.forme || l.voie) { <span class="forme">{{ l.forme }}{{ l.forme && l.voie ? ' · ' : '' }}{{ l.voie ? 'voie ' + l.voie.toLowerCase() : '' }}</span> }
+        <p>{{ posologie(l) }}</p>
+        @if (l.instructions) { <p class="consigne">{{ l.instructions }}</p> }
+        <p class="mentions">
+          @if (l.quantite) { <span>Quantité : {{ l.quantite }}</span> }
+          @if (l.nonSubstituable) { <span class="ui-tag warning">Non substituable</span> }
+          @if (l.renouvellements) { <span>À renouveler {{ l.renouvellements }} fois</span> }
+        </p>
+      </li>
+    } @empty {
+      <li class="vide">Aucun médicament sur cette ordonnance.</li>
+    }
+  </ol>
+  @if (prescription.commentaire) { <p class="recommandations"><strong>Recommandations :</strong> {{ prescription.commentaire }}</p> }
+  <p class="signature">Signature et cachet du prescripteur</p>
+</article>
+
+@if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+<div class="actions">
+  <button class="ui-button" type="button" (click)="pdf(true)" [disabled]="preparation || !prescriptionDetails.length">
+    <mat-icon aria-hidden="true">download</mat-icon> Télécharger le PDF</button>
+  <button class="ui-button primary" type="button" (click)="pdf()" [disabled]="preparation || !prescriptionDetails.length">
+    <mat-icon aria-hidden="true">print</mat-icon> {{ preparation ? 'Préparation…' : 'Imprimer' }}</button>
 </div>

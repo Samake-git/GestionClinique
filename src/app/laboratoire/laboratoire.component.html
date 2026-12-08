@@ -1,0 +1,632 @@
+<main class="laboratoire ui-page">
+  <header class="ui-heading">
+    <div><h1>{{ consultation ? 'Analyses de la consultation nº ' + consultation : 'Laboratoire' }}</h1>
+      <p>Suivez les échantillons, les résultats à valider et les comptes rendus définitifs.</p></div>
+    <div class="table-actions">
+      @if (consultation) {
+        <a class="ui-button" routerLink="/consultation"><mat-icon aria-hidden="true">arrow_back</mat-icon> Consultations</a>
+        @if (auth.hasPermission('LABORATOIRE.CREATE')) {
+          <button class="ui-button primary" type="button" (click)="ouvrirDemande()">
+            <mat-icon aria-hidden="true">add</mat-icon> Nouvelle demande</button>
+        }
+      } @else {
+        <a class="ui-button" routerLink="/laboratoire/qualite">
+          <mat-icon aria-hidden="true">insights</mat-icon> Qualité et appareils</a>
+        <a class="ui-button" routerLink="/laboratoire/suivis-critiques">
+          <mat-icon aria-hidden="true">priority_high</mat-icon> Suivis critiques
+          @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
+        </a>
+        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+          <button type="button" class="ui-button" (click)="ouvrirSerie()">
+            <mat-icon aria-hidden="true">done_all</mat-icon> Valider en série</button>
+          <button type="button" class="ui-button" (click)="organisationOuverte = true">
+            <mat-icon aria-hidden="true">fact_check</mat-icon> Bilans et délais</button>
+          <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
+            <mat-icon aria-hidden="true">tune</mat-icon> Valeurs de référence</button>
+          <button type="button" class="ui-button primary" (click)="catalogueReferenceOuvert = true">
+            <mat-icon aria-hidden="true">library_add</mat-icon> Catalogue de référence</button>
+        }
+      }
+      <app-guide cle="laboratoire" />
+    </div>
+  </header>
+
+  @if (erreur && !action && !demandeOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+  @if (!consultation && tableauDelais; as t) {
+    <section class="ui-panel delais-bandeau" aria-label="Suivi des délais de rendu">
+      <div class="indicateurs">
+        <div><span>{{ t.enCours }}</span><small>en cours</small></div>
+        <div><span>{{ t.aPrelever }}</span><small>à prélever</small></div>
+        <button type="button" class="indicateur-bouton" [class.alerte]="t.urgentes" (click)="urgentes = !urgentes; filtrerUrgentes()"
+                [attr.aria-pressed]="urgentes"><span>{{ t.urgentes }}</span><small>urgente(s)</small></button>
+        <button type="button" class="indicateur-bouton" [class.alerte]="t.enRetard" (click)="retardsOuverts = !retardsOuverts"
+                [attr.aria-expanded]="retardsOuverts" [disabled]="!t.enRetard"><span>{{ t.enRetard }}</span><small>en retard</small></button>
+        <div><span>{{ t.pourcentageDansDelais === null ? '—' : t.pourcentageDansDelais + ' %' }}</span>
+          <small>rendus dans les délais · 30 j ({{ t.valideesSur30Jours }})</small></div>
+        <div><span>{{ duree(t.medianeMinutes) }}</span><small>délai médian de rendu</small></div>
+      </div>
+      @if (retardsOuverts && t.retards.length) {
+        <ul class="retards">
+          @for (r of t.retards; track r.id) {
+            <li><button type="button" class="lien" (click)="ouvrirFiche(r)">{{ r.examen }} · {{ r.patient }}</button>
+              @if (r.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+              <small>attendu à {{ r.echeance | date:'dd/MM HH:mm' }} · {{ etapes[r.etape] }}</small></li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <section class="ui-panel" aria-label="Demandes du laboratoire">
+    <div class="ui-toolbar">
+      @if (!consultation) {
+        <label class="ui-field">État de la demande
+          <select [(ngModel)]="etape" (ngModelChange)="page = 0; selection = undefined; urgentes = false; charger()" [disabled]="chargement">
+            <option value="">Tous les états</option>
+            @for (item of etapes | keyvalue; track item.key) { <option [value]="item.key">{{ item.value }}</option> }
+          </select>
+        </label>
+      }
+      @if (!consultation) {
+        <label class="filtre-urgent"><input type="checkbox" [(ngModel)]="urgentes" (ngModelChange)="filtrerUrgentes()" [disabled]="chargement">
+          Urgentes en cours</label>
+      }
+      <button class="ui-button" type="button" [disabled]="chargement || envoi" (click)="charger(); chargerDelais()">
+        <mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
+    </div>
+    @if (chargement) { <p role="status">Chargement des demandes…</p> }
+    @if (!chargement && !demandes.length && !erreur) {
+      <div class="vide"><mat-icon aria-hidden="true">biotech</mat-icon><p>Aucune demande trouvée.</p></div>
+    }
+    @if (demandes.length) {
+      <div class="data-table-scroll" tabindex="0" role="region" aria-label="Demandes du laboratoire">
+        <table>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Examen</th><th scope="col">Étape</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            @for (demande of demandes; track demande.id) {
+              <tr [class.current-request]="selection?.id === demande.id">
+                <td><span class="table-person">{{ demande.patient }}</span><span class="table-secondary">Demande nº {{ demande.id }}</span></td>
+                <td>{{ demande.examen }}
+                  @if (demande.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+                  @if (demande.bilan) { <span class="table-secondary">{{ demande.bilan }}</span> }</td>
+                <td><span class="ui-tag" [class.waiting]="demande.etape === 'A_VALIDER'" [class.neutral]="demande.etape === 'ANNULEE'">
+                  {{ demande.etape === 'PRELEVEE' && demande.codeEchantillon
+                      ? (demande.recuLe ? 'À saisir' : 'À réceptionner') : etapes[demande.etape] }}
+                </span>
+                  @if (demande.enRetard) { <span class="ui-tag alert-tag">En retard</span> }
+                  @else if (demande.echeance && (demande.etape === 'PRELEVEE' || demande.etape === 'A_VALIDER')) {
+                    <span class="table-secondary">à rendre avant {{ demande.echeance | date:'dd/MM HH:mm' }}</span> }
+                  @if (demande.dansLesDelais === false) { <span class="table-secondary hors-delai">rendu hors délai</span> }</td>
+                <td><button class="ui-button" type="button" [attr.aria-label]="'Ouvrir la demande ' + demande.id"
+                            (click)="ouvrirFiche(demande)" [disabled]="envoi">Ouvrir</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (demandes.length || page > 0) {
+      <app-server-pages [page]="page" [count]="demandes.length" [hasNext]="suite" [busy]="chargement || envoi"
+                        label="Demandes du laboratoire" (navigate)="charger($event)" />
+    }
+  </section>
+
+  @if (selection; as fiche) {
+    <section #ficheElement tabindex="-1" class="ui-panel fiche" aria-labelledby="titre-fiche">
+      <div class="fiche-tete">
+        <span class="pastille" aria-hidden="true"><mat-icon>science</mat-icon></span>
+        <div>
+          <h2 id="titre-fiche">{{ fiche.examen }} · Demande nº {{ fiche.id }}</h2>
+          <p>{{ fiche.patient }} · Visite nº {{ fiche.ticketId }}</p>
+        </div>
+        @if (fiche.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+        <span class="ui-tag" [class.waiting]="fiche.etape === 'A_VALIDER'">{{ etapes[fiche.etape] }}</span>
+      </div>
+      @if (fiche.renseignements) {
+        <p class="renseignements"><mat-icon aria-hidden="true">assignment</mat-icon> <span><strong>Renseignements cliniques</strong> · {{ fiche.renseignements }}</span></p>
+      }
+      <p class="delai-fiche" [class.retard]="fiche.enRetard">
+        <mat-icon aria-hidden="true">{{ fiche.enRetard ? 'alarm' : 'timer' }}</mat-icon>
+        <span>
+          @if (fiche.bilan) { {{ fiche.bilan }} · }
+          {{ fiche.priorite === 'URGENT' ? 'Urgent' : 'Routine' }} · rendu visé sous {{ duree(fiche.delaiMinutes) }}
+          @if (fiche.echeance && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
+            · {{ fiche.enRetard ? 'en retard depuis' : 'à rendre avant' }} {{ fiche.echeance | date:'dd/MM/yyyy HH:mm' }}
+          } @else if (!fiche.echeance && fiche.etape === 'DEMANDEE') { · le délai court à la réception de l’échantillon }
+          @if (fiche.dansLesDelais === true) { · rendu dans les délais }
+          @if (fiche.dansLesDelais === false) { · rendu hors délai }
+        </span>
+      </p>
+
+      @if (fiche.appareil) {
+        <p class="renseignements"><mat-icon aria-hidden="true">biotech</mat-icon> <span><strong>Appareil</strong> · {{ fiche.appareil }}</span></p>
+      }
+      @if (fiche.codeEchantillon) {
+        <div class="sample">
+          <mat-icon aria-hidden="true">colorize</mat-icon>
+          <span><strong>Échantillon {{ fiche.codeEchantillon }}</strong> · {{ fiche.natureEchantillon }}</span>
+          <span class="ui-tag" [class.warning]="!fiche.recuLe">{{ fiche.recuLe ? 'Reçu et accepté' : 'Réception en attente' }}</span>
+        </div>
+      }
+      <ul class="jalons">
+        @if (fiche.preleveLe) { <li>Prélèvement le {{ fiche.preleveLe | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ fiche.prelevePar }}</li> }
+        @if (fiche.saisiLe) { <li>Résultat saisi le {{ fiche.saisiLe | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ fiche.saisiPar }}</li> }
+        @if (fiche.termineLe) { <li>Terminée le {{ fiche.termineLe | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ fiche.terminePar }}</li> }
+        @if (fiche.motifAnnulation) { <li>Motif d’annulation · {{ fiche.motifAnnulation }}</li> }
+      </ul>
+
+      @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
+        <p><a class="ui-button primary" [routerLink]="['/laboratoire', fiche.id, 'rapports', fiche.versionRapport]">
+          <mat-icon aria-hidden="true">description</mat-icon> Compte rendu définitif · V{{ fiche.versionRapport }}</a>
+          <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', fiche.consultationId]">
+            <mat-icon aria-hidden="true">summarize</mat-icon> Compte rendu complet de la demande</a></p>
+      }
+      @if (fiche.resultat) {
+        <p class="resultat">{{ fiche.etape === 'VALIDEE' ? 'Résultat publié' : 'Résultat non publié' }} · {{ fiche.resultat }}</p>
+      }
+      @if (fiche.mesures && fiche.mesures.length) {
+        <div class="data-table-scroll mesures-table" tabindex="0" role="region" aria-label="Mesures du laboratoire">
+          <table>
+            <caption>{{ fiche.etape === 'VALIDEE' ? 'Résultats publiés' : 'Résultats non publiés' }}</caption>
+            <thead><tr><th scope="col">Paramètre</th><th scope="col">Résultat</th><th scope="col">Unité</th>
+              <th scope="col">Référence du laboratoire</th><th scope="col">Classement</th><th scope="col">Commentaire</th></tr></thead>
+            <tbody>
+              @for (mesure of fiche.mesures; track $index) {
+                <tr>
+                  <th scope="row">{{ mesure.reference.parametre }}</th>
+                  <td>{{ mesure.valeur }}</td>
+                  <td>{{ mesure.reference.unite || '—' }}</td>
+                  <td>{{ libelleReference(mesure.reference) }}
+                    @if (mesure.reference.contexte) { <small>{{ mesure.reference.contexte }}</small> }
+                    @if (mesure.reference.source) { <small>{{ mesure.reference.source }}</small> }
+                  </td>
+                  <td><span class="ui-tag" [class.alert-tag]="mesure.classement?.startsWith('CRITIQUE')"
+                            [class.warning]="mesure.classement && mesure.classement !== 'DANS_REFERENCE'">
+                    {{ classements[mesure.classement || 'NON_CLASSE'] }}</span></td>
+                  <td>{{ mesure.commentaire || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <div class="actions-fiche">
+        @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
+          @if (fiche.etape === 'DEMANDEE') {
+            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="preleverTout(fiche)">
+              <mat-icon aria-hidden="true">colorize</mat-icon> Prélever toute la demande et imprimer les étiquettes</button>
+            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('prelever')">Prélever cet examen seul</button>
+          }
+          @if (fiche.codeEchantillon) {
+            <button class="ui-button" type="button" (click)="imprimerEtiquette(fiche)">
+              <mat-icon aria-hidden="true">qr_code_2</mat-icon> Étiquette</button>
+          }
+          @if (fiche.etape === 'PRELEVEE' && fiche.codeEchantillon && !fiche.recuLe) {
+            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction(null); executer('reception')">
+              <mat-icon aria-hidden="true">check</mat-icon> Accepter l’échantillon</button>
+            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('refuser')">Refuser l’échantillon</button>
+          }
+          @if (fiche.etape === 'PRELEVEE' && (!fiche.codeEchantillon || fiche.recuLe)) {
+            <button class="ui-button primary" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche)">
+              <mat-icon aria-hidden="true">edit_note</mat-icon> Saisir les résultats</button>
+          }
+        }
+        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+          @if (fiche.etape === 'A_VALIDER') {
+            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction('valider')">
+              <mat-icon aria-hidden="true">verified</mat-icon> Relire et publier</button>
+            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('retour')">Renvoyer pour correction</button>
+          }
+          @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
+            <button class="ui-button" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche, 'rectifier')">
+              <mat-icon aria-hidden="true">history_edu</mat-icon> Préparer un rectificatif</button>
+          }
+        }
+        @if ((auth.hasPermission('LABORATOIRE.CREATE') || auth.hasPermission('LABORATOIRE.UPDATE') || auth.hasPermission('LABORATOIRE.VALIDER'))
+             && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
+          <button class="ui-button" type="button" [disabled]="envoi" (click)="changerPriorite(fiche)">
+            <mat-icon aria-hidden="true">{{ fiche.priorite === 'URGENT' ? 'schedule' : 'bolt' }}</mat-icon>
+            {{ fiche.priorite === 'URGENT' ? 'Repasser en routine' : 'Passer en urgence' }}</button>
+        }
+        @if (auth.hasPermission('LABORATOIRE.UPDATE') && fiche.etape !== 'VALIDEE' && fiche.etape !== 'ANNULEE') {
+          <button class="ui-button danger-texte" type="button" [disabled]="envoi" (click)="ouvrirAction('annuler')">Annuler la demande</button>
+        }
+      </div>
+
+      @if (fiche.journal && fiche.journal.length) {
+        <details class="journal">
+          <summary>Historique de la demande ({{ fiche.journal!.length }})</summary>
+          <ul>
+            @for (evenement of fiche.journal!; track $index) {
+              <li><span>{{ libellesJournal[evenement.action] || evenement.action }}</span>
+                <small>{{ evenement.date | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ evenement.auteurId }}
+                  @if (evenement.detail) { · {{ evenement.detail }} }</small></li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  }
+</main>
+
+<!-- Actions sur la demande ouverte -->
+<app-modale [ouverte]="!!action && !!selection" [titre]="titreAction" icone="biotech"
+  [largeur]="action === 'saisir' || action === 'rectifier' ? '52rem' : '38rem'" [occupee]="envoi || classementEnCours" (fermee)="fermerAction()">
+  @if (selection; as fiche) {
+    <p class="rappel">{{ fiche.examen }} · {{ fiche.patient }} · demande nº {{ fiche.id }}</p>
+    @switch (action) {
+      @case ('prelever') {
+        <form id="form-action" class="ui-grille" (ngSubmit)="executer('prelever')">
+          <label class="ui-field">Code de l’échantillon <input name="code" [(ngModel)]="codeEchantillon" maxlength="60"
+            placeholder="Laisser vide pour le générer"></label>
+          <label class="ui-field">Nature de l’échantillon <input name="nature" [(ngModel)]="natureEchantillon" maxlength="120" required placeholder="Ex. Sang veineux"></label>
+        </form>
+      }
+      @case ('valider') {
+        <form id="form-action" (ngSubmit)="executer('valider')" class="pile">
+          @if (critique(fiche)) {
+            <p class="ui-alerte">Résultat critique. Tracez le contact ou la tentative de contact avec le demandeur.</p>
+          }
+          <ng-container *ngTemplateOutlet="publication"></ng-container>
+        </form>
+      }
+      @case ('saisir') { <ng-container *ngTemplateOutlet="saisie; context: {$implicit: fiche}"></ng-container> }
+      @case ('rectifier') { <ng-container *ngTemplateOutlet="saisie; context: {$implicit: fiche}"></ng-container> }
+      @default {
+        <form id="form-action" (ngSubmit)="executer(action === 'refuser' ? 'reception' : $any(action))" class="pile">
+          <label class="ui-field">{{ action === 'annuler' ? 'Motif d’annulation' : action === 'retour' ? 'Point à corriger' : 'Motif du refus' }}
+            <textarea name="texte" [(ngModel)]="texte" maxlength="300" rows="3" required></textarea>
+          </label>
+        </form>
+      }
+    }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerAction()" [disabled]="envoi || classementEnCours">Fermer</button>
+    @switch (action) {
+      @case ('prelever') {
+        <button class="ui-button primary" type="submit" form="form-action" [disabled]="envoi || !natureEchantillon.trim()">
+          {{ envoi ? 'Enregistrement…' : 'Enregistrer le prélèvement' }}</button>
+      }
+      @case ('valider') {
+        <button class="ui-button primary" type="submit" form="form-action"
+                [disabled]="envoi || !relu || (!!selection && critique(selection) && !communication.trim())">
+          {{ envoi ? 'Publication…' : 'Publier le compte rendu' }}</button>
+      }
+      @case ('saisir') {
+        <button class="ui-button primary" type="submit" form="form-action" [disabled]="envoi || classementEnCours || !mesuresValides">
+          {{ envoi ? 'Envoi…' : 'Transmettre pour validation' }}</button>
+      }
+      @case ('rectifier') {
+        <button class="ui-button primary" type="submit" form="form-action"
+                [disabled]="envoi || classementEnCours || !mesuresValides || !texte.trim() || !relu">
+          {{ envoi ? 'Publication…' : 'Publier le rectificatif' }}</button>
+      }
+      @default {
+        <button class="ui-button" [class.danger]="action !== 'retour'" [class.primary]="action === 'retour'" type="submit" form="form-action"
+                [disabled]="envoi || !texte.trim()">
+          {{ action === 'annuler' ? 'Annuler la demande' : action === 'retour' ? 'Renvoyer' : 'Refuser l’échantillon' }}</button>
+      }
+    }
+  </ng-container>
+</app-modale>
+
+<ng-template #saisie let-fiche>
+  <form id="form-action" class="pile" (ngSubmit)="executer($any(action))">
+    @if (saisieEnChargement) { <p role="status">Chargement des références…</p> }
+    @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+    @if (action === 'saisir' && appareilsSaisie.length) {
+      <div class="appareil-saisie">
+        <label class="ui-field">Appareil utilisé
+          <select name="appareil" [(ngModel)]="appareilSaisie" (ngModelChange)="reinitialiserClassement()">
+            <option [ngValue]="null">Sans appareil (technique manuelle)</option>
+            @for (a of appareilsSaisie; track a.id) {
+              <option [ngValue]="a.id" [disabled]="a.bloque">{{ a.nom }} · {{ a.bloque ? 'indisponible' : etatsControle[a.etatControle] }}</option>
+            }
+          </select></label>
+        @for (a of appareilsSaisie; track a.id) {
+          @if (a.bloque) { <p class="appareil-bloque"><mat-icon aria-hidden="true">block</mat-icon> {{ a.message }}</p> }
+          @else if (a.id === appareilSaisie && a.etatControle === 'A_FAIRE') {
+            <p class="appareil-alerte"><mat-icon aria-hidden="true">schedule</mat-icon> Le contrôle de qualité du jour n’est pas encore passé sur {{ a.nom }}.</p>
+          }
+        }
+      </div>
+    }
+    @if (mesures.length) {
+      @if (contexteSaisie) {
+        <p class="profil-normes"><mat-icon aria-hidden="true">person_search</mat-icon>
+          <span>Normes choisies automatiquement pour : <strong>{{ contexteSaisie.profil }}</strong>.
+            Les paramètres calculés (indices, valeurs absolues, DFG…) sont produits à partir de vos saisies.</span></p>
+      } @else {
+        <p class="muted">Vérifiez la référence applicable au patient et à la méthode utilisée avant de transmettre les résultats.</p>
+      }
+    }
+    @for (mesure of mesures; track $index; let i = $index) {
+      <fieldset class="mesure" [disabled]="envoi || classementEnCours" (input)="reinitialiserClassement()" (change)="reinitialiserClassement()">
+        <legend>{{ mesure.reference.parametre || 'Nouveau paramètre' }}</legend>
+        @if (choixReferences.get(mesure); as choix) {
+          @if (choix.length > 1) {
+            <label class="ui-field">Référence applicable au patient
+              <select #indexRef [value]="aChoisir.has(mesure) ? '' : (indicesReferences.get(mesure) ?? '0')"
+                      (change)="appliquerReference(mesure, indexRef.value)" required>
+                <option value="" [selected]="aChoisir.has(mesure)">Sélectionner le contexte</option>
+                @for (reference of choix; track $index; let j = $index) {
+                  <option [value]="j" [selected]="!aChoisir.has(mesure) && (indicesReferences.get(mesure) ?? '0') === '' + j">{{ reference.contexte || 'Référence générale' }} · {{ libelleReference(reference) }}</option>
+                }
+              </select>
+            </label>
+          }
+          @if (!aChoisir.has(mesure)) {
+            <p class="muted">Référence : {{ libelleReference(mesure.reference) }} {{ mesure.reference.unite }}
+              @if (mesure.reference.contexte) { · {{ mesure.reference.contexte }} }
+              @if (mesure.reference.source) { · {{ mesure.reference.source }} }
+            </p>
+          }
+        } @else {
+          <div class="ui-grille">
+            <label class="ui-field">Nom du paramètre <input [(ngModel)]="mesure.reference.parametre" [name]="'parametre' + i" maxlength="100" required
+                list="parametres-connus" autocomplete="off" (change)="completerParametre(mesure.reference)"></label>
+            <label class="ui-field">Unité <input [(ngModel)]="mesure.reference.unite" [name]="'unite' + i" maxlength="30" list="unites-connues" autocomplete="off"></label>
+            @if (!mesure.reference.typeReference) {
+              <label class="ui-field large">Référence textuelle <input [(ngModel)]="mesure.reference.norme" [name]="'norme' + i" maxlength="255"></label>
+            }
+          </div>
+          @if (mesure.reference.typeReference) {
+            <p class="muted aide-auto"><mat-icon aria-hidden="true">auto_awesome</mat-icon>
+              Référence proposée : {{ libelleReference(mesure.reference) }} {{ mesure.reference.unite }}
+              @if (mesure.reference.contexte) { · {{ mesure.reference.contexte }} }
+              @if (mesure.reference.source) { · {{ mesure.reference.source }} }</p>
+          }
+        }
+        <div class="ui-grille">
+          @if (valeursPossibles(mesure.reference); as possibles) {
+            @if (possibles.length) {
+              <label class="ui-field">Résultat
+                <select [(ngModel)]="mesure.valeur" [name]="'valeur' + i" required>
+                  <option value="">Choisir…</option>
+                  @for (possible of possibles; track possible) { <option [value]="possible">{{ possible }}</option> }
+                </select></label>
+            } @else {
+              <label class="ui-field">Résultat @if (mesure.reference.unite) { <small class="muted">({{ mesure.reference.unite }})</small> }
+                <textarea [(ngModel)]="mesure.valeur" [name]="'valeur' + i" maxlength="2000" rows="2" required></textarea></label>
+            }
+          }
+          <label class="ui-field">Commentaire <textarea [(ngModel)]="mesure.commentaire" [name]="'commentaire' + i" maxlength="255" rows="2"></textarea></label>
+        </div>
+        @if (anteriorite(mesure); as avant) {
+          <p class="anteriorite" [class.importante]="ecartImportant(mesure)">
+            <mat-icon aria-hidden="true">history</mat-icon>
+            Antériorité : <strong>{{ avant.valeur }} {{ avant.unite }}</strong> le {{ avant.publieLe | date:'dd/MM/yyyy' }}
+            @if (ecart(mesure); as e) { · variation {{ e > 0 ? '+' : '' }}{{ e }} % }
+            @if (ecartImportant(mesure)) { · <strong>variation importante, à vérifier avant transmission</strong> }
+          </p>
+        }
+        <div class="mesure-pied">
+          @if (classementSimule?.[i]?.classement; as code) {
+            <span class="ui-tag" [class.alert-tag]="code.startsWith('CRITIQUE')" [class.warning]="code !== 'DANS_REFERENCE'">{{ classements[code] }}</span>
+          }
+          @if (!choixReferences.has(mesure)) {
+            <button class="ui-button danger-texte" type="button" (click)="mesures.splice(i, 1); reinitialiserClassement()">Retirer cette mesure</button>
+          }
+        </div>
+      </fieldset>
+    }
+    <div class="table-actions">
+      @if (!erreurSaisie && action === 'saisir') {
+        <button class="ui-button" type="button" [disabled]="envoi || saisieEnChargement || classementEnCours || mesures.length >= 50"
+                (click)="ajouterMesure()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter une mesure</button>
+      }
+      @if (mesures.length) {
+        <button class="ui-button" type="button" [disabled]="envoi || classementEnCours || !mesuresValides" (click)="verifierClassement(fiche)">
+          <mat-icon aria-hidden="true">rule</mat-icon> Vérifier le classement</button>
+      }
+    </div>
+    @if (classementEnCours) { <p role="status">Vérification du classement…</p> }
+    @if (valeursCalculees.length) {
+      <div class="calculees">
+        <h3>Valeurs calculées</h3>
+        <ul>
+          @for (calculee of valeursCalculees; track $index) {
+            <li><span>{{ calculee.reference.parametre }}</span>
+              <strong>{{ calculee.valeur }} {{ calculee.reference.unite }}</strong>
+              <small>{{ libelleReference(calculee.reference) }}</small>
+              <span class="ui-tag" [class.alert-tag]="calculee.classement?.startsWith('CRITIQUE')"
+                    [class.warning]="calculee.classement && calculee.classement !== 'DANS_REFERENCE'">{{ classements[calculee.classement || 'NON_CLASSE'] }}</span></li>
+          }
+        </ul>
+      </div>
+    }
+    @if (erreurClassement) { <p class="ui-alerte" role="alert">{{ erreurClassement }}</p> }
+    @if (action === 'rectifier') {
+      @if (!mesures.length && fiche.resultat) {
+        <label class="ui-field">Résultat textuel <textarea name="valeurLibre" [(ngModel)]="valeurLibre" maxlength="2000" rows="3"></textarea></label>
+      }
+      <label class="ui-field">Motif du rectificatif <textarea name="texte" [(ngModel)]="texte" maxlength="300" rows="2" required></textarea></label>
+      <ng-container *ngTemplateOutlet="publication"></ng-container>
+    }
+  </form>
+</ng-template>
+
+<ng-template #publication>
+  <label class="ui-field">Conclusion ou commentaire du validateur
+    <textarea [(ngModel)]="conclusion" [ngModelOptions]="{standalone: true}" maxlength="2000" rows="3"></textarea>
+  </label>
+  <label class="ui-field">Traçabilité du contact en cas de résultat critique
+    <textarea [(ngModel)]="communication" [ngModelOptions]="{standalone: true}" maxlength="500" rows="2"
+              placeholder="Date et heure, destinataire, canal et résultat de la tentative"></textarea>
+  </label>
+  <label class="review-check">
+    <input type="checkbox" [(ngModel)]="relu" [ngModelOptions]="{standalone: true}">
+    J’ai vérifié l’identité, la concordance de l’échantillon, les résultats et leurs références.
+  </label>
+</ng-template>
+
+<!-- Prescription depuis une consultation : bilans, examens, priorité -->
+@if (consultation) {
+  <app-prescription-labo [ouvert]="demandeOuverte" [consultationId]="consultation" [types]="catalogue"
+                         (fermee)="fermerDemande()" (prescrit)="prescrit($event)" />
+}
+
+<!-- Catalogue des valeurs de référence -->
+<app-modale [ouverte]="catalogueOuvert" titre="Valeurs de référence du laboratoire" icone="tune" largeur="60rem"
+  [occupee]="referencesOccupees" (fermee)="fermerCatalogue()">
+  <div class="pile">
+    <p class="muted">Créez une ligne par paramètre et contexte applicable. À la saisie, l’équipe choisit le contexte validé
+      pour le patient et la méthode utilisée.</p>
+    <label class="ui-field">Type d’analyse
+      <select [(ngModel)]="typeReferenceId" (ngModelChange)="chargerReferences($event)" [disabled]="referencesOccupees">
+        <option [ngValue]="null">Choisir un examen</option>
+        @for (type of catalogue; track type.id) { <option [ngValue]="type.id">{{ type.nom }}</option> }
+      </select>
+    </label>
+    @if (messageReferences) { <p class="ui-info" role="status">{{ messageReferences }}</p> }
+    @if (erreurReferences) {
+      <p class="ui-alerte" role="alert">{{ erreurReferences }}
+        @if (!referencesChargees) { <button class="ui-button" type="button" (click)="chargerReferences(typeReferenceId)">Réessayer</button> }
+      </p>
+    }
+    @if (referencesChargees) {
+      <section class="action-panel" aria-label="Importer les valeurs de référence">
+        <h3>Importer depuis un fichier CSV</h3>
+        <p class="muted">Modèle CSV UTF-8, colonnes séparées par des points-virgules, une ligne par paramètre et contexte.
+          Indiquez la source du laboratoire pour une référence numérique ou qualitative.</p>
+        <div class="ui-toolbar">
+          <button class="ui-button" type="button" [disabled]="referencesOccupees" (click)="telechargerModele()">
+            <mat-icon aria-hidden="true">download</mat-icon> Modèle CSV</button>
+          <label class="ui-field">Fichier de références
+            <input type="file" accept=".csv,text/csv" [disabled]="referencesOccupees" (change)="lireFichierReferences($event)">
+          </label>
+        </div>
+        @if (apercuReferences.length) {
+          <p role="status">{{ nomFichierReferences }} · {{ apercuReferences.length }} ligne(s) vérifiée(s).</p>
+          <div class="data-table-scroll" role="region" tabindex="0" aria-label="Aperçu des références à importer">
+            <table>
+              <thead><tr><th scope="col">Paramètre</th><th scope="col">Référence</th><th scope="col">Contexte et source</th><th scope="col">Seuils critiques</th></tr></thead>
+              <tbody>
+                @for (ligne of apercuReferences; track $index) {
+                  <tr>
+                    <td>{{ ligne.parametre }}</td><td>{{ libelleReference(ligne) }} {{ ligne.unite }}</td>
+                    <td>{{ ligne.contexte || '—' }} @if (ligne.source) { <small>{{ ligne.source }}</small> }</td>
+                    <td>
+                      @if (ligne.critiqueBasse) { ≤ {{ ligne.critiqueBasse }} }
+                      @if (ligne.critiqueHaute) { ≥ {{ ligne.critiqueHaute }} }
+                      @if (!ligne.critiqueBasse && !ligne.critiqueHaute) { — }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="table-actions">
+            <button type="button" class="ui-button primary" (click)="ajouterImport()">Ajouter au brouillon</button>
+            <button type="button" class="ui-button" (click)="annulerImport(); erreurReferences = ''">Ignorer le fichier</button>
+          </div>
+        }
+      </section>
+      <form id="form-references" class="pile" (ngSubmit)="enregistrerReferences()">
+        @for (reference of references; track $index; let i = $index) {
+          <fieldset class="mesure" [disabled]="referencesOccupees">
+            <legend>Paramètre {{ i + 1 }}</legend>
+            <ng-container *ngTemplateOutlet="champsReference; context: {$implicit: reference}"></ng-container>
+            <div class="mesure-pied">
+              <button class="ui-button danger-texte" type="button" (click)="references.splice(i, 1)">Retirer ce paramètre</button>
+            </div>
+          </fieldset>
+        }
+        @if (!references.length) { <p class="muted">Aucun paramètre configuré pour cet examen.</p> }
+        <div>
+          <button class="ui-button" type="button" [disabled]="referencesOccupees || references.length >= 50" (click)="ajouterReference()">
+            <mat-icon aria-hidden="true">add</mat-icon> Ajouter un paramètre</button>
+        </div>
+      </form>
+    }
+  </div>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerCatalogue()" [disabled]="referencesOccupees">Fermer</button>
+    @if (referencesChargees) {
+      <button class="ui-button primary" type="submit" form="form-references" [disabled]="referencesOccupees || !referencesValides">
+        Enregistrer les références</button>
+    }
+  </ng-container>
+</app-modale>
+
+<ng-template #champsReference let-reference>
+  <div class="ui-grille">
+    <label class="ui-field">Paramètre <input [(ngModel)]="reference.parametre" [ngModelOptions]="{standalone: true}" maxlength="100" required
+      list="parametres-connus" autocomplete="off" (change)="completerLigne(reference)"></label>
+    <label class="ui-field">Unité <input [(ngModel)]="reference.unite" [ngModelOptions]="{standalone: true}" maxlength="30" list="unites-connues" autocomplete="off"></label>
+    <label class="ui-field">Type de référence
+      <select [(ngModel)]="reference.typeReference" [ngModelOptions]="{standalone: true}">
+        <option [ngValue]="null">Texte libre · sans classement</option>
+        <option value="QUANTITATIVE">Intervalle numérique</option>
+        <option value="QUALITATIVE">Réponse qualitative</option>
+      </select>
+    </label>
+    @if (!reference.typeReference) {
+      <label class="ui-field">Référence textuelle <input [(ngModel)]="reference.norme" [ngModelOptions]="{standalone: true}" maxlength="255"></label>
+    }
+    <label class="ui-field">Population ou méthode applicable
+      <input [(ngModel)]="reference.contexte" [ngModelOptions]="{standalone: true}" maxlength="120" placeholder="Âge, sexe, condition ou méthode">
+    </label>
+    @if (reference.typeReference) {
+      <label class="ui-field">Source ou révision de la procédure
+        <input [(ngModel)]="reference.source" [ngModelOptions]="{standalone: true}" maxlength="180" required></label>
+    }
+    @if (reference.typeReference === 'QUALITATIVE') {
+      <label class="ui-field">Réponse attendue <input [(ngModel)]="reference.attendu" [ngModelOptions]="{standalone: true}" maxlength="120" required></label>
+    }
+    @if (reference.typeReference === 'QUANTITATIVE') {
+      <label class="ui-field">Borne basse incluse <input inputmode="decimal" [(ngModel)]="reference.borneBasse" [ngModelOptions]="{standalone: true}" maxlength="32"></label>
+      <label class="ui-field">Borne haute incluse <input inputmode="decimal" [(ngModel)]="reference.borneHaute" [ngModelOptions]="{standalone: true}" maxlength="32"></label>
+      <label class="ui-field">Seuil critique bas (≤) <input inputmode="decimal" [(ngModel)]="reference.critiqueBasse" [ngModelOptions]="{standalone: true}" maxlength="32"></label>
+      <label class="ui-field">Seuil critique haut (≥) <input inputmode="decimal" [(ngModel)]="reference.critiqueHaute" [ngModelOptions]="{standalone: true}" maxlength="32"></label>
+    }
+  </div>
+</ng-template>
+
+<datalist id="parametres-connus">
+  @for (parametre of dictionnaire?.parametres ?? []; track parametre.parametre) {
+    <option [value]="parametre.parametre">{{ parametre.unite ? parametre.unite + ' · ' : '' }}{{ parametre.examen }}</option>
+  }
+</datalist>
+<datalist id="unites-connues">
+  @for (unite of dictionnaire?.unites ?? []; track unite) { <option [value]="unite"></option> }
+</datalist>
+
+<app-modale [ouverte]="serieOuverte" titre="Valider en série les résultats normaux" icone="done_all" largeur="46rem"
+  [occupee]="serieEnvoi" (fermee)="serieOuverte = false">
+  <p class="muted">Seules les demandes dont <strong>tous les paramètres sont dans la référence</strong> sont proposées.
+    Les résultats anormaux, critiques ou non classés restent à valider un par un.</p>
+  @if (serieChargement) { <p role="status">Recherche des résultats normaux…</p> }
+  @if (!serieChargement && !serie.length && !serieErreurs.length) {
+    <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon><p>Aucun résultat entièrement normal n’attend de validation.</p></div>
+  }
+  @if (serie.length) {
+    <ul class="serie">
+      @for (fiche of serie; track fiche.id) {
+        <li><label>
+          <input type="checkbox" [checked]="serieChoix.has(fiche.id)" (change)="basculerSerie(fiche.id, $any($event.target).checked)" [disabled]="serieEnvoi">
+          <span><strong>{{ fiche.examen }}</strong> · {{ fiche.patient }} <small class="muted">nº {{ fiche.id }}</small>
+            <small class="muted mesures-serie">
+              @for (m of fiche.mesures; track $index) { {{ m.reference.parametre }} {{ m.valeur }} {{ m.reference.unite }}@if (!$last) {, } }
+            </small></span>
+        </label></li>
+      }
+    </ul>
+    <label class="relecture"><input type="checkbox" [(ngModel)]="serieRelu" [disabled]="serieEnvoi">
+      J’ai relu ces {{ serieChoix.size }} résultat(s) et j’en assume la validation biologique.</label>
+  }
+  @for (message of serieErreurs; track message) { <p class="ui-alerte" role="alert">{{ message }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="serieOuverte = false" [disabled]="serieEnvoi">Fermer</button>
+    <button class="ui-button primary" type="button" (click)="validerSerie()" [disabled]="serieEnvoi || !serieRelu || !serieChoix.size">
+      {{ serieEnvoi ? 'Publication…' : 'Publier ' + serieChoix.size + ' compte(s) rendu(s)' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-catalogue-reference [ouvert]="catalogueReferenceOuvert" (fermee)="catalogueReferenceOuvert = false" (importe)="chargerTypes()" />
+<app-organisation-labo [ouvert]="organisationOuverte" (fermee)="organisationOuverte = false; chargerTypes()" />

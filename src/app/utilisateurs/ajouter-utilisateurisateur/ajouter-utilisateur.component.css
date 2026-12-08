@@ -1,58 +1,54 @@
-.main-container {
-  padding: 20px;
-  max-width: 600px;
-  margin: 0 auto;
-  background-color: #f9f9f9;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+.form-fields {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
 }
 
-h2 {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.user-form {
-  display: grid; /* Utilisation de la grille CSS */
-  grid-template-columns: repeat(2, 1fr); /* Deux colonnes */
-  gap: 20px; /* Espace entre les éléments */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.9rem 1.2rem;
 }
 
 .form-group {
   display: flex;
-  flex-direction: column; /* Aligne le label et le champ verticalement */
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 500;
 }
 
-label {
-  font-weight: bold; /* Met en gras les labels */
+.form-divider { margin: 1rem 0 .8rem; color: var(--ink); font-size: 1rem; }
+
+.form-group input, .form-group select {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #8b9ab0;
+  border-radius: 8px;
+  min-height: 44px;
+  font: inherit;
 }
 
-input, select {
-  width: 90%; /* Largeur complète */
-  padding: 10px; /* Espacement interne */
-  border: 1px solid #ccc; /* Bordure */
-  border-radius: 4px; /* Coins arrondis */
+.hint, small {
+  color: #475569;
+  font-weight: 400;
 }
 
-input[type='file'] {
-  padding: 3px; /* Espacement interne réduit pour le champ de fichier */
+.permission-section {
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d6dfe9;
 }
 
-.button-container {
-  grid-column: span 2; /* Les boutons s'étendent sur deux colonnes */
-  display: flex;
-  justify-content: space-between; /* Espace entre les boutons */
+.permission-section h3 {
+  margin: 0 0 0.7rem;
 }
 
-button {
-  padding: 10px 20px; /* Espacement interne des boutons */
-  background-color: #4CAF50; /* Couleur de fond */
-  color: white; /* Couleur du texte */
-  border: none; /* Pas de bordure */
-  border-radius: 4px; /* Coins arrondis */
-  cursor: pointer; /* Curseur en main sur hover */
+.permission-section select {
+  align-self: flex-start;
+  max-width: 100%;
 }
 
-button[disabled] {
-  background-color: #ccc; /* Couleur de fond pour le bouton désactivé */
+.form-error {
+  color: #a51d29;
 }

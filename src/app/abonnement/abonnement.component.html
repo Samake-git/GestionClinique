@@ -1,0 +1,360 @@
+<main class="ui-page abonnement">
+  <header class="ui-heading">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Mon abonnement</h1>
+      <p>Vos modules, votre échéance et vos factures Keneyaso, au même endroit.</p>
+    </div>
+    @if (abonnement) {
+      <span class="etat" [attr.data-etat]="abonnement.etat">{{ etats[abonnement.etat] }}</span>
+    }
+    <app-guide cle="abonnement" />
+      </header>
+
+  @if (message) { <p class="notice succes" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ message }}</p> }
+  @if (erreur) { <p class="notice erreur" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ erreur }}</p> }
+  @if (chargement && !abonnement) { <p role="status" class="muted">Chargement de votre abonnement…</p> }
+
+  @if (abonnement; as a) {
+    @if (alerte; as al) {
+      <section class="alerte" [attr.data-ton]="al.ton" role="note">
+        <mat-icon aria-hidden="true">{{ al.ton === 'info' ? 'waving_hand' : al.ton === 'warning' ? 'schedule' : 'block' }}</mat-icon>
+        <div><strong>{{ al.titre }}</strong><p>{{ al.texte }}</p></div>
+      </section>
+    }
+
+    <section class="resume" aria-label="Résumé de l’abonnement">
+      <div class="carte">
+        <span>Échéance</span>
+        <strong>{{ a.jusquau ? date(a.jusquau) : (a.etat === 'SANS_MODULE' ? '—' : 'Sans échéance') }}</strong>
+        <small>
+          @if (a.joursRestants === null) { {{ a.etat === 'SANS_MODULE' ? 'Aucun abonnement en cours' : 'Accès accordé par Keneyaso' }} }
+          @else if (a.joursRestants >= 0) { {{ a.joursRestants === 0 ? 'Dernier jour' : 'Dans ' + a.joursRestants + ' jour' + (a.joursRestants > 1 ? 's' : '') }} }
+          @else { Expiré depuis {{ -a.joursRestants }} jour{{ -a.joursRestants > 1 ? 's' : '' }} }
+        </small>
+      </div>
+      <div class="carte">
+        <span>Modules actifs</span>
+        <strong>{{ modulesActifs.length }} <small>/ {{ a.modules.length }}</small></strong>
+        <small>{{ resumeModulesActifs }}</small>
+      </div>
+      <div class="carte">
+        <span>Coût mensuel</span>
+        <strong>{{ a.tarifsComplets ? fcfa(a.coutMensuel) : 'Tarif à confirmer' }}</strong>
+        <small>{{ a.tauxTva ? 'Hors taxes, TVA ' + a.tauxTva + ' %' : 'Montant total, sans taxe' }}</small>
+      </div>
+    </section>
+
+    @if (a.facturesOuvertes.length) {
+      <section class="ui-panel a-regler" aria-labelledby="titre-a-regler">
+        <div class="titre-section"><h2 id="titre-a-regler">À régler</h2>
+          <p>Choisissez votre moyen de paiement, suivez la procédure puis joignez votre justificatif. Keneyaso valide dès réception des fonds.</p></div>
+        <div class="factures-ouvertes">
+          @for (f of a.facturesOuvertes; track f.id) {
+            <article class="facture-ouverte">
+              <div>
+                <span class="ui-tag" [class.warning]="f.nature !== 'ACTIVATION'">{{ natures[f.nature] }}</span>
+                <h3>{{ f.numero }}</h3>
+                <p>
+                  @if (f.nature === 'ACTIVATION') { Module {{ libelleModule(f.module) }}, du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
+                  @else if (f.nature === 'CONSOMMATION') { Consommation du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
+                  @else { {{ f.mois }} mois, du {{ date(f.periodeDebut) }} au {{ date(f.periodeFin) }} }
+                </p>
+                <small>À régler avant le {{ date(f.dateEcheance) }}</small>
+                @if (declaration(f); as d) {
+                  @if (d.statut === 'A_VERIFIER') {
+                    <span class="etat-declaration verification"><mat-icon aria-hidden="true">hourglass_top</mat-icon>
+                      Paiement déclaré le {{ date(d.declareLe) }} ({{ d.moyenLibelle }}, réf. {{ d.reference }}) : vérification en cours</span>
+                  } @else if (d.statut === 'REFUSEE') {
+                    <span class="etat-declaration refus"><mat-icon aria-hidden="true">report</mat-icon>
+                      Paiement non confirmé : {{ d.motifRefus }}</span>
+                  }
+                }
+              </div>
+              <div class="montant">
+                <strong>{{ fcfa(f.montantTtc) }}</strong>
+                <div class="table-actions">
+                  <a class="ui-button" [routerLink]="['/abonnement/factures', f.id]">Voir</a>
+                  @if (declaration(f)?.statut === 'A_VERIFIER') {
+                    <span class="ui-button attente" aria-disabled="true"><mat-icon aria-hidden="true">schedule</mat-icon>En vérification</span>
+                  } @else {
+                    <button type="button" class="ui-button primary" (click)="payer(f)">
+                      <mat-icon aria-hidden="true">{{ f.paiementEnCours ? 'sync' : 'payments' }}</mat-icon>
+                      {{ f.paiementEnCours ? 'Suivre le paiement' : declaration(f)?.statut === 'REFUSEE' ? 'Déclarer à nouveau' : 'Payer' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="ui-panel" aria-labelledby="titre-modules">
+      <div class="titre-section"><h2 id="titre-modules">Modules</h2>
+        <p>Ajoutez un module à tout moment : il est facturé au prorata jusqu’à votre échéance commune. Une résiliation prend effet à la fin de la période payée.</p></div>
+      <div class="modules">
+        @for (m of a.modules; track m.code) {
+          <article class="module" [attr.data-statut]="m.statut">
+            <header>
+              <h3>{{ m.libelle }}</h3>
+              <span class="ui-tag" [class.warning]="statutModule(m).ton === 'warning'" [class.neutral]="statutModule(m).ton === 'neutral'">{{ statutModule(m).libelle }}</span>
+            </header>
+            <p>{{ m.description }}</p>
+            <div class="tarif">
+              <strong class="prix">{{ m.tarifMensuel === null ? 'Tarif à venir' : (m.tarifMensuel === 0 && m.usage ? 'Sans forfait' : fcfa(m.tarifMensuel) + ' / mois') }}</strong>
+              @if (m.usage; as u) {
+                <small>{{ u.franchiseMensuelle ? u.franchiseMensuelle + ' ' + u.unites + ' inclus, puis ' : '' }}{{ fcfa(u.prixUnitaire) }} par {{ u.unite }}</small>
+              }
+            </div>
+            <div class="table-actions">
+              @switch (m.statut) {
+                @case ('DISPONIBLE') {
+                  @if (a.abonnementEnCours) {
+                    <button type="button" class="ui-button primary" (click)="demanderActivation(m)"><mat-icon aria-hidden="true">add</mat-icon>Ajouter</button>
+                  } @else { <small class="muted">À choisir dans la souscription ci-dessous</small> }
+                }
+                @case ('ACTIF') {
+                  @if (modulesActifs.length > 1 && a.etat !== 'SUSPENDU') {
+                    <button type="button" class="ui-button danger" (click)="demanderResiliation(m)">Résilier</button>
+                  }
+                }
+                @case ('ACTIVATION_EN_ATTENTE') {
+                  <a class="ui-button" [routerLink]="['/abonnement/factures', m.factureId]">Voir la facture</a>
+                  <button type="button" class="ui-button" (click)="annulerDemande(m)">Annuler</button>
+                }
+                @case ('RESILIATION_PROGRAMMEE') {
+                  <button type="button" class="ui-button" (click)="annulerDemande(m)">Conserver ce module</button>
+                }
+              }
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+
+    @if (consommation || erreurConsommation) {
+      <section class="ui-panel consommation" aria-labelledby="titre-consommation">
+        <div class="titre-section entete-consommation">
+          <div>
+            <h2 id="titre-consommation">Consommation</h2>
+            <p>Vous ne payez que ce que vous utilisez : chaque acte enregistré est compté. Au-delà des unités incluses dans votre forfait,
+              la consommation du mois est facturée au début du mois suivant.</p>
+          </div>
+          <label class="ui-field mois">Mois
+            <select [(ngModel)]="moisConsommation" (ngModelChange)="chargerConsommation()">
+              @for (m of moisDisponibles; track m.valeur) { <option [value]="m.valeur">{{ m.libelle }}</option> }
+            </select>
+          </label>
+        </div>
+        @if (erreurConsommation) { <p class="notice erreur" role="alert">{{ erreurConsommation }}</p> }
+        @if (consommation; as c) {
+          <div class="total-consommation" [class.estimation]="c.enCours">
+            <span>{{ c.enCours ? 'Estimation à ce jour' : (c.facture ? 'Facturé' : 'Montant du mois') }}</span>
+            <strong>{{ fcfa(c.total) }}</strong>
+            @if (c.facture; as f) {
+              <a class="ui-button" [routerLink]="['/abonnement/factures', f.id]">Facture {{ f.numero }} · {{ statutsFacture[f.statut] }}</a>
+            } @else if (c.enCours) { <small>Facturé début {{ moisSuivant(c.mois) }} si vous dépassez les unités incluses.</small> }
+            @else if (!c.total) { <small>Aucun dépassement : rien à payer en plus du forfait.</small> }
+          </div>
+          @if (!c.lignes.length) { <p class="empty-state">Aucune activité enregistrée sur cette période.</p> }
+          @else {
+            <div class="data-table-scroll">
+              <table>
+                <thead><tr><th scope="col">Module</th><th scope="col" class="num">Utilisé</th><th scope="col" class="num">Inclus</th>
+                  <th scope="col" class="num">Facturable</th><th scope="col" class="num">Prix unitaire</th><th scope="col" class="num">Montant</th></tr></thead>
+                <tbody>
+                  @for (l of c.lignes; track l.module) {
+                    <tr>
+                      <th scope="row">{{ l.libelle }}
+                        @if (l.franchise) {
+                          <span class="jauge" role="img" [attr.aria-label]="l.quantite + ' sur ' + l.franchise + ' inclus'">
+                            <span [style.width.%]="jauge(l.quantite, l.franchise)" [class.depasse]="l.quantite > l.franchise"></span></span>
+                        }
+                      </th>
+                      <td class="num">{{ l.quantite }} {{ l.unites }}</td>
+                      <td class="num">{{ l.prixUnitaire ? l.franchise : '—' }}</td>
+                      <td class="num">{{ l.prixUnitaire ? l.facturable : '—' }}</td>
+                      <td class="num">{{ l.prixUnitaire ? fcfa(l.prixUnitaire) : 'Inclus' }}</td>
+                      <td class="num"><strong>{{ fcfa(l.montant) }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (c.parJour.length) {
+            <figure class="activite">
+              <figcaption>Activité par jour ({{ totalActes }} acte{{ totalActes > 1 ? 's' : '' }})</figcaption>
+              <div class="barres" role="img" [attr.aria-label]="'Activité quotidienne de ' + libelleMois(c.mois)">
+                @for (j of joursDuMois; track j.jour) {
+                  <span class="barre" [style.height.%]="j.hauteur" [title]="date(j.jour) + ' : ' + j.quantite"></span>
+                }
+              </div>
+              <div class="axe"><span>{{ date(c.debut) }}</span><span>{{ date(c.fin) }}</span></div>
+            </figure>
+          }
+        }
+      </section>
+    }
+
+    @if (a.etat !== 'SUSPENDU' && a.etat !== 'SANS_ECHEANCE') {
+      <section class="ui-panel renouvellement" aria-labelledby="titre-renouvellement">
+        <div class="titre-section">
+          <h2 id="titre-renouvellement">{{ a.abonnementEnCours ? 'Renouveler' : (a.etat === 'EXPIRE' ? 'Réactiver mon abonnement' : 'Souscrire') }}</h2>
+          <p>
+            @if (a.abonnementEnCours) { La facture de renouvellement est aussi émise automatiquement {{ a.fenetreRenouvellementJours }} jours avant l’échéance. Choisissez une autre durée si vous préférez payer pour plus longtemps. }
+            @else { Choisissez vos modules et la durée. Les services s’ouvrent dès la confirmation du paiement. }
+          </p>
+        </div>
+        @if (!a.abonnementEnCours) {
+          <fieldset class="choix-modules">
+            <legend>Modules</legend>
+            @for (m of a.modules; track m.code) {
+              <label [class.indisponible]="m.tarifMensuel === null">
+                <input type="checkbox" [checked]="modulesChoisis.has(m.code)" [disabled]="m.tarifMensuel === null"
+                       (change)="basculerModule(m.code, $any($event.target).checked)">
+                <span>{{ m.libelle }}</span><small>{{ m.tarifMensuel === null ? 'Tarif à venir' : fcfa(m.tarifMensuel) + ' / mois' }}</small>
+              </label>
+            }
+          </fieldset>
+        }
+        <fieldset class="durees">
+          <legend>Durée</legend>
+          @for (d of a.durees; track d) {
+            <label [class.choisi]="mois === d"><input type="radio" name="duree" [value]="d" [(ngModel)]="mois"><span>{{ d }} mois</span></label>
+          }
+        </fieldset>
+        <div class="total">
+          <div>
+            <span>Total {{ a.tauxTva ? 'TTC' : '' }}</span>
+            <strong>{{ totalRenouvellement.complet ? fcfa(totalRenouvellement.ttc) : '—' }}</strong>
+            @if (a.tauxTva && totalRenouvellement.complet) { <small>dont TVA {{ fcfa(totalRenouvellement.tva) }}</small> }
+          </div>
+          <button type="button" class="ui-button primary" [disabled]="occupe || !totalRenouvellement.complet" (click)="preparerRenouvellement()">
+            Émettre la facture
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="ui-panel" aria-labelledby="titre-historique">
+      <div class="titre-section"><h2 id="titre-historique">Historique des factures</h2><p>Factures, règlements et reçus de votre structure.</p></div>
+      @if (!historique.length) { <p class="empty-state">Aucune facture pour le moment.</p> }
+      @else {
+        <div class="data-table-scroll">
+          <table>
+            <thead><tr><th scope="col">Numéro</th><th scope="col">Objet</th><th scope="col">Période</th><th scope="col">Montant</th><th scope="col">État</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+            <tbody>
+              @for (f of historique; track f.id) {
+                <tr>
+                  <th scope="row">{{ f.numero }}<span class="table-secondary">Émise le {{ date(f.dateEmission) }}</span></th>
+                  <td>{{ natures[f.nature] }}</td>
+                  <td>{{ date(f.periodeDebut) }} → {{ date(f.periodeFin) }}</td>
+                  <td>{{ fcfa(f.montantTtc) }}</td>
+                  <td><span class="ui-tag" [class.warning]="f.statut === 'EMISE'" [class.neutral]="f.statut === 'ANNULEE'">{{ statutsFacture[f.statut] }}</span></td>
+                  <td><a class="ui-button" [routerLink]="['/abonnement/factures', f.id]">Ouvrir</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (a.rappels.length) {
+        <details class="rappels">
+          <summary>Rappels envoyés ({{ a.rappels.length }})</summary>
+          <ul>
+            @for (r of a.rappels; track r.envoyeLe) {
+              <li>{{ r.objet }} <span class="muted">— {{ r.envoyeLe | date:'dd/MM/yyyy HH:mm' }}{{ r.courrielEnvoye ? ', par courriel' : ', visible ici' }}</span></li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  }
+
+  <dialog #dialogueConfirmation class="dialogue" (cancel)="$event.preventDefault(); fermerConfirmation()" aria-labelledby="titre-confirmation">
+    @if (confirmation; as c) {
+      <h2 id="titre-confirmation">{{ c.titre }}</h2>
+      <p>{{ c.texte }}</p>
+      <div class="table-actions fin">
+        <button type="button" class="ui-button" (click)="fermerConfirmation()" [disabled]="occupe">Retour</button>
+        <button type="button" class="ui-button" [class.primary]="!c.danger" [class.danger]="c.danger" (click)="confirmer()" [disabled]="occupe">
+          {{ occupe ? 'Envoi…' : c.bouton }}</button>
+      </div>
+    }
+  </dialog>
+
+  <dialog #paiementDialogue class="dialogue paiement" (cancel)="$event.preventDefault(); fermerPaiement()" aria-labelledby="titre-paiement">
+    @if (factureAPayer; as f) {
+      <h2 id="titre-paiement">Payer {{ fcfa(f.montantTtc) }}</h2>
+      <p class="muted">Facture {{ f.numero }}</p>
+
+      @if (!paiement) {
+        <form #form="ngForm" (ngSubmit)="lancerPaiement()">
+          <fieldset class="operateurs">
+            <legend>Opérateur</legend>
+            <label [class.choisi]="operateur === 'ORANGE_MONEY'"><input type="radio" name="operateur" value="ORANGE_MONEY" [(ngModel)]="operateur"><span class="logo orange">OM</span>Orange Money</label>
+            <label [class.choisi]="operateur === 'MOOV_MONEY'"><input type="radio" name="operateur" value="MOOV_MONEY" [(ngModel)]="operateur"><span class="logo moov">MM</span>Moov Money</label>
+          </fieldset>
+          <label class="ui-field">Numéro qui paie
+            <input name="telephone" type="tel" inputmode="tel" autocomplete="tel" [(ngModel)]="telephone" required
+                   pattern="^\s*(\+?223|00223)?[\s.\-]*[5-9]([\s.\-]*\d){7}\s*$" placeholder="70 00 00 00">
+            <small class="muted">Vous recevrez une demande de validation sur ce téléphone.</small>
+          </label>
+          @if (erreurPaiement) { <p class="notice erreur" role="alert">{{ erreurPaiement }}</p> }
+          <div class="table-actions fin">
+            <button type="button" class="ui-button" (click)="fermerPaiement()">Annuler</button>
+            <button type="submit" class="ui-button primary" [disabled]="form.invalid || occupe">{{ occupe ? 'Envoi…' : 'Envoyer la demande' }}</button>
+          </div>
+        </form>
+      } @else {
+        @switch (paiement.statut) {
+          @case ('EN_ATTENTE') {
+            <div class="attente" role="status">
+              <span class="pulsation" aria-hidden="true"><mat-icon>smartphone</mat-icon></span>
+              <strong>Validez le paiement sur le téléphone {{ paiement.telephone }}</strong>
+              <p>{{ paiement.message || 'Saisissez votre code secret pour confirmer. Cette fenêtre se met à jour toute seule.' }}</p>
+            </div>
+            @if (abonnement?.simulation) {
+              <div class="simulation">
+                <span>Démonstration</span>
+                <button type="button" class="ui-button primary" (click)="simuler(true)">Simuler la validation</button>
+                <button type="button" class="ui-button" (click)="simuler(false)">Simuler un refus</button>
+              </div>
+            }
+            <div class="table-actions fin"><button type="button" class="ui-button" (click)="abandonner()">Je n’ai rien reçu, abandonner</button></div>
+          }
+          @case ('REUSSI') {
+            <div class="resultat ok" role="status">
+              <mat-icon aria-hidden="true">verified</mat-icon>
+              <strong>Paiement confirmé</strong>
+              <p>{{ paiement.effet || 'Votre facture est réglée.' }}</p>
+              @if (paiement.anomalie) { <p class="notice erreur">{{ paiement.anomalie }}</p> }
+            </div>
+            <div class="table-actions fin">
+              <a class="ui-button" [routerLink]="['/abonnement/recus', paiement.id]" (click)="fermerPaiement()">Voir le reçu {{ paiement.recuNumero }}</a>
+              <button type="button" class="ui-button primary" (click)="fermerPaiement()">Terminer</button>
+            </div>
+          }
+          @default {
+            <div class="resultat ko" role="alert">
+              <mat-icon aria-hidden="true">error_outline</mat-icon>
+              <strong>{{ paiement.statut === 'EXPIRE' ? 'Délai de validation dépassé' : 'Paiement non abouti' }}</strong>
+              <p>{{ paiement.message || 'Aucun montant n’a été débité.' }}</p>
+            </div>
+            <div class="table-actions fin">
+              <button type="button" class="ui-button" (click)="fermerPaiement()">Fermer</button>
+              <button type="button" class="ui-button primary" (click)="reessayer()">Réessayer</button>
+            </div>
+          }
+        }
+        @if (erreurPaiement) { <p class="notice erreur" role="alert">{{ erreurPaiement }}</p> }
+      }
+    }
+  </dialog>
+
+  <app-paiement-facture [paiementEnLigne]="!!abonnement?.mobileMoneyDisponible"
+    (termine)="parcoursTermine($event)" (enLigne)="ouvrirPaiement($event)" />
+</main>

@@ -9,7 +9,7 @@ import { RendezVous } from '../interfaces/rendez-vous.model';
     providedIn: 'root'
 })
 export class RendezVousService {
-    private baseUrl = 'http://localhost:8080/api/medecin/rendezvous'; 
+    private baseUrl = '/api/medecin/rendezvous';
 
     constructor(private http: HttpClient) {}
 

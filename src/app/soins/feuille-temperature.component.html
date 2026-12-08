@@ -1,0 +1,98 @@
+<main class="feuille-page report-page">
+  <nav class="actions no-print">
+    @if (feuille) {
+      <a class="ui-button" [routerLink]="['/soins/sejours', feuille.sejourId]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Fiche de soins</a>
+      <a class="ui-button" [routerLink]="['/dossier', feuille.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+      <button class="ui-button primary" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer (A4 paysage)</button>
+    }
+  </nav>
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  @if (feuille; as f) {
+    @if (!f.constantes.length) {
+      <p class="ui-panel vide no-print"><mat-icon aria-hidden="true">info</mat-icon> Aucune constante relevée pour ce séjour : la feuille se remplit
+        automatiquement dès le premier relevé fait dans la fiche de soins.</p>
+    }
+    @for (p of pages; track $index; let n = $index) {
+      <article class="ui-panel feuille">
+        <header class="entete">
+          <div class="structure"><strong>{{ structure?.nom }}</strong><small>{{ f.unite }} · chambre {{ f.chambre }}, lit {{ f.lit }}</small></div>
+          <h1>Feuille de température<small>remplie automatiquement depuis les relevés infirmiers</small></h1>
+          <small class="page">Page {{ n + 1 }} / {{ pages.length }}<br>Éditée le {{ imprimeLe | date:'d MMM y HH:mm':'':'fr' }}</small>
+        </header>
+        <dl class="identite">
+          <div><dt>Patient</dt><dd>{{ f.patient }}</dd></div>
+          <div><dt>Dossier</dt><dd>{{ f.numeroDossier ?? '—' }}</dd></div>
+          <div><dt>Né(e) le</dt><dd>{{ f.dateNaissance ? (f.dateNaissance | date:'dd/MM/yyyy') : '—' }}@if (f.sexe) { · {{ f.sexe }} }</dd></div>
+          <div><dt>Entrée</dt><dd>{{ f.entreeLe | date:'d MMM y HH:mm':'UTC':'fr' }}</dd></div>
+          <div><dt>Sortie</dt><dd>{{ f.sortieLe ? (f.sortieLe | date:'d MMM y HH:mm':'UTC':'fr') : 'En cours' }}</dd></div>
+          <div class="large"><dt>Motif</dt><dd>{{ f.motif }}@if (f.medecinReferent) { · {{ f.medecinReferent }} }</dd></div>
+        </dl>
+
+        <table class="grille">
+          <colgroup><col class="etiq">@for (i of demiJournees; track i) { <col class="demi"> }</colgroup>
+          <thead>
+            <tr><th>Date</th>@for (j of p.jours; track $index) { <th colspan="2" class="jour">{{ j.date ? (j.date | date:'EEE dd/MM':'UTC':'fr') : '' }}</th> }</tr>
+            <tr><th>Jour d’hospitalisation</th>@for (j of p.jours; track $index) { <th colspan="2">{{ j.numero ? 'J' + j.numero : '' }}</th> }</tr>
+            <tr class="moments"><th></th>@for (c of p.colonnes; track $index) { <th>{{ c.soir ? 'S' : 'M' }}</th> }</tr>
+          </thead>
+          <tbody>
+            <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
+              <svg [attr.viewBox]="(-etiquette) + ' 0 ' + (largeur + etiquette) + ' ' + haut" role="img" aria-label="Courbes de la température et du pouls">
+                @for (t of dixiemes; track t) { <line x1="0" [attr.x2]="largeur" [attr.y1]="yTemperature(t)" [attr.y2]="yTemperature(t)" class="fine" /> }
+                @for (t of graduations; track t) {
+                  <line [attr.x1]="-8" [attr.x2]="largeur" [attr.y1]="yTemperature(t)" [attr.y2]="yTemperature(t)" class="forte" [class.fievre]="t === 38" />
+                  <text [attr.x]="-etiquette + 8" [attr.y]="yTemperature(t) + 4" class="t">{{ t }}°</text>
+                  <text x="-12" [attr.y]="yTemperature(t) + 4" text-anchor="end" class="p">{{ 40 + (t - 35) * 20 }}</text>
+                }
+                <text [attr.x]="-etiquette + 8" y="8" class="legende t">T °C</text>
+                <text x="-12" y="8" text-anchor="end" class="legende p">Pouls</text>
+                @for (i of demiJournees; track i) { <line [attr.x1]="i * col" [attr.x2]="i * col" y1="0" [attr.y2]="haut" [class]="i % 2 ? 'fine' : 'jour'" /> }
+                <line [attr.x1]="largeur" [attr.x2]="largeur" y1="0" [attr.y2]="haut" class="jour" />
+                <polyline [attr.points]="trace(p, pouls, yP)" class="courbe-pouls" />
+                <polyline [attr.points]="trace(p, temperature, yT)" class="courbe-temperature" />
+                @for (c of mesuresDe(p); track c.id) {
+                  @if (c.pouls != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yPouls(c.pouls)" r="3.2" class="point-pouls" [class.alerte]="tachycardie(c.pouls)"><title>Pouls {{ c.pouls }}/min · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title></circle> }
+                  @if (c.temperature != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yTemperature(c.temperature)" r="3.6" class="point-temperature" [class.alerte]="fievre(c.temperature)"><title>{{ c.temperature }} °C · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title></circle> }
+                }
+              </svg>
+            </td></tr>
+            <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
+              <svg [attr.viewBox]="(-etiquette) + ' 0 ' + (largeur + etiquette) + ' ' + hautTa" role="img" aria-label="Tension artérielle">
+                @for (v of [60, 100, 140, 180]; track v) {
+                  <line x1="0" [attr.x2]="largeur" [attr.y1]="yTa(v)" [attr.y2]="yTa(v)" class="fine" [class.fievre]="v === 140" />
+                  <text x="-12" [attr.y]="yTa(v) + 4" text-anchor="end" class="g">{{ v }}</text>
+                }
+                <text [attr.x]="-etiquette + 8" [attr.y]="yTa(100) + 4" class="legende">TA (mmHg)</text>
+                @for (i of demiJournees; track i) { <line [attr.x1]="i * col" [attr.x2]="i * col" y1="0" [attr.y2]="hautTa" [class]="i % 2 ? 'fine' : 'jour'" /> }
+                <line [attr.x1]="largeur" [attr.x2]="largeur" y1="0" [attr.y2]="hautTa" class="jour" />
+                @for (c of mesuresDe(p); track c.id) {
+                  @if (c.tensionSystolique != null && c.tensionDiastolique != null) {
+                    <line [attr.x1]="x(p, c)" [attr.x2]="x(p, c)" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionDiastolique)" class="ta" [class.alerte]="hypertension(c)" />
+                    <line [attr.x1]="x(p, c) - 4" [attr.x2]="x(p, c) + 4" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionSystolique)" class="ta" [class.alerte]="hypertension(c)" />
+                    <line [attr.x1]="x(p, c) - 4" [attr.x2]="x(p, c) + 4" [attr.y1]="yTa(c.tensionDiastolique)" [attr.y2]="yTa(c.tensionDiastolique)" class="ta" [class.alerte]="hypertension(c)" />
+                  }
+                }
+              </svg>
+            </td></tr>
+            <tr class="titre-bloc"><th [attr.colspan]="demiJournees.length + 1">Relevés</th></tr>
+            <tr><th>Température (°C)</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, fievreDe)">@if (valeur(c, lireTemperature); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
+            <tr><th>Pouls (/min)</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, tachyDe)">@if (valeur(c, lirePouls); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
+            @for (l of lignes; track l.nom) {
+              <tr><th>{{ l.nom }}</th>@for (c of p.colonnes; track $index) { <td [class.alerte]="alerteDe(c, l.alerte)">@if (valeur(c, l.lire); as v) { {{ v.texte }}@if (v.autres) { <small>+{{ v.autres }}</small> } }</td> }</tr>
+            }
+            <tr class="titre-bloc"><th [attr.colspan]="demiJournees.length + 1">Traitements prescrits</th></tr>
+            @for (l of lignesDe(p); track l.id) {
+              <tr class="traitement"><th>{{ l.libelle }}<small>{{ detail(l) }}</small></th>
+                @for (j of p.jours; track $index) { <td colspan="2" [class.actif]="actif(l, j.date)">{{ actif(l, j.date) ? '✓' : '' }}</td> }</tr>
+            } @empty {
+              <tr><th>—</th><td [attr.colspan]="demiJournees.length" class="vide-cellule">Aucun traitement sur cette période.</td></tr>
+            }
+          </tbody>
+        </table>
+        <p class="legende-bas"><span class="cle temperature"></span> Température · <span class="cle pouls"></span> Pouls (même échelle : 1 °C = 20/min)
+          · trait orange : 38 °C · <b>rouge</b> : hors norme · M = 0 h–12 h, S = 12 h–24 h · chaque case donne le dernier relevé de la demi-journée (+n : autres relevés, tous sur la courbe)</p>
+      </article>
+    }
+  }
+</main>

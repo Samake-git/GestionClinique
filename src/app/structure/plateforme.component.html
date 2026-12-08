@@ -1,0 +1,84 @@
+<main class="platform-page">
+  <header class="platform-header">
+    <div>
+      <p class="eyebrow">Administration de la plateforme</p>
+      <h1>Structures et abonnements</h1>
+      <p>Pilotez les accès aux services de chaque établissement depuis un seul endroit.</p>
+    </div>
+    <button type="button" class="ui-button primary" (click)="creation = !creation; fermer()">
+      {{ creation ? 'Fermer' : '+ Nouvelle structure' }}
+    </button>
+  </header>
+
+  <p *ngIf="message" class="platform-notice success" role="status">{{ message }}</p>
+  <p *ngIf="erreur" class="platform-notice error" role="alert">{{ erreur }}</p>
+
+  <section class="summary-grid" aria-label="Résumé de la plateforme">
+    <div class="summary-card"><span>Structures</span><strong>{{ structures.length }}</strong><small>Espaces créés</small></div>
+    <div class="summary-card"><span>Abonnements actifs</span><strong>{{ actives }}</strong><small>Structures utilisables</small></div>
+    <div class="summary-card"><span>Modules en service</span><strong>{{ modulesActifs }}</strong><small>Tous établissements confondus</small></div>
+  </section>
+
+  <section *ngIf="creation" class="ui-panel creation-panel" aria-labelledby="titre-creation">
+    <div class="section-title"><h2 id="titre-creation">Créer une structure</h2><p>Un premier compte administrateur sera créé. Les modules pourront ensuite être activés.</p></div>
+    <form #form="ngForm" (ngSubmit)="creer()" class="form-grid">
+      <label>Nom officiel<input name="nom" [(ngModel)]="nom" required maxlength="180" autocomplete="organization"></label>
+      <label>Email de l’administrateur<input name="email" type="email" email [(ngModel)]="email" required autocomplete="email"></label>
+      <label>Mot de passe initial<input name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required minlength="12" maxlength="72"></label>
+      <div class="form-actions"><button type="button" class="ui-button" (click)="creation = false">Annuler</button>
+        <button type="submit" class="ui-button primary" [disabled]="form.invalid || busy">{{ busy ? 'Création…' : 'Créer la structure' }}</button></div>
+    </form>
+  </section>
+
+  <section class="ui-panel list-panel" aria-labelledby="titre-structures">
+    <div class="section-title"><h2 id="titre-structures">Établissements</h2><p>Choisissez « Gérer » pour modifier les modules et la durée d’accès.</p></div>
+    <label class="search-field">Rechercher une structure<input type="search" [(ngModel)]="recherche" placeholder="Nom ou numéro de structure"></label>
+    <p *ngIf="chargement" role="status">Chargement des structures…</p>
+    <app-table-pages *ngIf="!chargement" #pages [items]="visibles" [filterKey]="recherche" label="Structures de la plateforme" [emptyLabel]="recherche ? 'Aucune structure ne correspond à la recherche.' : 'Aucune structure créée. Commencez par Nouvelle structure.'">
+      <table>
+        <thead><tr><th scope="col">Structure</th><th scope="col">État</th><th scope="col">Échéance</th><th scope="col">Modules</th><th scope="col">Coût indicatif</th><th scope="col">Action</th></tr></thead>
+        <tbody><tr *ngFor="let s of pages.rows">
+          <th scope="row"><strong>{{ s.nom }}</strong><small>Structure nº {{ s.id }}</small></th>
+          <td><span class="status" [class.ok]="statut(s) === 'Active'" [class.warn]="statut(s) !== 'Active'">{{ statut(s) }}</span></td>
+          <td>{{ s.abonnementJusquau ? (s.abonnementJusquau | date:'dd/MM/yyyy') : 'Sans échéance' }}</td>
+          <td>{{ s.modules.length }} / {{ modules.length }}</td>
+          <td>{{ totalMensuel(s) }}</td>
+          <td><button type="button" class="ui-button" (click)="ouvrir(s)">Gérer</button></td>
+        </tr></tbody>
+      </table>
+    </app-table-pages>
+  </section>
+
+  <section *ngIf="brouillon as s" id="abonnement-details" class="ui-panel manage-panel" aria-labelledby="titre-abonnement">
+    <div class="section-title"><div><p class="eyebrow">Structure nº {{ s.id }}</p><h2 id="titre-abonnement">Abonnement de {{ s.nom }}</h2></div>
+      <button type="button" class="ui-button" (click)="fermer()">Fermer</button></div>
+    <form (ngSubmit)="enregistrer()">
+      <div class="subscription-grid">
+        <label class="switch-field"><input type="checkbox" name="active" [(ngModel)]="s.active"><span><strong>Structure active</strong><small>Une suspension coupe l’accès aux services.</small></span></label>
+        <label class="date-field">Fin de l’abonnement<input type="date" name="abonnementJusquau" [(ngModel)]="s.abonnementJusquau"><small>Laissez vide pour un accès sans échéance.</small></label>
+      </div>
+      <h3>Modules souscrits</h3>
+      <div class="module-grid">
+        <label *ngFor="let module of modules" class="module-card" [class.selected]="s.modules.includes(module.code)">
+          <input type="checkbox" [checked]="s.modules.includes(module.code)" (change)="choisir(module.code, $event)">
+          <span><strong>{{ module.nom }}</strong><small>{{ module.description }}</small>
+            <em>{{ tarifs[module.code] === null || tarifs[module.code] === undefined ? 'Tarif à définir' : (tarifs[module.code] | number:'1.0-0') + ' FCFA / mois' }}</em></span>
+        </label>
+      </div>
+      <div class="subscription-footer"><p>Coût mensuel indicatif <strong>{{ totalMensuel(s) }}</strong></p>
+        <div><button type="button" class="ui-button" (click)="fermer()">Annuler</button>
+          <button type="submit" class="ui-button primary" [disabled]="busy">{{ busy ? 'Enregistrement…' : 'Enregistrer l’abonnement' }}</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="ui-panel tariffs-panel" aria-labelledby="titre-tarifs">
+    <div class="section-title"><h2 id="titre-tarifs">Tarifs des modules</h2><p>Renseignez vos prix mensuels en FCFA. Aucun tarif n’est imposé par défaut.</p></div>
+    <div class="tariff-row" *ngFor="let module of modules">
+      <label>{{ module.nom }}<input type="number" min="0" max="1000000000" step="1" [name]="'tarif-' + module.code" [(ngModel)]="tarifsBrouillon[module.code]" placeholder="À définir"></label>
+      <span>FCFA / mois</span>
+      <button type="button" class="ui-button" [disabled]="busy || !tarifValide(module.code) || tarifsBrouillon[module.code] === tarifs[module.code]" (click)="enregistrerTarif(module.code)">Enregistrer</button>
+    </div>
+    <p class="footnote">Ces montants servent au calcul indicatif. L’encaissement des abonnements se fait actuellement hors de l’application.</p>
+  </section>
+</main>

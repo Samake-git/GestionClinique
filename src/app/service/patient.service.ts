@@ -2,13 +2,14 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResultat } from '../shared/table-pages.component';
 import { Patient } from '../interfaces/patient.model'; // Assurez-vous d'avoir le bon chemin vers votre modèle Patient
 
 @Injectable({
   providedIn: 'root',
 })
 export class PatientService {
-  private baseUrl = 'http://localhost:8080/api/medecin/patients'; 
+  private baseUrl = '/api/medecin/patients';
 
   constructor(private http: HttpClient) {}
 
@@ -38,7 +39,7 @@ export class PatientService {
     formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
-    formData.append('age', patient.age.toString()); // Convertir en string
+    this.ajouterIdentite(formData, patient);
     formData.append('poids', patient.poids);
     formData.append('ethenie', patient.ethenie);
 
@@ -48,6 +49,13 @@ export class PatientService {
     }
 
     return this.http.post<Patient>(`${this.baseUrl}/ajouter`, formData, { headers: this.getAuthHeaders() });
+  }
+
+  /** Une page de patients, filtrée côté serveur (nom, téléphone, e-mail, nº de dossier). */
+  getPatientsPage(q: string, page: number, taille: number): Observable<PageResultat<Patient>> {
+    return this.http.get<PageResultat<Patient>>(`${this.baseUrl}/page`, {
+      headers: this.getAuthHeaders(), params: {q, page, taille},
+    });
   }
 
   // Récupérer tous les patients
@@ -65,10 +73,10 @@ export class PatientService {
     formData.append('email', patient.email);
     formData.append('phone', patient.phone);
     formData.append('username', patient.username);
-    formData.append('motDePasse', patient.motDePasse);
+    if (patient.motDePasse) formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
-    formData.append('age', patient.age.toString()); // Convertir en string
+    this.ajouterIdentite(formData, patient);
     formData.append('poids', patient.poids);
     formData.append('ethenie', patient.ethenie);
 
@@ -78,6 +86,16 @@ export class PatientService {
     }
 
     return this.http.put<Patient>(`${this.baseUrl}/modifier/${patient.id}`, formData, { headers: this.getAuthHeaders() });
+  }
+
+  /** Date de naissance (ou âge approximatif), groupe sanguin, profession et contact d'urgence. */
+  private ajouterIdentite(formData: FormData, patient: Patient): void {
+    if (patient.dateNaissance) formData.append('dateNaissance', patient.dateNaissance);
+    else if (patient.age !== null && patient.age !== undefined) formData.append('age', String(patient.age));
+    formData.append('dateNaissanceEstimee', String(!!patient.dateNaissanceEstimee));
+    for (const champ of ['groupeSanguin', 'profession', 'contactUrgenceNom', 'contactUrgenceTelephone', 'contactUrgenceLien'] as const) {
+      formData.append(champ, patient[champ] ?? '');
+    }
   }
 
   // Supprimer un patient

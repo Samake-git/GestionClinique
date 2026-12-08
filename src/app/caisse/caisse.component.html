@@ -1,0 +1,261 @@
+<main class="caisse ui-page">
+  <header class="ui-heading">
+    <div>
+      <h1>{{ numero === null ? 'Facturation et caisse' : dossier?.facture ? 'Facture nº ' + dossier?.facture?.id : 'Facture de la visite' }}</h1>
+      <p *ngIf="numero === null">Recherchez un patient ou un ticket pour ouvrir sa facture.</p>
+      <p *ngIf="dossier as d">{{ d.visite.prenom }} {{ d.visite.nom }} · Ticket nº {{ d.visite.ticketId }}</p>
+    </div>
+    <div *ngIf="numero !== null" class="table-actions">
+      <a class="ui-button" routerLink="/caisse"><mat-icon aria-hidden="true">arrow_back</mat-icon> Visites en caisse</a>
+      <button *ngIf="dossier?.facture" class="ui-button" type="button" [disabled]="!structure" (click)="imprimerFacture()">
+        <mat-icon aria-hidden="true">print</mat-icon> Imprimer la facture
+      </button>
+    </div>
+    <app-guide cle="caisse" />
+      </header>
+
+  <p *ngIf="chargement && !dossier" class="notice" role="status">{{ numero === null ? 'Chargement des visites…' : 'Chargement de la facture…' }}</p>
+  <div *ngIf="erreur" class="notice notice-error">
+    <span role="alert">{{ erreur }}</span>
+    <button class="ui-button" type="button" [disabled]="envoi || chargement" (click)="charger()">Actualiser</button>
+  </div>
+  <p *ngIf="confirmation" class="notice notice-success" role="status">
+    <mat-icon aria-hidden="true">check_circle_outline</mat-icon>{{ confirmation }}
+  </p>
+
+  <ng-container *ngIf="numero === null">
+    <form (ngSubmit)="charger(0, recherche)" class="ui-panel search-panel">
+      <label class="ui-field">
+        Patient ou numéro de ticket
+        <span class="search-control">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input type="search" name="recherche" [(ngModel)]="recherche" maxlength="100" placeholder="Nom, prénom ou nº de ticket">
+        </span>
+      </label>
+      <button class="ui-button primary" type="submit" [disabled]="chargement">Rechercher</button>
+      <button *ngIf="rechercheAppliquee" class="ui-button" type="button" [disabled]="chargement" (click)="effacerRecherche()">Effacer</button>
+    </form>
+
+    <section class="ui-panel" aria-labelledby="titre-visites">
+      <div class="section-heading"><h2 id="titre-visites">Visites en caisse</h2>
+        <span *ngIf="rechercheAppliquee" class="ui-tag neutral">Recherche · {{ rechercheAppliquee }}</span>
+      </div>
+      <p *ngIf="!visites.length && !chargement && !erreur" class="empty-state" role="status">
+        {{ rechercheAppliquee ? 'Aucune visite ne correspond à cette recherche.' : 'Aucune visite disponible en caisse.' }}
+      </p>
+      <div class="data-table-scroll framed-table" *ngIf="visites.length" tabindex="0" role="region" aria-labelledby="titre-visites">
+        <table>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Ticket</th><th scope="col" class="action-cell">Facturation</th></tr></thead>
+          <tbody><tr *ngFor="let visite of visites">
+            <td>
+              <span class="table-person">{{ visite.prenom }} {{ visite.nom }}</span>
+              <span *ngIf="visite.dejaEncaisse" class="ui-tag neutral legacy-tag">Déjà encaissé</span>
+            </td>
+            <td class="number-cell">Nº {{ visite.ticketId }}</td>
+            <td class="action-cell">
+              <a class="ui-button" [routerLink]="['/caisse', visite.ticketId]"
+                 [attr.aria-label]="'Ouvrir le dossier de caisse de ' + visite.prenom + ' ' + visite.nom + ', ticket ' + visite.ticketId">
+                Ouvrir <mat-icon aria-hidden="true">chevron_right</mat-icon>
+              </a>
+            </td>
+          </tr></tbody>
+        </table>
+      </div>
+      <app-server-pages *ngIf="visites.length || page > 0" [page]="page" [count]="visites.length" [hasNext]="suite"
+                        [busy]="chargement" label="Visites" (navigate)="charger($event)" />
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="dossier as d">
+    <section *ngIf="!d.facture" class="ui-panel facture-vide" aria-labelledby="titre-demarrage">
+      <mat-icon aria-hidden="true">{{ d.visite.dejaEncaisse ? 'check_circle_outline' : 'receipt_long' }}</mat-icon>
+      <div *ngIf="d.visite.dejaEncaisse; else creerFacture">
+        <h2 id="titre-demarrage">Ticket déjà encaissé</h2>
+        <p class="muted">Le règlement de ce ticket a été enregistré dans l’ancien écran de paiement.</p>
+      </div>
+      <ng-template #creerFacture>
+        <div>
+          <h2 id="titre-demarrage">Ouvrir la facture de cette visite</h2>
+          <p class="muted">{{ auth.hasPermission('CAISSE.FACTURER')
+            ? 'Le tarif de la consultation sera repris dans la facture.'
+            : 'Un compte autorisé à facturer doit d’abord ouvrir la facture.' }}</p>
+        </div>
+        <button *ngIf="auth.hasPermission('CAISSE.FACTURER')" class="ui-button primary" type="button"
+                [disabled]="envoi || chargement" (click)="ouvrir()">{{ envoi ? 'Ouverture…' : 'Ouvrir la facture' }}</button>
+      </ng-template>
+    </section>
+
+    <ng-container *ngIf="d.facture as facture">
+      <section class="ui-panel bilan" aria-label="Situation de la facture">
+        <div class="bilan-entete">
+          <span>Facture du {{ facture.dateCreation | date:'dd MMM yyyy' }}</span>
+          <span class="ui-tag" [class.warning]="facture.reste > 0">
+            {{ facture.reste === 0 ? 'Soldée' : facture.encaisse > 0 ? 'Partiellement réglée' : 'En attente de règlement' }}
+          </span>
+        </div>
+        <dl>
+          <div><dt>Total facturé</dt><dd>{{ facture.total | number:'1.0-0' }} <small>FCFA</small></dd></div>
+          <div *ngIf="facture.partAssureur" class="assureur"><dt>Part organisme</dt><dd>{{ facture.partAssureur | number:'1.0-0' }} <small>FCFA</small></dd></div>
+          <div><dt>Déjà encaissé</dt><dd>{{ facture.encaisse | number:'1.0-0' }} <small>FCFA</small></dd></div>
+          <div class="solde"><dt>{{ facture.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt><dd>{{ facture.reste | number:'1.0-0' }} <small>FCFA</small></dd></div>
+        </dl>
+        <app-prise-en-charge class="tiers-payant" source="FACTURE" [documentId]="d.visite.ticketId" [patientId]="d.visite.patientId"
+          [vue]="facture.priseEnCharge" (modifiee)="charger()" />
+      </section>
+
+      <div class="facture-grid">
+        <section class="ui-panel actes" aria-labelledby="titre-actes">
+          <div class="section-heading"><h2 id="titre-actes">Actes facturés</h2></div>
+          <div class="data-table-scroll framed-table" tabindex="0" role="region" aria-labelledby="titre-actes">
+            <table>
+              <thead><tr>
+                <th scope="col">Acte</th><th scope="col" class="number-cell">Qté</th>
+                <th scope="col" class="number-cell">Prix unitaire</th><th scope="col" class="number-cell">Montant</th>
+                <th *ngIf="!facture.paiements.length && auth.hasPermission('CAISSE.FACTURER') && facture.lignes.length > 1" scope="col">Action</th>
+              </tr></thead>
+              <tbody><tr *ngFor="let acte of facture.lignes; let index = index">
+                <td>{{ acte.libelle }}</td><td class="number-cell">{{ acte.quantite }}</td>
+                <td class="number-cell">{{ acte.prixUnitaire | number:'1.0-0' }} FCFA</td>
+                <td class="number-cell amount">{{ acte.prixUnitaire * acte.quantite | number:'1.0-0' }} FCFA</td>
+                <td *ngIf="!facture.paiements.length && auth.hasPermission('CAISSE.FACTURER') && facture.lignes.length > 1">
+                  <button *ngIf="index > 0" type="button" class="ui-button danger" [disabled]="envoi || chargement"
+                          [attr.aria-label]="'Retirer ' + acte.libelle" (click)="confirmerRetrait(acte, index)">Retirer</button>
+                </td>
+              </tr></tbody>
+            </table>
+          </div>
+          <div class="actions-actes" *ngIf="auth.hasPermission('CAISSE.FACTURER')">
+            <button *ngIf="!facture.paiements.length" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="ouvrirActe()">
+              <mat-icon aria-hidden="true">add</mat-icon> Ajouter un acte</button>
+            <button *ngIf="laboratoire" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="modaleAnalyses = true">
+              <mat-icon aria-hidden="true">biotech</mat-icon> Ajouter une analyse
+              <span *ngIf="analysesAAjouter.length" class="ui-tag warning">{{ analysesAAjouter.length }}</span></button>
+            <p *ngIf="facture.paiements.length" class="muted">Actes figés depuis le premier encaissement. Les analyses validées s’ajoutent encore : le patient ne reçoit son résultat qu’après les avoir réglées.</p>
+          </div>
+        </section>
+
+        <section class="ui-panel encaissement" aria-labelledby="titre-encaissement">
+          <div class="section-heading">
+            <mat-icon aria-hidden="true">point_of_sale</mat-icon><h2 id="titre-encaissement">Encaissement</h2>
+          </div>
+          <p *ngIf="facture.reste === 0" class="notice notice-success">La facture est soldée. Les reçus sont dans l’historique des règlements.</p>
+          <p *ngIf="facture.reste > 0 && !auth.hasPermission('CAISSE.CREATE')" class="muted">Un compte autorisé à encaisser peut enregistrer le règlement.</p>
+          <div *ngIf="facture.reste > 0 && auth.hasPermission('CAISSE.CREATE')" class="appel-encaissement">
+            <p class="muted">Reste à encaisser</p>
+            <strong>{{ facture.reste | number:'1.0-0' }} <small>FCFA</small></strong>
+            <button class="ui-button primary" type="button" [disabled]="envoi || chargement" (click)="ouvrirEncaissement()">
+              <mat-icon aria-hidden="true">point_of_sale</mat-icon> Enregistrer un règlement</button>
+          </div>
+        </section>
+
+        <section class="ui-panel historique" aria-labelledby="titre-reglements">
+          <div class="section-heading"><h2 id="titre-reglements">Historique des règlements</h2></div>
+          <p *ngIf="!facture.paiements.length" class="empty-state">Aucun règlement enregistré pour cette facture.</p>
+          <div *ngIf="facture.paiements.length" class="data-table-scroll framed-table" tabindex="0" role="region" aria-labelledby="titre-reglements">
+            <table>
+              <thead><tr>
+                <th scope="col">Reçu</th><th scope="col">Date</th><th scope="col">Mode</th>
+                <th scope="col" class="number-cell">Montant</th><th scope="col">Statut</th><th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>
+                @for (reglement of facture.paiements; track reglement.id) {
+                  <tr>
+                    <th scope="row" class="number-cell">Nº {{ reglement.id }}</th>
+                    <td class="number-cell">{{ reglement.datePaiement | date:'short' }}</td>
+                    <td>{{ modes[reglement.mode] }}<small *ngIf="reglement.referenceExterne" class="table-secondary">Réf. {{ reglement.referenceExterne }}</small></td>
+                    <td class="number-cell amount">{{ reglement.montant | number:'1.0-0' }} FCFA</td>
+                    <td>
+                      <span class="ui-tag" [class.neutral]="!!reglement.annuleLe">{{ reglement.annuleLe ? 'Annulé' : 'Encaissé' }}</span>
+                      <small *ngIf="reglement.annuleLe" class="table-secondary">
+                        {{ reglement.annuleLe | date:'short' }} · Compte nº {{ reglement.annulePar }} · {{ reglement.motifAnnulation }}
+                      </small>
+                    </td>
+                    <td>
+                      <div *ngIf="!reglement.annuleLe; else sansAction" class="table-actions">
+                        <button type="button" class="ui-button" [disabled]="!structure" (click)="imprimer(reglement)"
+                                [attr.aria-label]="'Imprimer le reçu nº ' + reglement.id">Imprimer</button>
+                        <button *ngIf="auth.hasPermission('CAISSE.UPDATE')" type="button" class="ui-button danger"
+                                [disabled]="envoi || chargement" [attr.aria-label]="'Annuler le règlement du reçu nº ' + reglement.id"
+                                (click)="annuler(reglement)">Annuler</button>
+                      </div>
+                      <ng-template #sansAction>—</ng-template>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+    </ng-container>
+  </ng-container>
+  <app-modale [ouverte]="modaleActe" titre="Ajouter un acte" sousTitre="L’acte s’ajoute aux lignes de la facture." icone="playlist_add"
+              [occupee]="envoi" (fermee)="modaleActe = false">
+    <form id="form-acte" #acteForm="ngForm" (ngSubmit)="ajouter()" class="acte-form">
+      <label class="ui-field acte-nom">Libellé de l’acte <input name="libelle" [(ngModel)]="ligne.libelle" maxlength="120" required></label>
+      <label class="ui-field">Quantité <input name="quantite" type="number" [(ngModel)]="ligne.quantite" min="1" max="999" required></label>
+      <label class="ui-field">Prix unitaire en FCFA <input name="prix" type="number" [(ngModel)]="ligne.prixUnitaire" min="0" max="100000000" required></label>
+      <p class="total-acte acte-nom">Montant de la ligne : <strong>{{ (ligne.quantite || 0) * (ligne.prixUnitaire || 0) | number:'1.0-0' }} FCFA</strong></p>
+    </form>
+    <ng-container actions>
+      <button type="button" class="ui-button" [disabled]="envoi" (click)="modaleActe = false">Annuler</button>
+      <button type="submit" form="form-acte" class="ui-button primary" [disabled]="acteForm.invalid || envoi">
+        {{ envoi ? 'Ajout…' : 'Ajouter à la facture' }}</button>
+    </ng-container>
+  </app-modale>
+
+  <app-modale [ouverte]="modaleEncaissement" titre="Enregistrer un règlement" icone="point_of_sale" largeur="32rem"
+              [sousTitre]="dossier?.facture ? 'Reste à payer : ' + (dossier!.facture!.reste | number:'1.0-0') + ' FCFA' : ''"
+              [occupee]="envoi" (fermee)="modaleEncaissement = false">
+    <form id="form-reglement" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="payment-form">
+      <div class="modes" role="radiogroup" aria-label="Mode de règlement">
+        <button *ngFor="let option of modesListe" type="button" role="radio" [attr.aria-checked]="mode === option.cle"
+                [class.choisi]="mode === option.cle" (click)="mode = option.cle">
+          <mat-icon aria-hidden="true">{{ option.icone }}</mat-icon>{{ option.libelle }}</button>
+      </div>
+      <label class="ui-field">Montant encaissé en FCFA
+        <input #montantChamp="ngModel" name="montant" type="number" inputmode="numeric" [(ngModel)]="montant" min="1"
+               [max]="dossier?.facture?.reste ?? 0" required>
+      </label>
+      <div class="amount-help">
+        <span *ngIf="montantChamp.touched && montant !== null && !montantValide; else aide" role="alert">
+          Saisissez un montant entier, au maximum égal au solde.</span>
+        <ng-template #aide><span class="muted">Le paiement peut être partiel.</span></ng-template>
+        <button type="button" class="ui-button" (click)="montant = dossier?.facture?.reste ?? null">Tout le solde</button>
+      </div>
+      <ng-container *ngIf="mode === 'ESPECES'">
+        <label class="ui-field"><span>Somme remise par le patient <small class="muted">· facultatif</small></span>
+          <input name="remis" type="number" inputmode="numeric" [(ngModel)]="remis" min="0"></label>
+        <p *ngIf="monnaie !== null" class="monnaie" [class.insuffisant]="monnaie < 0">
+          {{ monnaie < 0 ? 'Somme insuffisante' : 'Monnaie à rendre' }} :
+          <strong>{{ (monnaie < 0 ? -monnaie : monnaie) | number:'1.0-0' }} FCFA</strong></p>
+      </ng-container>
+      <label *ngIf="mode !== 'ESPECES'" class="ui-field">
+        Référence de la transaction {{ mode === 'CARTE' ? '(facultatif)' : '' }}
+        <input name="referenceExterne" [(ngModel)]="referenceExterne" maxlength="80" [required]="mode !== 'CARTE'"
+               [placeholder]="mode === 'MOBILE_MONEY' ? 'Identifiant reçu par SMS' : mode === 'VIREMENT' ? 'Numéro de l’avis de virement' : 'Numéro du ticket de carte'">
+      </label>
+    </form>
+    <ng-container actions>
+      <button type="button" class="ui-button" [disabled]="envoi" (click)="modaleEncaissement = false">Annuler</button>
+      <button type="submit" form="form-reglement" class="ui-button primary" [disabled]="paiementForm.invalid || !montantValide || envoi">
+        {{ envoi ? 'Enregistrement…' : 'Enregistrer ' + ((montant || 0) | number:'1.0-0') + ' FCFA' }}</button>
+    </ng-container>
+  </app-modale>
+
+  <app-modale [ouverte]="modaleAnalyses" titre="Ajouter une analyse" icone="biotech" largeur="38rem"
+              sousTitre="Analyses validées pour cette visite et pas encore facturées." [occupee]="envoi" (fermee)="modaleAnalyses = false">
+    <p *ngIf="!analysesAAjouter.length" class="empty-state">{{ chargement ? 'Chargement…' : 'Aucune analyse validée à ajouter.' }}</p>
+    <ul *ngIf="analysesAAjouter.length" class="liste-analyses">
+      <li *ngFor="let analyse of analysesAAjouter">
+        <span><strong>{{ analyse.libelle }}</strong><small>{{ analyse.prixUnitaire | number:'1.0-0' }} FCFA</small></span>
+        <button type="button" class="ui-button primary" [disabled]="envoi" (click)="ajouterAnalyse(analyse)">Ajouter</button>
+      </li>
+    </ul>
+    <ng-container actions>
+      <button type="button" class="ui-button" [disabled]="chargement || envoi" (click)="charger()">Actualiser</button>
+      <button type="button" class="ui-button primary" (click)="modaleAnalyses = false">Terminé</button>
+    </ng-container>
+  </app-modale>
+</main>

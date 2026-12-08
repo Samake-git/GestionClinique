@@ -3,13 +3,14 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ResultatExamen } from '../interfaces/resultatexamen.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 
 @Injectable({
   providedIn: 'root'
 })
 export class ResultatExamenService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/resultats-examens'; // Remplacez par l'URL de votre backend
+  private apiUrl = '/api/laborantin/resultats-examens'; // Remplacez par l'URL de votre backend
 
   constructor(private http: HttpClient) {}
 
@@ -34,6 +35,10 @@ export class ResultatExamenService {
 
   getAllResultats(): Observable<ResultatExamen[]> {
     return this.http.get<ResultatExamen[]>(`${this.apiUrl}/afficherTous`, { headers: this.getAuthHeaders() });
+  }
+
+  getResultatsPage(q: string, page: number, taille: number): Observable<PageResultat<ResultatExamen>> {
+    return this.http.get<PageResultat<ResultatExamen>>(`${this.apiUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
   }
 
   getResultatById(id: number): Observable<ResultatExamen> {

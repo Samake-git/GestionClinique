@@ -1,92 +1,65 @@
-import { Component, Input } from '@angular/core';
-import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatOption } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { DatePipe } from '@angular/common';
+import { Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
+import { finalize } from 'rxjs';
+import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { ouvrirPdf } from '../prescription/posologie';
+import { PrescriptionService } from '../service/prescription.service';
+import { StructureOfficielle, StructureService } from '../service/structure.service';
 
+/** Aperçu de l’ordonnance telle qu’elle sera imprimée ; l’impression et le téléchargement passent par le PDF officiel. */
 @Component({
   selector: 'app-ordonnance-detail',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatOption,
-  ],
+  imports: [DatePipe, MatIconModule],
   templateUrl: './ordonnance-detail.component.html',
   styleUrls: ['./ordonnance-detail.component.css'],
 })
-export class OrdonnanceDetailComponent {
+export class OrdonnanceDetailComponent implements OnInit, OnDestroy {
+  private readonly structures = inject(StructureService);
+  private readonly prescriptions = inject(PrescriptionService);
   @Input() prescription!: Prescription;
   @Input() prescriptionDetails!: PrescriptionDetail[];
+  structure?: StructureOfficielle;
+  logoUrl?: string;
+  preparation = false;
+  erreur = '';
 
-  printOrdonnance() {
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>Ordonnance</title>
-            <style>
-              body { font-family: Arial, sans-serif; }
-              h1, h2 { text-align: center; }
-              table { width: 100%; border-collapse: collapse; }
-              th, td { padding: 10px; border: 1px solid #ddd; }
-              th { background-color: #3498db; color: white; }
-              h3 { margin-top: 20px; }
-              ul { list-style-type: none; padding: 0; }
-              li { padding: 5px 0; border-bottom: 1px solid #ccc; }
-            </style>
-          </head>
-          <body>
-            <h1>Ordonnance</h1>
-           
-            <h3>Informations du Patient:</h3>
-            <p>Âge: ${this.prescription.patient?.age} Poids: ${this.prescription.patient?.poids} Tel: ${this.prescription.patient?.phone} Adresse: ${this.prescription.patient?.adresse} Sexe: ${this.prescription.patient?.sexe}</p>
-            <h3>Informations du Prescriptaire:</h3>
-            <p> Nom: ${this.prescription.medecin?.nom} Prenom ${this.prescription.medecin?.prenom} Spécialité: ${this.prescription.medecin?.specialite} Tel: ${this.prescription.medecin?.phone} </p>
-            <h4>Commentaire: ${this.prescription.commentaire}  Date prescription : ${this.prescription.datePrescription}</h4>
-            <h3>Détails de la Prescription:</h3>
-            <ul>
-              ${this.prescriptionDetails.map(detail =>
-                `<li>${detail.nomMedicament} - ${detail.dosage} - ${detail.frequence} - ${detail.duree} - ${detail.instructions}</li>`
-              ).join('')}
-            </ul>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.print();
-    }
+  ngOnInit(): void {
+    this.structures.lire().subscribe({next: structure => {
+      this.structure = structure;
+      if (structure.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
+    }});
   }
 
-  downloadOrdonnance() {
-    const blob = new Blob([`
-      Ordonnance
-      Patient: ${this.prescription.patient?.nom} ${this.prescription.patient?.prenom}
-      Âge: ${this.prescription.patient?.age} Poids: ${this.prescription.patient?.poids} Tel: ${this.prescription.patient?.phone} Adresse: ${this.prescription.patient?.adresse} Sexe: ${this.prescription.patient?.sexe} Ethnie: ${this.prescription.patient?.ethnie}
-      Médecin: ${this.prescription.medecin?.nom} ${this.prescription.medecin?.prenom}
-      Commentaire: ${this.prescription.commentaire}
-      Détails de la Prescription:
-      ${this.prescriptionDetails.map(detail =>
-        `${detail.nomMedicament} - ${detail.dosage} - ${detail.frequence} - ${detail.duree} - ${detail.instructions}`
-      ).join('\n')}
-    `], { type: 'text/plain' });
+  ngOnDestroy(): void {
+    if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
+  }
 
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'ordonnance.txt';
-    a.click();
-    window.URL.revokeObjectURL(url);
+  /** « 1 comprimé, 3 fois par jour, pendant 5 jours ». */
+  posologie(ligne: PrescriptionDetail): string {
+    const duree = ligne.duree?.trim();
+    return [ligne.dosage?.trim(), ligne.frequence?.trim(), duree ? (duree.toLowerCase().startsWith('pendant') ? duree : 'pendant ' + duree) : '']
+      .filter(Boolean).join(', ');
+  }
+
+  pdf(telecharger = false): void {
+    if (this.preparation || !this.prescription?.id) return;
+    this.preparation = true;
+    this.erreur = '';
+    this.prescriptions.pdf(this.prescription.id).pipe(finalize(() => this.preparation = false)).subscribe({
+      next: fichier => {
+        const nom = `ordonnance-${this.prescription.id}.pdf`;
+        if (!telecharger) { ouvrirPdf(fichier, nom); return; }
+        const url = URL.createObjectURL(fichier);
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = nom;
+        lien.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      },
+      error: () => this.erreur = this.prescriptionDetails.length
+        ? 'Impossible de préparer le PDF. Vérifiez votre connexion.' : 'Ajoutez au moins un médicament avant d’imprimer.',
+    });
   }
 }

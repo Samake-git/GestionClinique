@@ -1,0 +1,384 @@
+<main class="ui-page assurances">
+  <header class="ui-heading">
+    <div><h1>Assurances et tiers payant</h1>
+      <p>Organismes payeurs, couvertures des patients, bordereaux de facturation et suivi des remboursements.</p></div>
+    @if (peutGerer && (onglet === 'creances' || onglet === 'bordereaux')) {
+      <button class="ui-button primary" type="button" (click)="ouvrirBordereau()" [disabled]="!organismes?.length">
+        <mat-icon aria-hidden="true">post_add</mat-icon> Nouveau bordereau</button>
+    }
+    @if (peutGerer && onglet === 'organismes') {
+      <button class="ui-button primary" type="button" (click)="ouvrirOrganisme()">
+        <mat-icon aria-hidden="true">add_business</mat-icon> Nouvel organisme</button>
+    }
+    @if (peutCouvrir && onglet === 'assures' && patient) {
+      <button class="ui-button primary" type="button" (click)="ouvrirCouverture()" [disabled]="!conventionsActives.length">
+        <mat-icon aria-hidden="true">add_moderator</mat-icon> Ajouter une couverture</button>
+    }
+    <app-guide cle="assurances" />
+      </header>
+
+  <nav class="ui-onglets onglets" aria-label="Espace assurances">
+    <button type="button" [class.actif]="onglet === 'creances'" [attr.aria-pressed]="onglet === 'creances'" (click)="changerOnglet('creances')">
+      <mat-icon aria-hidden="true">account_balance_wallet</mat-icon> Créances</button>
+    <button type="button" [class.actif]="onglet === 'bordereaux'" [attr.aria-pressed]="onglet === 'bordereaux'" (click)="changerOnglet('bordereaux')">
+      <mat-icon aria-hidden="true">receipt_long</mat-icon> Bordereaux</button>
+    <button type="button" [class.actif]="onglet === 'assures'" [attr.aria-pressed]="onglet === 'assures'" (click)="changerOnglet('assures')">
+      <mat-icon aria-hidden="true">badge</mat-icon> Assurés</button>
+    <button type="button" [class.actif]="onglet === 'organismes'" [attr.aria-pressed]="onglet === 'organismes'" (click)="changerOnglet('organismes')">
+      <mat-icon aria-hidden="true">corporate_fare</mat-icon> Organismes et conventions</button>
+  </nav>
+
+  @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+  <!-- ===================================================== Créances -->
+  @if (onglet === 'creances') {
+    @if (!creances) {
+      <div class="ui-squelette" aria-hidden="true"><div class="sq-grille"><div></div><div></div><div></div><div></div></div><div style="height: 12rem"></div></div>
+    } @else if (!creances.length) {
+      <div class="ui-etat-vide"><mat-icon aria-hidden="true">corporate_fare</mat-icon><h3>Aucun organisme payeur</h3>
+        <p>Ajoutez l’AMO, l’INPS, les mutuelles et les entreprises conventionnées, puis leurs taux de prise en charge.</p>
+        @if (peutGerer) { <button class="ui-button primary" type="button" (click)="changerOnglet('organismes')">Configurer les organismes</button> }</div>
+    } @else {
+      <section class="indicateurs" aria-label="Créances sur les organismes">
+        <div class="ind a-facturer"><span>À facturer</span><strong>{{ fcfa(totalAFacturer) }}</strong><small>part organisme pas encore sur bordereau</small></div>
+        <div class="ind attente"><span>En attente de paiement</span><strong>{{ fcfa(totalEnAttente) }}</strong><small>bordereaux envoyés</small></div>
+        <div class="ind retard"><span>En retard</span><strong>{{ fcfa(totalEnRetard) }}</strong><small>échéance dépassée</small></div>
+        <div class="ind recu"><span>Reçu</span><strong>{{ fcfa(totalRecu) }}</strong><small>paiements des organismes</small></div>
+      </section>
+      <div class="data-table-scroll ui-panel tableau" tabindex="0" role="region" aria-label="Créances par organisme">
+        <table>
+          <thead><tr><th scope="col">Organisme</th><th scope="col" class="nombre">À facturer</th><th scope="col" class="nombre">En attente</th>
+            <th scope="col" class="nombre">En retard</th><th scope="col" class="nombre">Reçu</th><th scope="col"></th></tr></thead>
+          <tbody>
+            @for (c of creances; track c.organismeId) {
+              <tr>
+                <td><span class="table-person">{{ c.organisme }}</span><span class="table-secondary">{{ types[c.type] }}</span></td>
+                <td class="nombre">{{ fcfa(c.aFacturer) }}<span class="table-secondary">{{ c.documentsAFacturer }} document(s)</span></td>
+                <td class="nombre">{{ fcfa(c.enAttente) }}</td>
+                <td class="nombre" [class.alerte]="c.enRetard > 0">{{ fcfa(c.enRetard) }}</td>
+                <td class="nombre">{{ fcfa(c.recu) }}</td>
+                <td>@if (peutGerer && c.aFacturer > 0) {
+                  <button class="ui-button" type="button" (click)="ouvrirBordereau(c.organismeId)"><mat-icon aria-hidden="true">post_add</mat-icon> Facturer</button>
+                }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="aide">Seuls les documents dont la part patient est soldée (et les séjours terminés) entrent dans un bordereau.</p>
+    }
+  }
+
+  <!-- ===================================================== Bordereaux -->
+  @if (onglet === 'bordereaux') {
+    @if (detail) {
+      <section class="ui-panel detail" aria-labelledby="titre-bordereau">
+        <div class="detail-tete">
+          <button class="ui-button" type="button" (click)="fermerDetail()"><mat-icon aria-hidden="true">arrow_back</mat-icon> Liste</button>
+          <div class="detail-titre">
+            <h2 id="titre-bordereau">Bordereau {{ detail.resume.numero }}</h2>
+            <p>{{ detail.resume.organisme }}{{ detail.adresseOrganisme ? ' · ' + detail.adresseOrganisme : '' }} ·
+              période du {{ date(detail.resume.debut) }} au {{ date(detail.resume.fin) }}</p>
+          </div>
+          <span class="ui-tag" [class.warning]="detail.resume.statut === 'ENVOYE'" [class.neutral]="detail.resume.statut === 'EN_PREPARATION'"
+                [class.danger]="detail.resume.enRetard">{{ detail.resume.enRetard ? 'En retard' : statuts[detail.resume.statut] }}</span>
+        </div>
+        <div class="boutons">
+          @if (detail.resume.statut === 'EN_PREPARATION' && peutGerer) {
+            <button class="ui-button primary" type="button" (click)="envoyer()" [disabled]="occupe"><mat-icon aria-hidden="true">send</mat-icon> Marquer comme envoyé</button>
+            <button class="ui-button danger" type="button" (click)="abandonner()" [disabled]="occupe">Abandonner</button>
+          }
+          @if (detail.resume.statut !== 'EN_PREPARATION' && detail.resume.reste > 0 && peutEncaisser) {
+            <button class="ui-button primary" type="button" (click)="ouvrirEncaissement()" [disabled]="occupe">
+              <mat-icon aria-hidden="true">point_of_sale</mat-icon> Enregistrer un paiement</button>
+          }
+          <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
+        </div>
+        <dl class="totaux">
+          <div><dt>Facturé</dt><dd>{{ fcfa(detail.resume.montant) }}</dd></div>
+          <div><dt>Rejeté</dt><dd>{{ fcfa(detail.resume.rejete) }}</dd></div>
+          <div><dt>Reçu</dt><dd>{{ fcfa(detail.resume.recu) }}</dd></div>
+          <div class="reste" [class.solde]="detail.resume.reste <= 0"><dt>Reste dû</dt><dd>{{ detail.resume.reste > 0 ? fcfa(detail.resume.reste) : 'Soldé' }}</dd></div>
+          <div><dt>Échéance</dt><dd>{{ detail.resume.echeance ? date(detail.resume.echeance) : 'À l’envoi' }}</dd></div>
+        </dl>
+        <div class="data-table-scroll" tabindex="0" role="region" aria-label="Documents du bordereau">
+          <table>
+            <thead><tr><th scope="col">Date</th><th scope="col">Patient</th><th scope="col">Nº assuré</th><th scope="col">Document</th>
+              <th scope="col" class="nombre">Montant</th><th scope="col" class="nombre">Taux</th><th scope="col" class="nombre">Part organisme</th>
+              <th scope="col" class="nombre">Rejet</th><th scope="col" class="no-print"></th></tr></thead>
+            <tbody>
+              @for (l of detail.lignes; track l.id) {
+                <tr>
+                  <td>{{ date(l.date) }}</td>
+                  <td>{{ l.patient }}</td>
+                  <td class="sans-coupure">{{ l.numeroAssure }}@if (l.numeroBon) { <span class="table-secondary">Bon {{ l.numeroBon }}</span> }</td>
+                  <td>{{ sources[l.source] }} nº {{ l.sourceId }}</td>
+                  <td class="nombre">{{ fcfa(l.montantDocument) }}</td>
+                  <td class="nombre">{{ l.taux }} %</td>
+                  <td class="nombre"><strong>{{ fcfa(l.montantAssureur) }}</strong></td>
+                  <td class="nombre" [class.alerte]="l.montantRejete">{{ l.montantRejete ? fcfa(l.montantRejete) : '—' }}
+                    @if (l.motifRejet) { <span class="table-secondary">{{ l.motifRejet }}</span> }</td>
+                  <td class="no-print">
+                    @if (detail.resume.statut === 'EN_PREPARATION' && peutGerer) {
+                      <button class="ui-button" type="button" (click)="retirerLigne(l)" [disabled]="occupe">Retirer</button>
+                    }
+                    @if (detail.resume.statut === 'ENVOYE' && peutGerer) {
+                      <button class="ui-button" type="button" (click)="ouvrirRejet(l)" [disabled]="occupe">Rejet</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot><tr><th scope="row" colspan="6">Total {{ detail.lignes.length }} document(s)</th>
+              <td class="nombre"><strong>{{ fcfa(detail.resume.montant) }}</strong></td><td class="nombre">{{ fcfa(detail.resume.rejete) }}</td><td class="no-print"></td></tr></tfoot>
+          </table>
+        </div>
+        @if (detail.paiements.length) {
+          <h3>Paiements reçus</h3>
+          <ul class="liste">
+            @for (p of detail.paiements; track p.id) {
+              <li [class.annule]="p.annuleLe">
+                <span><strong>{{ fcfa(p.montant) }} · {{ modes[p.mode] }}</strong>
+                  <small>{{ p.datePaiement | date:'dd/MM/yyyy HH:mm' }}{{ p.referenceExterne ? ' · réf. ' + p.referenceExterne : '' }}
+                    @if (p.annuleLe) { · annulé : {{ p.motifAnnulation }} }</small></span>
+                @if (!p.annuleLe && peutAnnuler) { <button class="ui-button" type="button" (click)="annulerPaiement(p)" [disabled]="occupe">Annuler</button> }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @else if (!bordereaux) {
+      <div class="ui-squelette" aria-hidden="true"><div style="height: 14rem"></div></div>
+    } @else if (!bordereaux.length) {
+      <div class="ui-etat-vide"><mat-icon aria-hidden="true">receipt_long</mat-icon><h3>Aucun bordereau</h3>
+        <p>Regroupez les prises en charge soldées côté patient sur un bordereau à envoyer à l’organisme.</p></div>
+    } @else {
+      <div class="data-table-scroll ui-panel tableau" tabindex="0" role="region" aria-label="Bordereaux">
+        <table>
+          <thead><tr><th scope="col">Numéro</th><th scope="col">Organisme</th><th scope="col">Période</th><th scope="col">Statut</th>
+            <th scope="col" class="nombre">Facturé</th><th scope="col" class="nombre">Reste dû</th><th scope="col">Échéance</th><th scope="col"></th></tr></thead>
+          <tbody>
+            @for (b of bordereaux; track b.id) {
+              <tr>
+                <td><span class="table-person">{{ b.numero }}</span><span class="table-secondary">{{ b.nombre }} document(s)</span></td>
+                <td>{{ b.organisme }}</td>
+                <td>{{ date(b.debut) }} → {{ date(b.fin) }}</td>
+                <td><span class="ui-tag" [class.warning]="b.statut === 'ENVOYE'" [class.neutral]="b.statut === 'EN_PREPARATION'"
+                          [class.danger]="b.enRetard">{{ b.enRetard ? 'En retard' : statuts[b.statut] }}</span></td>
+                <td class="nombre">{{ fcfa(b.montant) }}</td>
+                <td class="nombre">{{ fcfa(b.reste) }}</td>
+                <td>{{ date(b.echeance) }}</td>
+                <td><button class="ui-button" type="button" (click)="voir(b)" [disabled]="occupe">Ouvrir</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ===================================================== Assurés -->
+  @if (onglet === 'assures') {
+    <section class="ui-panel assures">
+      <app-choix-patient [patient]="patient" libelle="Rechercher l’assuré" (patientChange)="choisirPatient($event)" />
+      @if (patient) {
+        @if (!couvertures) { <p class="aide">Chargement des couvertures…</p> }
+        @else if (!couvertures.length) {
+          <div class="ui-etat-vide petit"><mat-icon aria-hidden="true">shield</mat-icon><h3>Aucune couverture</h3>
+            <p>{{ conventionsActives.length ? 'Ajoutez l’assurance de ce patient pour lui appliquer le tiers payant.'
+              : 'Configurez d’abord un organisme et sa convention.' }}</p></div>
+        } @else {
+          <ul class="couvertures">
+            @for (c of couvertures; track c.id) {
+              <li [class.inactive]="!c.valide">
+                <span class="pastille" aria-hidden="true"><mat-icon>{{ c.valide ? 'verified_user' : 'gpp_bad' }}</mat-icon></span>
+                <span class="texte"><strong>{{ c.organisme }} · {{ c.convention }}</strong>
+                  <small>Nº {{ c.numeroAssure }} · {{ qualites[c.qualite] }}{{ c.assurePrincipal ? ' de ' + c.assurePrincipal : '' }}
+                    · du {{ date(c.debut) }}{{ c.fin ? ' au ' + date(c.fin) : '' }}</small>
+                  <small>Actes {{ c.tauxActes }} % · pharmacie {{ c.tauxPharmacie }} % · hospitalisation {{ c.tauxHospitalisation }} %
+                    {{ c.plafondParDocument ? ' · plafond ' + fcfa(c.plafondParDocument) + ' par document' : '' }}</small></span>
+                <span class="ui-tag" [class.neutral]="!c.valide">{{ c.resiliee ? 'Résiliée' : c.valide ? 'Valide' : 'Hors période' }}</span>
+                @if (!c.resiliee && peutCouvrir) { <button class="ui-button" type="button" (click)="resilier(c)" [disabled]="occupe">Résilier</button> }
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="aide">Recherchez un patient pour voir ou ajouter ses couvertures (AMO, INPS, mutuelle, entreprise…).</p>
+      }
+    </section>
+  }
+
+  <!-- ===================================================== Organismes -->
+  @if (onglet === 'organismes') {
+    @if (!organismes) {
+      <div class="ui-squelette" aria-hidden="true"><div style="height: 12rem"></div></div>
+    } @else if (!organismes.length) {
+      <div class="ui-etat-vide"><mat-icon aria-hidden="true">corporate_fare</mat-icon><h3>Aucun organisme</h3>
+        <p>Commencez par l’organisme le plus fréquent chez vos patients, par exemple l’AMO.</p></div>
+    } @else {
+      <div class="organismes">
+        @for (o of organismes; track o.id) {
+          <article class="ui-panel organisme" [class.inactif]="!o.actif">
+            <header>
+              <div><h2>{{ o.nom }}</h2><p>{{ types[o.type] }} · paiement sous {{ o.delaiPaiementJours }} jours
+                {{ o.telephone ? ' · ' + o.telephone : '' }}</p></div>
+              @if (!o.actif) { <span class="ui-tag neutral">Inactif</span> }
+              @if (peutGerer) { <button class="ui-button" type="button" (click)="ouvrirOrganisme(o)" aria-label="Modifier l’organisme"><mat-icon aria-hidden="true">edit</mat-icon></button> }
+            </header>
+            @if (!o.conventions.length) { <p class="aide">Aucune convention : les taux de prise en charge ne sont pas encore définis.</p> }
+            <ul class="conventions">
+              @for (c of o.conventions; track c.id) {
+                <li [class.inactif]="!c.actif">
+                  <span class="texte"><strong>{{ c.nom }}</strong>
+                    <small>{{ c.plafondParDocument ? 'Plafond ' + fcfa(c.plafondParDocument) + ' par document' : 'Sans plafond' }}{{ c.actif ? '' : ' · inactive' }}</small></span>
+                  <span class="taux" title="Actes et consultations"><mat-icon aria-hidden="true">medical_services</mat-icon>{{ c.tauxActes }} %</span>
+                  <span class="taux" title="Pharmacie"><mat-icon aria-hidden="true">medication</mat-icon>{{ c.tauxPharmacie }} %</span>
+                  <span class="taux" title="Hospitalisation"><mat-icon aria-hidden="true">bed</mat-icon>{{ c.tauxHospitalisation }} %</span>
+                  @if (peutGerer) { <button class="ui-button" type="button" (click)="ouvrirConvention(o, c)" aria-label="Modifier la convention"><mat-icon aria-hidden="true">edit</mat-icon></button> }
+                </li>
+              }
+            </ul>
+            @if (peutGerer) { <button class="ui-button" type="button" (click)="ouvrirConvention(o)"><mat-icon aria-hidden="true">add</mat-icon> Convention</button> }
+          </article>
+        }
+      </div>
+    }
+  }
+</main>
+
+<!-- ===================================================== Modales -->
+<app-modale [ouverte]="modale === 'organisme'" [titre]="organismeEdite ? 'Modifier l’organisme' : 'Nouvel organisme payeur'" icone="corporate_fare"
+  largeur="36rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-organisme" class="ui-grille" (ngSubmit)="enregistrerOrganisme()">
+    <label class="ui-field large">Nom <input name="nom" [(ngModel)]="ficheOrganisme.nom" maxlength="120" required placeholder="Ex. CANAM, INPS, Mutuelle des enseignants"></label>
+    <label class="ui-field">Type
+      <select name="type" [(ngModel)]="ficheOrganisme.type">@for (t of typesListe; track t[0]) { <option [ngValue]="t[0]">{{ t[1] }}</option> }</select></label>
+    <label class="ui-field">Délai de paiement (jours)
+      <input name="delai" type="number" [(ngModel)]="ficheOrganisme.delaiPaiementJours" min="0" max="365"></label>
+    <label class="ui-field">Téléphone <input name="telephone" [(ngModel)]="ficheOrganisme.telephone" maxlength="30"></label>
+    <label class="ui-field">E-mail <input name="email" type="email" [(ngModel)]="ficheOrganisme.email" maxlength="120"></label>
+    <label class="ui-field large">Adresse <input name="adresse" [(ngModel)]="ficheOrganisme.adresse" maxlength="200" placeholder="Adresse d’envoi des bordereaux"></label>
+    @if (organismeEdite) { <label class="ui-choix large"><input type="checkbox" name="actif" [(ngModel)]="ficheOrganisme.actif"> Organisme actif</label> }
+  </form>
+  @if (erreur && modale === 'organisme') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-organisme" [disabled]="occupe || !ficheOrganisme.nom.trim()">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'convention'" [titre]="conventionEditee ? 'Modifier la convention' : 'Nouvelle convention'" icone="handshake"
+  largeur="36rem" sousTitre="Part payée par l’organisme, en pourcentage du document. Le patient paie le reste." [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-convention" class="ui-grille" (ngSubmit)="enregistrerConvention()">
+    <label class="ui-field large">Nom de la convention <input name="nom" [(ngModel)]="ficheConvention.nom" maxlength="120" required></label>
+    <label class="ui-field">Actes et consultations (%) <input name="actes" type="number" [(ngModel)]="ficheConvention.tauxActes" min="0" max="100" required></label>
+    <label class="ui-field">Pharmacie (%) <input name="pharmacie" type="number" [(ngModel)]="ficheConvention.tauxPharmacie" min="0" max="100" required></label>
+    <label class="ui-field">Hospitalisation (%) <input name="hospitalisation" type="number" [(ngModel)]="ficheConvention.tauxHospitalisation" min="0" max="100" required></label>
+    <label class="ui-field"><span>Plafond par document (FCFA) <small class="aide">· facultatif</small></span>
+      <input name="plafond" type="number" inputmode="numeric" [(ngModel)]="ficheConvention.plafondParDocument" min="1"></label>
+    @if (conventionEditee) { <label class="ui-choix large"><input type="checkbox" name="actif" [(ngModel)]="ficheConvention.actif"> Convention active</label> }
+  </form>
+  @if (erreur && modale === 'convention') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-convention" [disabled]="occupe || !conventionValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'couverture'" titre="Ajouter une couverture" icone="add_moderator" largeur="36rem"
+  [sousTitre]="patient ? patient.prenom + ' ' + patient.nom : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-couverture" class="ui-grille" (ngSubmit)="enregistrerCouverture()">
+    <label class="ui-field large">Organisme et convention
+      <select name="convention" [(ngModel)]="ficheCouverture.conventionId" required>
+        <option [ngValue]="null">Choisir</option>
+        @for (c of conventionsActives; track c.id) { <option [ngValue]="c.id">{{ c.libelle }}</option> }
+      </select></label>
+    <label class="ui-field">Numéro d’assuré / matricule <input name="numero" [(ngModel)]="ficheCouverture.numeroAssure" maxlength="60" required></label>
+    <label class="ui-field">Qualité
+      <select name="qualite" [(ngModel)]="ficheCouverture.qualite">@for (q of qualitesListe; track q[0]) { <option [ngValue]="q[0]">{{ q[1] }}</option> }</select></label>
+    @if (ficheCouverture.qualite !== 'ASSURE_PRINCIPAL') {
+      <label class="ui-field large">Nom de l’assuré principal <input name="principal" [(ngModel)]="ficheCouverture.assurePrincipal" maxlength="160" required></label>
+    }
+    <label class="ui-field">Droits ouverts le <input name="debut" type="date" [(ngModel)]="ficheCouverture.debut"></label>
+    <label class="ui-field"><span>Jusqu’au <small class="aide">· facultatif</small></span> <input name="fin" type="date" [(ngModel)]="ficheCouverture.fin"></label>
+  </form>
+  @if (erreur && modale === 'couverture') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-couverture" [disabled]="occupe || !couvertureValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'bordereau'" titre="Préparer un bordereau" icone="post_add" largeur="44rem"
+  sousTitre="Regroupe les prises en charge de la période dont la part patient est soldée." [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-bordereau" class="ui-grille" (ngSubmit)="creerBordereau()">
+    <label class="ui-field large">Organisme
+      <select name="organisme" [(ngModel)]="nouveau.organismeId" (ngModelChange)="previsualiser()" required>
+        <option [ngValue]="null">Choisir</option>
+        @for (o of organismes ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nom }}</option> }
+      </select></label>
+    <label class="ui-field">Du <input name="debut" type="date" [(ngModel)]="nouveau.debut" (ngModelChange)="previsualiser()" required></label>
+    <label class="ui-field">Au <input name="fin" type="date" [(ngModel)]="nouveau.fin" (ngModelChange)="previsualiser()" required></label>
+    @if (nouveau.organismeId) {
+      <div class="large apercu">
+        @if (apercu === null) { <p class="aide">Recherche des documents…</p> }
+        @else if (!apercu.length) { <p class="aide">Aucune prise en charge non facturée sur cette période.</p> }
+        @else {
+          <p><strong>{{ pretes.length }}</strong> document(s) prêt(s) · <strong>{{ fcfa(montantApercu) }}</strong>
+            @if (apercu.length > pretes.length) { <span class="aide"> · {{ apercu.length - pretes.length }} en attente (part patient non soldée ou séjour en cours)</span> }</p>
+          <ul>
+            @for (l of apercu; track l.id) {
+              <li [class.attente]="!l.pret"><mat-icon aria-hidden="true">{{ l.pret ? 'check_circle' : 'schedule' }}</mat-icon>
+                <span>{{ l.patient }} · {{ sources[l.source] }} nº {{ l.sourceId }}</span><strong>{{ fcfa(l.montantAssureur) }}</strong></li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </form>
+  @if (erreur && modale === 'bordereau') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-bordereau" [disabled]="occupe || !nouveau.organismeId || !pretes.length">Préparer le bordereau</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'rejet'" titre="Rejet de l’organisme" icone="gpp_maybe" largeur="32rem"
+  [sousTitre]="ligneRejet ? ligneRejet.patient + ' · part facturée ' + fcfa(ligneRejet.montantAssureur) : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-rejet" class="ui-grille" (ngSubmit)="enregistrerRejet()">
+    <label class="ui-field">Montant rejeté (FCFA) <input name="montant" type="number" inputmode="numeric" [(ngModel)]="rejet.montant" min="0" [max]="ligneRejet?.montantAssureur ?? 0"></label>
+    <label class="ui-field large">Motif <input name="motif" [(ngModel)]="rejet.motif" maxlength="300" placeholder="Ex. Acte non couvert, bon manquant"></label>
+    <p class="aide large">Saisissez 0 pour lever un rejet. Le montant rejeté reste à la charge de la structure, pas du patient.</p>
+  </form>
+  @if (erreur && modale === 'rejet') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-rejet" [disabled]="occupe || !rejetValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'encaissement'" titre="Paiement de l’organisme" icone="point_of_sale" largeur="32rem"
+  [sousTitre]="detail ? detail.resume.numero + ' · reste dû ' + fcfa(detail.resume.reste) : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-paiement-organisme" class="paiement" (ngSubmit)="encaisser()">
+    <div class="modes" role="radiogroup" aria-label="Mode de paiement">
+      @for (option of modesListe; track option.cle) {
+        <button type="button" role="radio" [attr.aria-checked]="reglement.mode === option.cle" [class.choisi]="reglement.mode === option.cle"
+                (click)="reglement.mode = option.cle"><mat-icon aria-hidden="true">{{ option.icone }}</mat-icon>{{ option.libelle }}</button>
+      }
+    </div>
+    <label class="ui-field">Montant reçu (FCFA)
+      <input name="montant" type="number" inputmode="numeric" [(ngModel)]="reglement.montant" min="1" [max]="detail?.resume?.reste ?? 0" required></label>
+    @if (reglement.mode !== 'ESPECES') {
+      <label class="ui-field">Référence (virement, chèque, transaction)
+        <input name="reference" [(ngModel)]="reglement.referenceExterne" maxlength="80" required></label>
+    }
+  </form>
+  @if (erreur && modale === 'encaissement') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-paiement-organisme" [disabled]="occupe || !reglementValide">
+      {{ occupe ? 'Enregistrement…' : 'Enregistrer ' + fcfa(reglement.montant || 0) }}</button>
+  </ng-container>
+</app-modale>

@@ -1,198 +1,141 @@
-import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
-import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatNativeDateModule, MatOption } from '@angular/material/core';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatDialogActions, MatDialogContent } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelect } from '@angular/material/select';
-import { MatTableModule } from '@angular/material/table';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import { Analyse } from '../interfaces/analyse.model';
 import { CategorieAnalyse } from '../interfaces/CategorieAnalyse.model';
 import { Patient } from '../interfaces/patient.model';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AnalyseService } from '../service/analyse.service';
+import { AuthService } from '../service/auth.service';
 import { CategorieAnalyseService } from '../service/categorieAnalyse.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
-import { Router } from '@angular/router';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { AuthService } from '../service/auth.service';
+import { LaboratoireService } from '../service/laboratoire.service';
+import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ListePaginee } from '../shared/liste-paginee';
+import { ModaleComponent } from '../shared/modale.component';
+import { TablePagesComponent } from '../shared/table-pages.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-analyse',
   standalone: true,
-  imports: [CommonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatSelect,
-    MatDialogActions,
-    MatDialogContent,
-    MatOption,
-    ReactiveFormsModule,],
+  imports: [GuideComponent, DatePipe, DecimalPipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './analyse.component.html',
-  styleUrl: './analyse.component.css'
+  styleUrl: './analyse.component.css',
 })
-export class AnalyseComponent {
+export class AnalyseComponent implements OnInit {
+  readonly authService = inject(AuthService);
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly analyses = inject(AnalyseService);
+  private readonly types = inject(TypeAnalyseService);
+  private readonly categories = inject(CategorieAnalyseService);
+  private readonly labo = inject(LaboratoireService);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
 
-  analyseForm: FormGroup;
-  analyses: Analyse[] = [];
-  selectedAnalyse: Analyse | null = null; 
+  readonly liste = new ListePaginee<Analyse>((q, page, taille) => this.analyses.getAnalysesPage(q, page, taille), inject(DestroyRef));
+  readonly form = inject(FormBuilder).nonNullable.group({
+    appareilUtilise: ['', [Validators.required, Validators.maxLength(120)]],
+    typeAnalyseId: [0, Validators.min(1)],
+    categorieId: [0],
+  });
+
   typeAnalyses: TypeAnalyse[] = [];
-  patients: Patient[] = [];
   categoriesAnalyse: CategorieAnalyse[] = [];
+  modaleOuverte = false;
+  selection: Analyse | null = null;
+  patient: PatientChoisi | null = null;
+  enregistrement = false;
+  suppression?: number;
+  erreurFormulaire = '';
 
-  constructor(
-    private formBuilder: FormBuilder,
-    private analyseService: AnalyseService,
-    private typeAnalyseService: TypeAnalyseService,
-    private categorieAnalyseService: CategorieAnalyseService,
-    private router: Router,
-    private snackBar: MatSnackBar,
-    private authService: AuthService
-  ) {
-    this.analyseForm = this.formBuilder.group({
-      id: [0],
-      appareilUtilise: ['', Validators.required],
-      typeAnalyse: [null, Validators.required],
-      patient: [null, Validators.required],
-      categorieAnalyse: [null]
-    });
-
-    this.loadAnalyses();
-    this.loadTypeAnalyses();
-    this.loadPatients();
-    this.loadCategoriesAnalyse();
+  get peutCreer(): boolean {
+    return this.authService.hasPermission('PATIENTS.READ') && this.authService.hasPermission('LABORATOIRE.CREATE');
+  }
+  get peutModifier(): boolean {
+    return this.authService.hasPermission('PATIENTS.READ') && this.authService.hasPermission('LABORATOIRE.UPDATE');
   }
 
-  loadAnalyses() {
-    this.analyseService.getAllAnalyses().subscribe(
-      (analyses) => {
-        this.analyses = analyses;
-      },
-      (error) => {
-        console.error('Erreur lors du chargement des analyses :', error);
-      }
-    );
-  }
-
-  loadTypeAnalyses() {
-    this.typeAnalyseService.getAllTypeAnalyses().subscribe(
-      (typeAnalyses) => {
-        this.typeAnalyses = typeAnalyses;
-      },
-      (error) => {
-        console.error('Erreur lors du chargement des types d\'analyse :', error);
-      }
-    );
-  }
-
-  loadPatients() {
-    console.log('Chargement des patients...');
-    this.analyseService.getAllPatients().subscribe({
-      next: (data) => {
-        console.log('Patients récupérés:', data);
-        this.patients = data;
-        console.log(this.patients);
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des patients:', error);
-      }
-    });
-  }
-
-  loadCategoriesAnalyse() {
-    this.categorieAnalyseService.getAllCategoriesAnalyse().subscribe(
-      (categories) => {
-        this.categoriesAnalyse = categories;
-      },
-      (error) => {
-        console.error('Erreur lors du chargement des catégories d\'analyse :', error);
-      }
-    );
-  }
-
-  onSubmit() {
-    if (this.analyseForm.valid) {
-      const analyse = this.analyseForm.value;
-      if (analyse.id === 0) {
-        this.analyseService.createAnalyse(analyse).subscribe(
-          (response) => {
-            console.log('Analyse créée :', response);
-            this.loadAnalyses();
-            this.resetForm();
-          },
-          (error) => {
-            console.error('Erreur lors de la création de l\'analyse :', error);
-          }
-        );
-      } else {
-        this.analyseService.updateAnalyse(analyse.id, analyse).subscribe(
-          (response) => {
-            console.log('Analyse mise à jour :', response);
-            this.loadAnalyses();
-            this.resetForm();
-          },
-          (error) => {
-            console.error('Erreur lors de la mise à jour de l\'analyse :', error);
-          }
-        );
-      }
+  ngOnInit(): void {
+    this.liste.charger();
+    if (this.peutCreer || this.peutModifier) {
+      this.types.getAllTypeAnalyses().subscribe({next: t => this.typeAnalyses = t});
+      const categories = this.authService.hasPermission('LABORATOIRE.CREATE')
+        ? this.labo.categoriesUsuelles() : this.categories.getAllCategoriesAnalyse();
+      categories.subscribe({next: c => this.categoriesAnalyse = c});
     }
   }
 
-  editAnalyse(analyse: Analyse) {
-    this.selectedAnalyse = analyse;
-    this.analyseForm.patchValue({
-      id: analyse.id,
-      appareilUtilise: analyse.appareilUtilise,
-      dateAnalyse: analyse.dateAnalyse,
-      typeAnalyse: analyse.typeAnalyse,
-      patient: analyse.patient,
-      categorieAnalyse: analyse.categorieAnalyse
+  /** La catégorie suit la discipline du type d’analyse choisi. */
+  categorieDuType(): void {
+    const type = this.typeAnalyses.find(t => t.id === Number(this.form.controls.typeAnalyseId.value));
+    const discipline = type?.discipline?.trim().toLocaleLowerCase('fr');
+    if (!discipline) return;
+    const categorie = this.categoriesAnalyse.find(c => c.nom?.trim().toLocaleLowerCase('fr') === discipline);
+    if (categorie) this.form.controls.categorieId.setValue(categorie.id);
+  }
+
+  ouvrir(analyse: Analyse | null): void {
+    this.selection = analyse;
+    this.patient = analyse?.patient ?? null;
+    this.erreurFormulaire = '';
+    this.form.reset();
+    if (analyse) {
+      this.form.setValue({appareilUtilise: analyse.appareilUtilise ?? '', typeAnalyseId: analyse.typeAnalyse?.id ?? 0,
+        categorieId: analyse.categorieAnalyse?.id ?? 0});
+    }
+    this.modaleOuverte = true;
+  }
+
+  fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
+
+  enregistrer(): void {
+    if (this.enregistrement) return;
+    if (!this.patient || this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = this.patient ? 'Indiquez l’appareil et le type d’analyse.' : 'Choisissez le patient.';
+      return;
+    }
+    const v = this.form.getRawValue();
+    const corps = {
+      ...(this.selection ?? {id: 0}),
+      appareilUtilise: v.appareilUtilise.trim(),
+      typeAnalyse: this.typeAnalyses.find(t => t.id === Number(v.typeAnalyseId)),
+      categorieAnalyse: this.categoriesAnalyse.find(c => c.id === Number(v.categorieId)) ?? null,
+      patient: {id: this.patient.id} as Patient,
+    } as Analyse;
+    const selection = this.selection;
+    const requete = selection ? this.analyses.updateAnalyse(selection.id, corps) : this.analyses.createAnalyse(corps);
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    requete.pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: () => {
+        this.modaleOuverte = false;
+        this.snackBar.open(selection ? 'Analyse modifiée.' : 'Analyse enregistrée.', 'Fermer', {duration: 3000});
+        this.liste.charger();
+      },
+      error: () => this.erreurFormulaire = 'Enregistrement impossible. Réessayez.',
     });
   }
 
-  deleteAnalyse(id: number) {
-    this.analyseService.deleteAnalyse(id).subscribe(
-      () => {
-        console.log('Analyse supprimée');
-        this.loadAnalyses();
-      },
-      (error) => {
-        console.error('Erreur lors de la suppression de l\'analyse :', error);
-      }
-    );
+  supprimer(analyse: Analyse): void {
+    if (this.suppression) return;
+    this.confirmations.confirmer({titre: `Supprimer l’analyse nº ${analyse.id} ?`, bouton: 'Supprimer', danger: true,
+      texte: `${analyse.typeAnalyse?.nom ?? 'Analyse'} de ${analyse.patient?.prenom ?? ''} ${analyse.patient?.nom ?? ''} sera supprimée définitivement.`})
+      .subscribe(ok => {
+        if (!ok) return;
+        this.suppression = analyse.id;
+        this.analyses.deleteAnalyse(analyse.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+          next: () => { this.snackBar.open('Analyse supprimée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+          error: () => this.snackBar.open('Suppression impossible : des résultats y sont peut-être rattachés.', 'Fermer', {duration: 5000}),
+        });
+      });
   }
 
-  resetForm() {
-    this.selectedAnalyse = null;
-    this.analyseForm.reset({ id: 0, appareilUtilise: '', dateAnalyse: null, typeAnalyse: null, patient: null, categorieAnalyse: null });
-  }
-
-  goToResultat() {
-    this.router.navigate(['/resultatExamen']);
-  }
-
-  imprimerRecu(analyse: any) {
-    // Remplacez 'recu' par le chemin vers votre route de reçu
-    this.router.navigate(['/recuAnalyse', analyse.id]); // Redirige vers le reçu de l'analyse
-  }
-
-  payementAnalyse(analyseId: number): void {
-    // Rediriger vers le composant de paiement avec l'ID du ticket
-    this.router.navigate(['/payer-analyse', analyseId]);
-  }
-
-  isMedecin(): boolean {
-    return this.authService.isUserMedecin();
-  }
-
+  imprimerRecu(analyse: Analyse): void { void this.router.navigate(['/recuAnalyse', analyse.id]); }
 }

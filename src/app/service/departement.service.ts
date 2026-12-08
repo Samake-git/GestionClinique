@@ -7,7 +7,7 @@ import { Observable } from 'rxjs';
   providedIn: 'root',
 })
 export class DepartmentService {
-  private baseUrl = 'http://localhost:8080/api/admin/departement'; 
+  private baseUrl = '/api/admin/departement';
 
   constructor(private http: HttpClient) {}
 

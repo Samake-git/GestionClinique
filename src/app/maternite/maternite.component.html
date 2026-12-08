@@ -1,0 +1,174 @@
+<main class="ui-page maternite">
+  <header class="ui-heading">
+    <div><h1>Maternité</h1><p>CPN, bilans, PTME, accouchement, suites de couches, CPoN et planification familiale.</p></div>
+    @if (peutCreer) {
+      <button class="ui-button" type="button" (click)="ouvrirPf()"><mat-icon aria-hidden="true">event_repeat</mat-icon> Consultation PF</button>
+      <button class="ui-button primary" type="button" (click)="ouvrir()"><mat-icon aria-hidden="true">pregnant_woman</mat-icon> Nouvelle grossesse</button>
+    }
+    <app-guide cle="maternite" />
+      </header>
+
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  @if (!tableau) {
+    @if (!erreur) {
+      <div class="ui-squelette" aria-hidden="true"><div class="sq-grille"><div></div><div></div><div></div><div></div></div><div style="height: 16rem"></div></div>
+    }
+  } @else {
+    <section class="indicateurs" aria-label="Chiffres de la maternité">
+      <div class="ind suivies"><span>Grossesses suivies</span><strong>{{ tableau.indicateurs.enCours }}</strong></div>
+      <div class="ind terme"><span>Terme sous 14 jours</span><strong>{{ tableau.indicateurs.termeProche }}</strong></div>
+      <div class="ind risque"><span>Alertes graves</span><strong>{{ tableau.indicateurs.aRisque }}</strong></div>
+      <div class="ind rdv"><span>CPN prévues aujourd’hui</span><strong>{{ tableau.indicateurs.rendezVousDuJour }}</strong></div>
+      <div class="ind naissances"><span>Accouchements du mois</span><strong>{{ tableau.indicateurs.accouchementsDuMois }}</strong>
+        <small>{{ tableau.indicateurs.naissancesVivantes }} naissance(s) vivante(s) · {{ tableau.indicateurs.cesariennesDuMois }} césarienne(s)</small></div>
+      <div class="ind pf"><span>Consultations PF du mois</span><strong>{{ tableau.indicateurs.pfDuMois }}</strong>
+        <small [class.depasse]="tableau.indicateurs.pfEnRetard">{{ tableau.indicateurs.pfEnRetard }} femme(s) en retard de rendez-vous</small></div>
+    </section>
+
+    <nav class="ui-onglets onglets" aria-label="Listes de la maternité">
+      <button type="button" [class.actif]="onglet === 'enCours'" [attr.aria-pressed]="onglet === 'enCours'" (click)="onglet = 'enCours'">
+        <mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesses en cours <em>{{ tableau.enCours.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'recentes'" [attr.aria-pressed]="onglet === 'recentes'" (click)="onglet = 'recentes'">
+        <mat-icon aria-hidden="true">child_friendly</mat-icon> Issues des 60 derniers jours</button>
+      <button type="button" [class.actif]="onglet === 'pf'" [attr.aria-pressed]="onglet === 'pf'" (click)="onglet = 'pf'">
+        <mat-icon aria-hidden="true">event_repeat</mat-icon> Planification familiale <em>{{ tableau.pf.length }}</em></button>
+    </nav>
+
+    <div class="outils">
+      <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="recherche" placeholder="Patiente, nº de dossier, téléphone…" aria-label="Rechercher une patiente"></label>
+      @if (onglet === 'enCours') {
+        <div class="ui-choix-groupe" role="radiogroup" aria-label="Filtrer">
+          <label class="ui-choix"><input type="radio" name="filtre" value="toutes" [(ngModel)]="filtre"> Toutes</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="risque" [(ngModel)]="filtre"> Alertes graves</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="terme" [(ngModel)]="filtre"> Terme proche</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="manque" [(ngModel)]="filtre"> RDV manqué</label>
+        </div>
+      }
+    </div>
+
+    @if (onglet === 'pf') {
+      @if (!pfVisibles.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">event_repeat</mat-icon><h3>Aucun rendez-vous de planification familiale</h3>
+          <p>Les femmes suivies en PF apparaissent ici avec leur prochain rendez-vous ; celles en retard sont en tête.</p></div>
+      } @else {
+        <div class="ui-panel tableau">
+          <table>
+            <thead><tr><th>Patiente</th><th>Méthode</th><th>Dernière visite</th><th>Prochain rendez-vous</th><th>Retard</th><th></th></tr></thead>
+            <tbody>
+              @for (r of pfVisibles; track r.patientId) {
+                <tr [class.en-retard]="r.joursDeRetard > 0">
+                  <td><strong>{{ r.patiente }}</strong><small>{{ r.numeroDossier ?? 'Sans nº' }}@if (r.telephone) { · {{ r.telephone }} }</small></td>
+                  <td>{{ r.methodeLibelle }}</td>
+                  <td class="sans-coupure">{{ r.derniereVisite | date:'d MMM y':'':'fr' }}</td>
+                  <td class="sans-coupure" [class.depasse]="r.joursDeRetard > 0">{{ r.prochainRendezVous | date:'EEE d MMM y':'':'fr' }}</td>
+                  <td>@if (r.joursDeRetard > 0) { <span class="puce" data-niveau="DANGER">{{ r.joursDeRetard }} j</span> } @else { <span class="ok">À jour</span> }</td>
+                  <td>@if (peutCreer) { <button class="ui-button" type="button" (click)="ouvrirPf(r)"><mat-icon aria-hidden="true">add</mat-icon> Visite</button> }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (!visibles.length) {
+      <div class="ui-etat-vide"><mat-icon aria-hidden="true">{{ onglet === 'enCours' ? 'pregnant_woman' : 'child_friendly' }}</mat-icon>
+        <h3>{{ onglet === 'enCours' ? 'Aucune grossesse à afficher' : 'Aucune issue récente' }}</h3>
+        <p>{{ onglet === 'enCours' ? 'Ouvrez un suivi avec « Nouvelle grossesse » dès la première consultation prénatale.'
+          : 'Les accouchements et interruptions des 60 derniers jours apparaissent ici.' }}</p></div>
+    } @else if (onglet === 'enCours') {
+      <div class="grossesses">
+        @for (g of visibles; track g.id) {
+          <a class="grossesse" [routerLink]="['/maternite/grossesses', g.id]" [attr.data-niveau]="pire(g)">
+            <header>
+              <span class="avatar" aria-hidden="true">{{ (g.patiente ?? '?').slice(0, 1) }}</span>
+              <span class="identite"><strong>{{ g.patiente }}</strong>
+                <small>{{ g.numeroDossier ?? 'Sans nº' }}@if (g.age !== null) { · {{ g.age }} ans } · G{{ g.gestite }}P{{ g.parite }}</small></span>
+              <span class="sa"><strong>{{ sa(g.ageGestationnel) }}</strong><small>{{ trimestre(g) }}</small></span>
+            </header>
+            <div class="frise" role="img" [attr.aria-label]="'Grossesse à ' + sa(g.ageGestationnel) + ' sur 41'">
+              <span class="remplie" [style.width.%]="progression(g)"></span>
+              <span class="repere t1"></span><span class="repere t2"></span><span class="repere terme"></span>
+            </div>
+            <dl>
+              <div><dt>Terme prévu</dt><dd>{{ g.termePrevu | date:'d MMM y':'':'fr' }}
+                @if (joursAvantTerme(g) >= 0) { <small>(J−{{ joursAvantTerme(g) }})</small> } @else { <small class="depasse">dépassé de {{ -joursAvantTerme(g) }} j</small> }</dd></div>
+              <div><dt>CPN</dt><dd>{{ g.consultations }}@if (g.derniereConsultation) { <small>· dernière {{ g.derniereConsultation | date:'d MMM':'':'fr' }}</small> }</dd></div>
+              <div><dt>Prochain RDV</dt><dd [class.depasse]="g.prochainRendezVous && g.prochainRendezVous < tableau.jour">
+                {{ g.prochainRendezVous ? (g.prochainRendezVous | date:'EEE d MMM':'':'fr') : '—' }}</dd></div>
+            </dl>
+            @if (g.alertes.length) {
+              <ul class="alertes">
+                @for (a of g.alertes.slice(0, 3); track $index) { <li [attr.data-niveau]="a.niveau">{{ a.texte }}</li> }
+                @if (g.alertes.length > 3) { <li class="plus">+ {{ g.alertes.length - 3 }} autre(s)</li> }
+              </ul>
+            }
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="ui-panel tableau">
+        <table>
+          <thead><tr><th>Date</th><th>Patiente</th><th>Issue</th><th>Enfants vivants</th><th>Points d’attention</th></tr></thead>
+          <tbody>
+            @for (g of visibles; track g.id) {
+              <tr [routerLink]="['/maternite/grossesses', g.id]" class="cliquable">
+                <td class="sans-coupure">{{ g.finLe | date:'d MMM y':'':'fr' }}</td>
+                <td><a [routerLink]="['/maternite/grossesses', g.id]">{{ g.patiente }}</a><small>{{ g.numeroDossier }}</small></td>
+                <td>{{ g.statut === 'ACCOUCHEE' ? (g.modeAccouchement ? modes[g.modeAccouchement] : 'Accouchement') : statuts[g.statut] }}
+                  <small>à {{ sa(g.ageGestationnel) }}</small></td>
+                <td>{{ g.statut === 'ACCOUCHEE' ? g.enfantsVivants : '—' }}</td>
+                <td>
+                  @for (a of g.alertes; track $index) { <span class="puce" [attr.data-niveau]="a.niveau">{{ a.texte }}</span> }
+                  @empty { <span class="ok">Sans complication notée</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</main>
+
+<app-modale [ouverte]="ouverture" titre="Nouvelle grossesse" icone="pregnant_woman" largeur="44rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-grossesse" class="formulaire" (ngSubmit)="enregistrer()">
+    <app-choix-patient [patient]="patiente" libelle="Patiente" (patientChange)="patiente = $event" />
+    <app-formulaire-grossesse [fiche]="fiche" />
+    @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-grossesse" [disabled]="occupe || !ficheValide">Ouvrir le suivi</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="ouverturePf" titre="Consultation de planification familiale" icone="event_repeat" largeur="42rem" [occupee]="occupe" (fermee)="fermerPf()">
+  @if (ouverturePf && referentiels(); as ref) {
+    <form id="form-pf" class="formulaire" (ngSubmit)="enregistrerPf()">
+      <app-choix-patient [patient]="patiente" libelle="Patiente" (patientChange)="patiente = $event" />
+      <div class="ui-grille">
+        <label class="ui-field">Date <input type="date" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Type
+          <select name="typePf" [(ngModel)]="pf.type">@for (t of ref.typesPf; track t.code) { <option [ngValue]="t.code">{{ t.libelle }}</option> }</select></label>
+        <label class="ui-field large">Méthode
+          <select name="methode" [(ngModel)]="pf.methode">@for (m of ref.methodesPf; track m.code) { <option [ngValue]="m.code">{{ m.libelle }}</option> }</select></label>
+        @if (methodePf(ref)?.parUnite) {
+          <label class="ui-field">Quantité remise <input type="number" name="quantite" [(ngModel)]="pf.quantite" min="1" max="13"></label>
+        }
+        <label class="ui-field">Poids (kg) <input type="number" name="poidsPf" [(ngModel)]="pf.poids" min="30" max="200" step="0.1"></label>
+        <label class="ui-field">TA systolique <input type="number" name="tasPf" [(ngModel)]="pf.tensionSystolique" min="60" max="260"></label>
+        <label class="ui-field">TA diastolique <input type="number" name="tadPf" [(ngModel)]="pf.tensionDiastolique" min="30" max="180"></label>
+        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></label>
+      </div>
+      <p class="aide">Laissez le rendez-vous vide pour qu’il soit calculé selon la méthode ; la date de retrait d’un implant ou d’un DIU se calcule aussi.</p>
+      <label class="ui-field"><span>Effets secondaires <small class="facultatif">· facultatif</small></span><input name="effets" [(ngModel)]="pf.effetsSecondaires" maxlength="500"></label>
+      <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span><textarea name="obsPf" [(ngModel)]="pf.observations" maxlength="1000" rows="2"></textarea></label>
+      @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerPf()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-pf" [disabled]="occupe || !patiente || !pf.type || !pf.methode">Enregistrer</button>
+  </ng-container>
+</app-modale>

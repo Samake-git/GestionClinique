@@ -1,0 +1,399 @@
+<main class="ui-page fiche">
+  <a class="retour no-print" routerLink="/soins" [queryParams]="{jour}"><mat-icon aria-hidden="true">arrow_back</mat-icon> Tableau des soins</a>
+
+  @if (introuvable) {
+    <div class="ui-etat-vide"><mat-icon aria-hidden="true">search_off</mat-icon><h3>Fiche de soins indisponible</h3>
+      <p>{{ erreur || 'Ce séjour n’existe pas.' }}</p></div>
+  } @else if (!fiche) {
+    <div class="ui-squelette" aria-hidden="true"><div class="sq-hero"></div><div style="height: 18rem"></div></div>
+  } @else {
+    <header class="entete ui-panel">
+      <span class="lit"><small>Chambre · lit</small><strong>{{ fiche.chambre }}·{{ fiche.lit }}</strong></span>
+      <div class="identite">
+        <h1>{{ fiche.patient }}</h1>
+        <p>{{ fiche.unite }}@if (fiche.numeroDossier) { · Dossier {{ fiche.numeroDossier }} }
+          · Entré le {{ fiche.entreeLe | date:'d MMM y':'':'fr' }}@if (fiche.medecinReferent) { · {{ fiche.medecinReferent }} }</p>
+        <p class="motif">{{ fiche.motif }}</p>
+      </div>
+      @if (!fiche.enCours) { <span class="ui-tag sorti">Séjour clôturé</span> }
+      <div class="actions no-print">
+        <a class="ui-button" [routerLink]="['/hospitalisation/sejours', fiche.sejourId]"><mat-icon aria-hidden="true">bed</mat-icon> Séjour</a>
+        <a class="ui-button" [routerLink]="['/soins/sejours', fiche.sejourId, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
+        <a class="ui-button" [routerLink]="['/dossier', fiche.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+        <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
+      </div>
+    </header>
+
+    <nav class="ui-onglets onglets no-print" aria-label="Fiche de soins">
+      <button type="button" [class.actif]="onglet === 'planning'" [attr.aria-pressed]="onglet === 'planning'" (click)="changerOnglet('planning')">
+        <mat-icon aria-hidden="true">schedule</mat-icon> Planning du jour @if (aFaire) { <em>{{ aFaire }}</em> }</button>
+      <button type="button" [class.actif]="onglet === 'traitement'" [attr.aria-pressed]="onglet === 'traitement'" (click)="changerOnglet('traitement')">
+        <mat-icon aria-hidden="true">medication</mat-icon> Plan de traitement</button>
+      <button type="button" [class.actif]="onglet === 'surveillance'" [attr.aria-pressed]="onglet === 'surveillance'" (click)="changerOnglet('surveillance')">
+        <mat-icon aria-hidden="true">monitor_heart</mat-icon> Constantes</button>
+      <button type="button" [class.actif]="onglet === 'transmissions'" [attr.aria-pressed]="onglet === 'transmissions'" (click)="changerOnglet('transmissions')">
+        <mat-icon aria-hidden="true">forum</mat-icon> Transmissions</button>
+    </nav>
+
+    @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+    @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+    <!-- ===================================================== Planning -->
+    @if (onglet === 'planning') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Prises prévues</h2>
+          <div class="jour no-print" role="group" aria-label="Jour affiché">
+            <button class="ui-button ui-icone" type="button" (click)="changerJour(-1)" aria-label="Jour précédent"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
+            <strong>{{ jour | date:'EEEE d MMMM':'':'fr' }}</strong>
+            <button class="ui-button ui-icone" type="button" (click)="changerJour(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+          </div>
+        </div>
+        @if (!fiche.planning.length) {
+          <p class="vide">Aucune prise programmée ce jour. Ajoutez les traitements dans l’onglet « Plan de traitement ».</p>
+        } @else {
+          <ol class="prises">
+            @for (p of fiche.planning; track p.ligneId + p.heure) {
+              <li [attr.data-etat]="p.etat">
+                <time>{{ heure(p.heure) }}</time>
+                <div class="texte">
+                  <strong>{{ p.libelle }}
+                    @if (p.provenance === 'PATIENT') { <span class="dehors" title="Médicament acheté dehors par la famille"><mat-icon aria-hidden="true">shopping_bag</mat-icon> Acheté dehors</span> }
+                  </strong>
+                  @if (p.detail) { <small>{{ p.detail }}</small> }
+                  @if (p.faiteLe) {
+                    <small class="trace">{{ etats[p.etat] }} à {{ heure(p.faiteLe) }}@if (p.auteur) { par {{ p.auteur }} }@if (p.commentaire) { · « {{ p.commentaire }} » }</small>
+                  }
+                </div>
+                <span class="etat">{{ etats[p.etat] }}</span>
+                @if (peutAdministrer) {
+                  <div class="boutons no-print">
+                    @if (!p.administrationId) {
+                      <button class="ui-button primary" type="button" (click)="fait(p)" [disabled]="occupe || tropTot(p)"
+                        [title]="tropTot(p) ? 'Disponible deux heures avant l’horaire prévu' : ''"><mat-icon aria-hidden="true">check</mat-icon> Fait</button>
+                      <button class="ui-button" type="button" (click)="ouvrirNonFait(p)" [disabled]="occupe">Non fait</button>
+                    } @else {
+                      <button class="ui-button ui-icone" type="button" (click)="annuler(p)" [disabled]="occupe" aria-label="Annuler cet enregistrement"
+                        title="Annuler cet enregistrement"><mat-icon aria-hidden="true">undo</mat-icon></button>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        }
+
+        @if (siBesoinActives.length) {
+          <h3>Si besoin</h3>
+          <ul class="si-besoin">
+            @for (l of siBesoinActives; track l.id) {
+              <li>
+                <div class="texte"><strong>{{ l.libelle }}
+                    @if (l.provenance === 'PATIENT') { <span class="dehors"><mat-icon aria-hidden="true">shopping_bag</mat-icon> Acheté dehors</span> }</strong>
+                  @if (resume(l)) { <small>{{ resume(l) }}</small> }</div>
+                @if (peutAdministrer && estAujourdhui) {
+                  <button class="ui-button no-print" type="button" (click)="priseSiBesoin(l)" [disabled]="occupe || stockFaible(l)">
+                    <mat-icon aria-hidden="true">add</mat-icon> Donner maintenant</button>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (fiche.administrations.length) {
+          <h3>Historique du jour</h3>
+          <ul class="historique">
+            @for (a of fiche.administrations; track a.id) {
+              <li [class.annule]="a.annuleLe">
+                <time>{{ heure(a.faiteLe) }}</time>
+                <span><strong>{{ a.libelle }}</strong> · {{ etats[a.statut] }}@if (a.auteur) { · {{ a.auteur }} }
+                  @if (a.facture && !a.annuleLe) { <span class="ui-tag">Facturé</span> }
+                  @if (a.annuleLe) { <small>Annulé : {{ a.motifAnnulation }}</small> }</span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <!-- ===================================================== Plan de traitement -->
+    @if (onglet === 'traitement') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Plan de traitement</h2>
+          @if (peutPrescrire) {
+            <div class="boutons no-print">
+              <button class="ui-button primary" type="button" (click)="ouvrirPrescription('MEDICAMENT')"><mat-icon aria-hidden="true">medication</mat-icon> Médicament</button>
+              <button class="ui-button" type="button" (click)="ouvrirPrescription('SOIN')"><mat-icon aria-hidden="true">healing</mat-icon> Soin</button>
+            </div>
+          }
+        </div>
+        @if (!lignesActives.length) {
+          <p class="vide">Aucun traitement en cours.</p>
+        } @else {
+          <ul class="lignes">
+            @for (l of lignesActives; track l.id) {
+              <li>
+                <span class="pastille" [class.soin]="l.type === 'SOIN'" [class.dehors]="l.provenance === 'PATIENT'">
+                  <mat-icon aria-hidden="true">{{ l.type === 'SOIN' ? 'healing' : l.provenance === 'PATIENT' ? 'shopping_bag' : 'medication' }}</mat-icon></span>
+                <div class="texte">
+                  <strong>{{ l.libelle }}@if (l.dose) { — {{ l.dose }} }</strong>
+                  <small>
+                    @if (l.voie) { {{ voies[l.voie] }} · }
+                    @if (l.siBesoin) { Si besoin } @else { {{ l.horaires.join(' · ') }} }
+                    · depuis le {{ l.debut | date:'d MMM':'':'fr' }}@if (l.fin) { jusqu’au {{ l.fin | date:'d MMM':'':'fr' }} }
+                  </small>
+                  @if (l.instructions) { <small>{{ l.instructions }}</small> }
+                  <small class="origine">
+                    @if (l.type === 'SOIN') {
+                      {{ l.tarif ? 'Facturé ' + fcfa(l.tarif) + ' par soin' : 'Non facturé' }}
+                    } @else if (l.provenance === 'PATIENT') {
+                      Acheté dehors par le patient : tracé, ni sorti du stock ni facturé
+                    } @else {
+                      Pharmacie de la clinique : {{ l.quantiteParPrise }} unité(s) par prise, {{ fcfa(l.prixUnitaire) }} l’unité ·
+                      <span [class.alerte]="stockFaible(l)">stock {{ l.stock ?? 0 }}</span>
+                    }
+                  </small>
+                  @if (l.prescripteur) { <small>Prescrit par {{ l.prescripteur }}</small> }
+                </div>
+                @if (peutPrescrire) {
+                  <button class="ui-button ui-icone danger no-print" type="button" (click)="arreter(l)" [disabled]="occupe"
+                    aria-label="Arrêter ce traitement" title="Arrêter ce traitement"><mat-icon aria-hidden="true">block</mat-icon></button>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (lignesArretees.length) {
+          <h3>Traitements arrêtés</h3>
+          <ul class="lignes arretees">
+            @for (l of lignesArretees; track l.id) {
+              <li><div class="texte"><strong>{{ l.libelle }}@if (l.dose) { — {{ l.dose }} }</strong>
+                <small>Arrêté le {{ l.arreteLe | date:'d MMM à HH:mm':'UTC':'fr' }} : {{ l.motifArret }}</small></div></li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <!-- ===================================================== Constantes -->
+    @if (onglet === 'surveillance') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Constantes</h2>
+          @if (peutAdministrer) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirConstantes()"><mat-icon aria-hidden="true">add</mat-icon> Relever</button>
+          }
+        </div>
+        @if (!fiche.constantes.length) {
+          <p class="vide">Aucune constante relevée pendant ce séjour.</p>
+        } @else {
+          <div class="courbes-constantes">
+            @for (k of courbes; track k.cle) {
+              <app-courbe-constante [titre]="k.titre" [unite]="k.unite" [icone]="k.icone" [norme]="k.norme" [decimales]="k.decimales" [mesures]="k.mesures" />
+            }
+          </div>
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Date</th><th>T °C</th><th>TA</th><th>Pouls</th><th>FR</th><th>SpO₂</th><th>Glycémie</th><th>Diurèse</th><th>Douleur</th><th>Par</th></tr></thead>
+              <tbody>
+                @for (c of fiche.constantes; track c.id) {
+                  <tr>
+                    <td class="sans-coupure">{{ c.priseLe | date:'d MMM HH:mm':'UTC':'fr' }}</td>
+                    <td [class.alerte]="c.temperature !== null && (c.temperature >= 38 || c.temperature < 36)">{{ c.temperature ?? '—' }}</td>
+                    <td>{{ c.tensionSystolique !== null ? c.tensionSystolique + '/' + c.tensionDiastolique : '—' }}</td>
+                    <td>{{ c.pouls ?? '—' }}</td>
+                    <td>{{ c.frequenceRespiratoire ?? '—' }}</td>
+                    <td [class.alerte]="c.saturation !== null && c.saturation < 92">{{ c.saturation !== null ? c.saturation + ' %' : '—' }}</td>
+                    <td>{{ c.glycemie !== null ? c.glycemie + ' g/L' : '—' }}</td>
+                    <td>{{ c.diurese !== null ? c.diurese + ' mL' : '—' }}</td>
+                    <td>{{ c.douleur !== null ? c.douleur + '/10' : '—' }}</td>
+                    <td>{{ c.auteur ?? '—' }}@if (c.commentaire) { <small>{{ c.commentaire }}</small> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ===================================================== Transmissions -->
+    @if (onglet === 'transmissions') {
+      <section class="ui-panel bloc">
+        <h2>Transmissions</h2>
+        @if (peutAdministrer) {
+          <form class="transmission no-print" (ngSubmit)="transmettre()">
+            <div class="ui-choix-groupe" role="radiogroup" aria-label="Catégorie">
+              @for (c of categoriesListe; track c[0]) {
+                <label class="ui-choix"><input type="radio" name="categorie" [value]="c[0]" [(ngModel)]="transmission.categorie"> {{ c[1] }}</label>
+              }
+            </div>
+            <textarea name="texte" [(ngModel)]="transmission.texte" maxlength="2000" rows="3" required
+              placeholder="Observation, soin réalisé, incident ou consigne pour l’équipe suivante…" aria-label="Texte de la transmission"></textarea>
+            <button class="ui-button primary" type="submit" [disabled]="occupe || !transmission.texte.trim()"><mat-icon aria-hidden="true">send</mat-icon> Transmettre</button>
+          </form>
+        }
+        @if (!fiche.transmissions.length) {
+          <p class="vide">Aucune transmission pour ce séjour.</p>
+        } @else {
+          <ul class="transmissions">
+            @for (t of fiche.transmissions; track t.id) {
+              <li [attr.data-categorie]="t.categorie">
+                <header><span class="ui-tag">{{ categories[t.categorie] }}</span>
+                  <small>{{ t.creeLe | date:'EEE d MMM à HH:mm':'UTC':'fr' }}@if (t.auteur) { · {{ t.auteur }} }</small></header>
+                <p>{{ t.texte }}</p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</main>
+
+<!-- ===================================================== Prescription -->
+<app-modale [ouverte]="modale === 'prescription'" [titre]="ligne.type === 'SOIN' ? 'Ajouter un soin' : 'Ajouter un médicament'"
+  [icone]="ligne.type === 'SOIN' ? 'healing' : 'medication'" largeur="42rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-prescription" class="formulaire" (ngSubmit)="prescrire()">
+    @if (ligne.type === 'MEDICAMENT') {
+      <fieldset class="provenances">
+        <legend>Qui fournit le médicament ?</legend>
+        <label class="provenance" [class.choisie]="ligne.provenance === 'STRUCTURE'">
+          <input type="radio" name="provenance" value="STRUCTURE" [(ngModel)]="ligne.provenance">
+          <mat-icon aria-hidden="true">local_pharmacy</mat-icon>
+          <span><strong>Pharmacie de la clinique</strong><small>Sorti du stock à chaque prise et facturé au séjour</small></span></label>
+        <label class="provenance" [class.choisie]="ligne.provenance === 'PATIENT'">
+          <input type="radio" name="provenance" value="PATIENT" [(ngModel)]="ligne.provenance">
+          <mat-icon aria-hidden="true">shopping_bag</mat-icon>
+          <span><strong>Acheté dehors</strong><small>Apporté par le patient ou la famille : administré et tracé, sans stock ni facture</small></span></label>
+      </fieldset>
+
+      @if (ligne.provenance === 'STRUCTURE') {
+        <div class="ui-field">Médicament
+          @if (medicamentChoisi) {
+            <div class="choisi">
+              <span><strong>{{ medicamentChoisi.nom }}</strong>
+                <small>{{ medicamentChoisi.forme }} {{ medicamentChoisi.dosage }} · {{ fcfa(medicamentChoisi.prixVente) }} · stock {{ medicamentChoisi.stock }}</small></span>
+              <button class="ui-button" type="button" (click)="choisirMedicament(null)">Changer</button>
+            </div>
+          } @else {
+            <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+              <input type="search" name="recherche" [ngModel]="rechercheMedicament" (ngModelChange)="chercherMedicament($event)"
+                placeholder="Rechercher dans la pharmacie…" aria-label="Rechercher un médicament" autocomplete="off"></label>
+            <ul class="ui-suggestions resultats">
+              @for (m of medicamentsTrouves; track m.id) {
+                <li><button type="button" (click)="choisirMedicament(m)" [disabled]="m.stock < 1">
+                  <span><strong>{{ m.nom }}</strong><small>{{ m.forme }} {{ m.dosage }} · {{ fcfa(m.prixVente) }}</small></span>
+                  <span class="stock" [class.alerte]="m.stock < 1">{{ m.stock < 1 ? 'Rupture' : 'Stock ' + m.stock }}</span></button></li>
+              } @empty { <li class="aucun">Aucun médicament trouvé. S’il est acheté dehors, choisissez « Acheté dehors ».</li> }
+            </ul>
+          }
+        </div>
+      } @else {
+        <label class="ui-field">Nom du médicament
+          <input name="libelle" [(ngModel)]="ligne.libelle" maxlength="160" required placeholder="Ex. Ceftriaxone 1 g"></label>
+      }
+    } @else {
+      <label class="ui-field">Soin
+        <input name="libelle" [(ngModel)]="ligne.libelle" maxlength="160" required placeholder="Ex. Pansement, sondage, aérosol…"></label>
+    }
+
+    <div class="ui-grille">
+      <label class="ui-field"><span>Dose <small class="facultatif">· facultatif</small></span>
+        <input name="dose" [(ngModel)]="ligne.dose" maxlength="80" placeholder="Ex. 1 g, 2 comprimés"></label>
+      @if (ligne.type === 'MEDICAMENT') {
+        <label class="ui-field">Voie
+          <select name="voie" [(ngModel)]="ligne.voie">@for (v of voiesListe; track v[0]) { <option [value]="v[0]">{{ v[1] }}</option> }</select></label>
+        @if (ligne.provenance === 'STRUCTURE') {
+          <label class="ui-field">Unités sorties par prise
+            <input type="number" name="quantite" [(ngModel)]="ligne.quantiteParPrise" min="1" max="100" step="1" required></label>
+        }
+      } @else {
+        <label class="ui-field">Tarif par soin (FCFA)
+          <input type="number" name="tarif" [(ngModel)]="ligne.tarif" min="0" step="1" placeholder="0 = non facturé"></label>
+      }
+    </div>
+
+    <fieldset class="horaires">
+      <legend>Horaires</legend>
+      <div class="ui-choix-groupe">
+        @for (r of rythmes; track r.libelle) {
+          <button type="button" class="ui-choix" [class.actif]="!siBesoin && ligne.horaires.join() === r.horaires.join()" (click)="appliquerRythme(r.horaires)">{{ r.libelle }}</button>
+        }
+        <label class="ui-choix"><input type="checkbox" name="siBesoin" [(ngModel)]="siBesoin"> Si besoin</label>
+      </div>
+      @if (!siBesoin) {
+        <div class="heures">
+          @for (h of ligne.horaires; track h) {
+            <span class="heure">{{ h }}<button type="button" (click)="retirerHoraire(h)" [attr.aria-label]="'Retirer ' + h"><mat-icon aria-hidden="true">close</mat-icon></button></span>
+          }
+          <input type="time" name="nouvelHoraire" [(ngModel)]="nouvelHoraire" aria-label="Ajouter un horaire">
+          <button class="ui-button" type="button" (click)="ajouterHoraire()" [disabled]="!nouvelHoraire">Ajouter</button>
+        </div>
+      }
+    </fieldset>
+
+    <div class="ui-grille">
+      <label class="ui-field">Début <input type="date" name="debut" [(ngModel)]="ligne.debut" required></label>
+      <label class="ui-field"><span>Fin <small class="facultatif">· facultatif</small></span>
+        <input type="date" name="fin" [(ngModel)]="ligne.fin" [min]="ligne.debut ?? ''"></label>
+      <label class="ui-field"><span>Prescripteur <small class="facultatif">· facultatif</small></span>
+        <input name="prescripteur" [(ngModel)]="ligne.prescripteur" maxlength="120"></label>
+      <label class="ui-field large"><span>Instructions <small class="facultatif">· facultatif</small></span>
+        <input name="instructions" [(ngModel)]="ligne.instructions" maxlength="300" placeholder="Ex. à jeun, diluer dans 100 mL de sérum"></label>
+    </div>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-prescription" [disabled]="occupe || !ligneValide">Ajouter au plan</button>
+  </ng-container>
+</app-modale>
+
+<!-- ===================================================== Non fait -->
+<app-modale [ouverte]="modale === 'nonFait'" titre="Prise non faite" icone="event_busy" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-non-fait" class="formulaire" (ngSubmit)="enregistrerNonFait()">
+    @if (priseCible) { <p class="rappel"><strong>{{ priseCible.libelle }}</strong> prévu à {{ heure(priseCible.heure) }}</p> }
+    <div class="ui-choix-groupe" role="radiogroup" aria-label="Raison">
+      <label class="ui-choix"><input type="radio" name="statut" value="NON_ADMINISTRE" [(ngModel)]="nonFait.statut"> Non administré</label>
+      <label class="ui-choix"><input type="radio" name="statut" value="REFUSE" [(ngModel)]="nonFait.statut"> Refusé par le patient</label>
+    </div>
+    <label class="ui-field">Motif
+      <textarea name="commentaire" [(ngModel)]="nonFait.commentaire" maxlength="300" rows="3" required
+        placeholder="Ex. patient à jeun pour examen, médicament non apporté par la famille…"></textarea></label>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-non-fait" [disabled]="occupe || !nonFait.commentaire.trim()">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ===================================================== Constantes -->
+<app-modale [ouverte]="modale === 'constantes'" titre="Relever les constantes" icone="monitor_heart" largeur="38rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-constantes" class="formulaire" (ngSubmit)="enregistrerConstantes()">
+    <p class="aide">Renseignez au moins une mesure. Les champs vides ne sont pas enregistrés.</p>
+    <div class="ui-grille mesures">
+      <label class="ui-field">Température (°C) <input type="number" name="temperature" [(ngModel)]="mesures.temperature" min="30" max="45" step="0.1"></label>
+      <label class="ui-field">TA systolique <input type="number" name="tas" [(ngModel)]="mesures.tensionSystolique" min="40" max="300" step="1"></label>
+      <label class="ui-field">TA diastolique <input type="number" name="tad" [(ngModel)]="mesures.tensionDiastolique" min="20" max="200" step="1"></label>
+      <label class="ui-field">Pouls (/min) <input type="number" name="pouls" [(ngModel)]="mesures.pouls" min="20" max="250" step="1"></label>
+      <label class="ui-field">Fréq. respiratoire <input type="number" name="fr" [(ngModel)]="mesures.frequenceRespiratoire" min="5" max="80" step="1"></label>
+      <label class="ui-field">SpO₂ (%) <input type="number" name="spo2" [(ngModel)]="mesures.saturation" min="50" max="100" step="1"></label>
+      <label class="ui-field">Glycémie (g/L) <input type="number" name="glycemie" [(ngModel)]="mesures.glycemie" min="0.2" max="6" step="0.01"></label>
+      <label class="ui-field">Diurèse (mL) <input type="number" name="diurese" [(ngModel)]="mesures.diurese" min="0" max="10000" step="10"></label>
+      <label class="ui-field">Douleur (0–10) <input type="number" name="douleur" [(ngModel)]="mesures.douleur" min="0" max="10" step="1"></label>
+      <label class="ui-field large"><span>Commentaire <small class="facultatif">· facultatif</small></span>
+        <input name="commentaire" [(ngModel)]="mesures.commentaire" maxlength="300"></label>
+    </div>
+    @if ((mesures.tensionSystolique == null) !== (mesures.tensionDiastolique == null)) {
+      <p class="ui-erreur-champ">Indiquez la tension systolique et diastolique ensemble.</p>
+    }
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-constantes" [disabled]="occupe || !constantesValides">Enregistrer</button>
+  </ng-container>
+</app-modale>

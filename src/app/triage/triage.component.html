@@ -1,0 +1,125 @@
+<section class="triage" [class.ui-page]="!lectureSeule" [class.compact]="lectureSeule">
+  @if (!lectureSeule) {
+    <a class="retour" routerLink="/tickets"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour aux tickets</a>
+    <header class="ui-heading">
+      <div><h1>Triage et soins infirmiers</h1>
+        @if (fiche; as dossier) { <p>{{ dossier.prenom }} {{ dossier.nom }} · Ticket nº {{ dossier.ticketId }}</p> }
+        @else { <p>Constantes, priorité et soins réalisés à l’accueil.</p> }
+      </div>
+      @if (peutEcrire) {
+        <button class="ui-button primary" type="button" (click)="modifier()">
+          <mat-icon aria-hidden="true">{{ derniere ? 'edit_note' : 'add' }}</mat-icon> {{ derniere ? 'Corriger la fiche' : 'Saisir le triage' }}</button>
+      }
+      <app-guide cle="triage" />
+      </header>
+  }
+
+  @if (chargement) { <p role="status">Chargement du triage…</p> }
+  @if (erreur && !edition) {
+    <p class="ui-alerte" role="alert">{{ erreur }}
+      @if (!sauvegarde && !chargement) { <button class="ui-button" type="button" (click)="charger()">Recharger la fiche</button> }
+    </p>
+  }
+  @if (confirmation) { <p class="ui-info" role="status">{{ confirmation }}</p> }
+
+  @if (fiche; as dossier) {
+    @if (dossier.cloture && !lectureSeule) { <p class="ui-info">Ticket clôturé : la fiche est en lecture seule.</p> }
+    <div [class.ui-panel]="!lectureSeule">
+      @if (derniere; as saisie) {
+        <div class="entete">
+          <span class="priorite" [attr.data-priorite]="saisie.priorite">{{ priorites[saisie.priorite] }}</span>
+          <small>Version {{ saisie.revision }} · {{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ saisie.auteurId }}</small>
+        </div>
+        <dl class="constantes">
+          <div><dt><mat-icon aria-hidden="true">device_thermostat</mat-icon> Température</dt>
+            <dd>{{ saisie.temperature !== null ? saisie.temperature + ' °C' : '—' }}</dd></div>
+          <div><dt><mat-icon aria-hidden="true">favorite</mat-icon> Tension</dt>
+            <dd>{{ saisie.systolique !== null ? saisie.systolique + '/' + saisie.diastolique + ' mmHg' : '—' }}</dd></div>
+          <div><dt><mat-icon aria-hidden="true">monitor_heart</mat-icon> Pouls</dt>
+            <dd>{{ saisie.pouls !== null ? saisie.pouls + ' bpm' : '—' }}</dd></div>
+          <div><dt><mat-icon aria-hidden="true">air</mat-icon> SpO₂</dt>
+            <dd>{{ saisie.saturation !== null ? saisie.saturation + ' %' : '—' }}</dd></div>
+          @if (saisie.frequenceRespiratoire !== null) {
+            <div><dt><mat-icon aria-hidden="true">air</mat-icon> Fréq. respiratoire</dt><dd>{{ saisie.frequenceRespiratoire }} /min</dd></div>
+          }
+          @if (saisie.glycemie !== null) {
+            <div><dt><mat-icon aria-hidden="true">opacity</mat-icon> Glycémie</dt><dd>{{ saisie.glycemie }} g/L</dd></div>
+          }
+          @if (saisie.poids !== null) {
+            <div><dt><mat-icon aria-hidden="true">monitor_weight</mat-icon> Poids</dt><dd>{{ saisie.poids }} kg</dd></div>
+          }
+          @if (saisie.taille !== null) {
+            <div><dt><mat-icon aria-hidden="true">height</mat-icon> Taille</dt><dd>{{ saisie.taille }} cm</dd></div>
+          }
+          @if (saisie.imc !== null) {
+            <div><dt><mat-icon aria-hidden="true">accessibility_new</mat-icon> IMC</dt><dd>{{ saisie.imc }}</dd></div>
+          }
+        </dl>
+        @if (saisie.observations) { <div class="note"><strong>Observations</strong><p>{{ saisie.observations }}</p></div> }
+        @if (saisie.soins) { <div class="note"><strong>Soins réalisés</strong><p>{{ saisie.soins }}</p></div> }
+        @if (saisie.motifCorrection) { <div class="note correction"><strong>Motif de correction</strong><p>{{ saisie.motifCorrection }}</p></div> }
+      } @else {
+        <div class="vide">
+          <mat-icon aria-hidden="true">assignment</mat-icon>
+          <p>Aucune fiche de triage enregistrée.</p>
+        </div>
+      }
+
+      @if (dossier.revisions.length > 1) {
+        <details class="versions">
+          <summary>Versions précédentes ({{ dossier.revisions.length - 1 }})</summary>
+          @for (saisie of dossier.revisions.slice(1); track saisie.revision) {
+            <div class="version">
+              <strong>Version {{ saisie.revision }} · {{ priorites[saisie.priorite] }}</strong>
+              <small>{{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ saisie.auteurId }}</small>
+              <span>
+                @if (saisie.temperature !== null) { {{ saisie.temperature }} °C · }
+                @if (saisie.systolique !== null) { {{ saisie.systolique }}/{{ saisie.diastolique }} mmHg · }
+                @if (saisie.pouls !== null) { {{ saisie.pouls }} bpm · }
+                @if (saisie.saturation !== null) { SpO₂ {{ saisie.saturation }} % }
+              </span>
+              @if (saisie.observations) { <p>{{ saisie.observations }}</p> }
+              @if (saisie.soins) { <p>Soins : {{ saisie.soins }}</p> }
+              @if (saisie.motifCorrection) { <p>Correction : {{ saisie.motifCorrection }}</p> }
+            </div>
+          }
+        </details>
+      }
+    </div>
+  }
+</section>
+
+@if (!lectureSeule) {
+  <app-modale [ouverte]="edition" [titre]="derniere ? 'Corriger le triage' : 'Saisir le triage'" icone="monitor_heart"
+    largeur="44rem" [occupee]="sauvegarde" (fermee)="fermer()">
+    <form id="form-triage" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+      <fieldset class="large priorites">
+        <legend>Priorité attribuée par le soignant</legend>
+        @for (p of ordrePriorites; track p) {
+          <label class="choix" [attr.data-priorite]="p">
+            <input type="radio" formControlName="priorite" [value]="p"> {{ priorites[p] }}</label>
+        }
+      </fieldset>
+      <label class="ui-field">Température (°C)<input type="number" min="30" max="45" step="0.1" formControlName="temperature"></label>
+      <label class="ui-field">SpO₂ (%)<input type="number" min="0" max="100" formControlName="saturation"></label>
+      <label class="ui-field">Tension systolique (mmHg)<input type="number" min="1" formControlName="systolique"></label>
+      <label class="ui-field">Tension diastolique (mmHg)<input type="number" min="1" formControlName="diastolique"></label>
+      <label class="ui-field">Pouls (bpm)<input type="number" min="1" formControlName="pouls"></label>
+      <label class="ui-field">Fréquence respiratoire (/min)<input type="number" min="1" max="120" formControlName="frequenceRespiratoire"></label>
+      <label class="ui-field">Glycémie capillaire (g/L)<input type="number" min="0.1" max="10" step="0.01" formControlName="glycemie"></label>
+      <label class="ui-field">Poids (kg)<input type="number" min="0.3" max="400" step="0.1" formControlName="poids"></label>
+      <label class="ui-field">Taille (cm)<input type="number" min="20" max="260" formControlName="taille"></label>
+      <label class="ui-field large">Observations<textarea formControlName="observations" maxlength="2000" rows="3"></textarea></label>
+      <label class="ui-field large">Soins réalisés<textarea formControlName="soins" maxlength="2000" rows="3"></textarea></label>
+      @if (derniere) {
+        <label class="ui-field large">Motif de la correction<textarea formControlName="motifCorrection" maxlength="500" rows="2"></textarea></label>
+      }
+    </form>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    <ng-container actions>
+      <button class="ui-button" type="button" (click)="fermer()" [disabled]="sauvegarde">Annuler</button>
+      <button class="ui-button primary" type="submit" form="form-triage" [disabled]="sauvegarde">
+        {{ sauvegarde ? 'Enregistrement…' : 'Enregistrer le triage' }}</button>
+    </ng-container>
+  </app-modale>
+}

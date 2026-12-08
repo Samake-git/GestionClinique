@@ -1,16 +1,17 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { AlerteOrdonnance, ContexteOrdonnance, MedicamentSuggere, Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
 import { Patient } from '../interfaces/patient.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root'
 })
 export class PrescriptionService {
-  private apiUrl = 'http://localhost:8080/api/medecin/prescriptions'; 
-  private detailUrl = 'http://localhost:8080/api/medecin/prescriptionDetail'; // URL pour les détails de prescription
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous';
+  private apiUrl = '/api/medecin/prescriptions';
+  private detailUrl = '/api/medecin/prescriptionDetail'; // URL pour les détails de prescription
+  private baseUrl1 = '/api/medecin/patients/afficherTous';
 
   constructor(private http: HttpClient) {}
 
@@ -38,6 +39,52 @@ export class PrescriptionService {
     return this.http.post<Prescription>(`${this.apiUrl}/ajouter`, prescription, { headers: this.getAuthHeaders() });
   }
 
+  /** Une page de prescriptions, filtrée côté serveur. */
+  getPrescriptionsPage(q: string, page: number, taille: number): Observable<PageResultat<Prescription>> {
+    return this.http.get<PageResultat<Prescription>>(`${this.apiUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
+  }
+
+  /** Âge, poids le plus récent et allergies du patient, à afficher pendant la rédaction. */
+  contexte(patientId: number): Observable<ContexteOrdonnance> {
+    return this.http.get<ContexteOrdonnance>(`${this.apiUrl}/contexte/${patientId}`, { headers: this.getAuthHeaders() });
+  }
+
+  /** Suggestions : produits en stock, médicaments déjà prescrits, liste de base en DCI. */
+  medicaments(): Observable<MedicamentSuggere[]> {
+    return this.http.get<MedicamentSuggere[]>(`${this.apiUrl}/medicaments`, { headers: this.getAuthHeaders() });
+  }
+
+  /** Allergie connue, doublon, poids manquant chez l’enfant. */
+  controler(patientId: number, poids: number | null, medicaments: string[]): Observable<AlerteOrdonnance[]> {
+    return this.http.post<AlerteOrdonnance[]>(`${this.apiUrl}/controle`, {patientId, poids, medicaments}, { headers: this.getAuthHeaders() });
+  }
+
+  /** Ordonnance et médicaments enregistrés en une seule fois. */
+  creerComplete(requete: {patientId: number; consultationId?: number | null; commentaire?: string; poids?: number | null;
+                          lignes: PrescriptionDetail[]}): Observable<Prescription> {
+    return this.http.post<Prescription>(`${this.apiUrl}/complete`, requete, { headers: this.getAuthHeaders() });
+  }
+
+  /** Ordonnance imprimable (PDF A4). */
+  /** Cachet personnel du médecin connecté (PNG), distinct de celui de la clinique. */
+  monCachet(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/mon-cachet`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}), responseType: 'blob' });
+  }
+
+  deposerCachet(fichier: File): Observable<void> {
+    const donnees = new FormData();
+    donnees.append('fichier', fichier);
+    return this.http.post<void>(`${this.apiUrl}/mon-cachet`, donnees, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}) });
+  }
+
+  retirerCachet(): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/mon-cachet`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}) });
+  }
+
+  pdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${id}/pdf`, { headers: new HttpHeaders({Authorization: `Bearer ${this.getJwtToken()}`}), responseType: 'blob' });
+  }
+
   // Récupérer toutes les prescriptions
   getAllPrescriptions(): Observable<Prescription[]> {
     return this.http.get<Prescription[]>(`${this.apiUrl}/afficherTous`, { headers: this.getAuthHeaders() });
@@ -62,8 +109,8 @@ export class PrescriptionService {
   }
 
   // Créer un détail de prescription
-  createPrescriptionDetail(detailData: PrescriptionDetail): Observable<PrescriptionDetail> {
-    return this.http.post<PrescriptionDetail>(`${this.detailUrl}/ajouter`, detailData, { headers: this.getAuthHeaders() });
+  createPrescriptionDetail(detailData: PrescriptionDetail, prescriptionId: number): Observable<PrescriptionDetail> {
+    return this.http.post<PrescriptionDetail>(`${this.detailUrl}/ajouter`, detailData, { headers: this.getAuthHeaders(), params: {prescriptionId} });
   }
 
   // Récupérer tous les détails de prescription

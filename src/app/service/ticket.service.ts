@@ -2,15 +2,16 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Ticket } from '../interfaces/ticket.model';
+import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root',
 })
 export class TicketService {
-  private baseUrl = 'http://localhost:8080/api/receptionniste/ticket'; 
-  private baseUrl1 =  'http://localhost:8080/api/medecin/ticket';
-  private baseUrl2 ='http://localhost:8080/api/receptionniste/payement/somme';
+  private baseUrl = '/api/receptionniste/ticket';
+  private baseUrl1 =  '/api/medecin/ticket';
+  private baseUrl2 ='/api/tableau-de-bord/caisse/total';
 
 
   constructor(private http: HttpClient) {}
@@ -27,8 +28,20 @@ export class TicketService {
     });
   }
 
+  /** Une page de la file d'accueil, filtrée côté serveur. */
+  getTicketsPage(q: string, page: number, taille: number): Observable<PageResultat<Ticket>> {
+    return this.http.get<PageResultat<Ticket>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
+  }
+
   getAllTickets(): Observable<Ticket[]> {
     return this.http.get<Ticket[]>(`${this.baseUrl}/afficherTous`, { headers: this.getAuthHeaders() });
+  }
+
+  rechercherPatients(recherche: string): Observable<PatientAccueil[]> {
+    return this.http.get<PatientAccueil[]>(`${this.baseUrl}/patients`, {
+      headers: this.getAuthHeaders(),
+      params: {recherche},
+    });
   }
 
   createTicket(ticket: Ticket): Observable<Ticket> {
@@ -67,13 +80,8 @@ export class TicketService {
     return this.http.get<number>(`${this.baseUrl}/Patient_total`, { headers: this.getAuthHeaders() });
   }
 
-  getTicketsByCreationDate(): Observable<any> {
-    return this.http.get<any>(`${this.baseUrl}/par-date-creation`, {headers: this.getAuthHeaders(),});
-  }
-
-   // Nouvelle méthode pour payer un ticket
-   payerTicket(ticketId: number): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/payer/${ticketId}`, {}, { headers: this.getAuthHeaders() });
+  getTicketsByCreationDate(): Observable<Record<string, number>> {
+    return this.http.get<Record<string, number>>(`${this.baseUrl}/par-date-creation`, {headers: this.getAuthHeaders()});
   }
 
   // Nouvelle méthode pour obtenir un ticket par ID

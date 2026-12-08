@@ -8,7 +8,7 @@ import { Observable } from 'rxjs';
   providedIn: 'root',
 })
 export class MotifConsultationService {
-  private baseUrl = 'http://localhost:8080/api/receptionniste/motifconsultation'; 
+  private baseUrl = '/api/receptionniste/motifconsultation';
 
   constructor(private http: HttpClient) {}
 

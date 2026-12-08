@@ -1,142 +1,124 @@
-import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { PrescriptionService } from '../service/prescription.service';
-import { Patient } from '../interfaces/patient.model';
-import { CommonModule } from '@angular/common';
-import { MatButtonModule } from '@angular/material/button';
-import { MatOption } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
-import { Router } from '@angular/router';
-import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
-import { OrdonnanceDialogComponent } from '../ordonnance-dialog/ordonnance-dialog.component';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize, forkJoin } from 'rxjs';
+import { Prescription } from '../interfaces/prescription.model';
+import { OrdonnanceDialogComponent } from '../ordonnance-dialog/ordonnance-dialog.component';
+import { AuthService } from '../service/auth.service';
+import { PrescriptionService } from '../service/prescription.service';
+import { PatientChoisi } from '../shared/choix-patient.component';
+import { ConfirmationService } from '../shared/confirmation.service';
+import { ListePaginee } from '../shared/liste-paginee';
+import { TablePagesComponent } from '../shared/table-pages.component';
+import { ouvrirPdf } from './posologie';
+import { MonCachetComponent } from './mon-cachet.component';
+import { RedactionOrdonnanceComponent } from './redaction-ordonnance.component';
+import { GuideComponent } from '../shared/guide.component';
 
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [ CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatOption,],
+  imports: [GuideComponent, DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
   templateUrl: './prescription.component.html',
   styleUrls: ['./prescription.component.css'],
- 
 })
 export class PrescriptionComponent implements OnInit {
-  prescriptionForm: FormGroup;
-  patients: Patient[] = [];
-  prescriptions: Prescription[] = [];
-  selectedPrescription?: Prescription; // Pour stocker l'ordonnance sélectionnée
-  prescriptionDetails: PrescriptionDetail[] = []; // Détails de l'ordonnance
+  readonly auth = inject(AuthService);
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly prescriptions = inject(PrescriptionService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
 
-  constructor(
-    private fb: FormBuilder,
-    private prescriptionService: PrescriptionService,
-    private router: Router,
-    private dialog: MatDialog
-  ) {
-    this.prescriptionForm = this.fb.group({
-      patientId: ['', Validators.required],
-      prescription: this.fb.group({
-        commentaire: ['', Validators.required],
-      }),
-    });
+  readonly liste = new ListePaginee<Prescription>(
+    (q, page, taille) => this.prescriptions.getPrescriptionsPage(q, page, taille), inject(DestroyRef));
+  modaleOuverte = false;
+  cachetOuvert = false;
+  patient: PatientChoisi | null = null;
+  consultationId: number | null = null;
+  suppression?: number;
+  ouverture?: number;
+  impression?: number;
+
+  get peutCreer(): boolean {
+    return this.auth.hasPermission('PRESCRIPTIONS.CREATE') && this.auth.hasPermission('PATIENTS.READ');
+  }
+  get peutGererMedicaments(): boolean {
+    return this.auth.hasPermission('PRESCRIPTIONS.CREATE') || this.auth.hasPermission('PRESCRIPTIONS.UPDATE')
+      || this.auth.hasPermission('PRESCRIPTIONS.DELETE');
   }
 
   ngOnInit(): void {
-    this.loadPatients();
-    this.loadPrescriptions();
+    this.liste.charger();
+    // « Prescrire » depuis une consultation : le patient et la consultation arrivent dans l’adresse.
+    const parametres = this.route.snapshot.queryParamMap;
+    const patientId = Number(parametres.get('patient'));
+    if (patientId && this.peutCreer) {
+      this.patient = {id: patientId, nom: parametres.get('nom') ?? '', prenom: parametres.get('prenom') ?? ''};
+      this.consultationId = Number(parametres.get('consultation')) || null;
+      this.modaleOuverte = true;
+    }
   }
 
-  loadPatients() {
-    this.prescriptionService.getAllPatients().subscribe({
-      next: (data) => {
-        this.patients = data;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des patients:', error);
-      },
+  nouvelle(): void {
+    this.patient = null;
+    this.consultationId = null;
+    this.modaleOuverte = true;
+  }
+
+  fermer(): void {
+    this.modaleOuverte = false;
+    if (this.route.snapshot.queryParamMap.has('patient')) void this.router.navigate([], {queryParams: {}, replaceUrl: true});
+  }
+
+  creee(ordonnance: Prescription): void {
+    this.fermer();
+    this.liste.charger();
+    const message = this.snackBar.open(`Ordonnance nº ${ordonnance.id} enregistrée.`, 'Imprimer', {duration: 8000});
+    message.onAction().subscribe(() => this.imprimer(ordonnance.id));
+  }
+
+  imprimer(id: number): void {
+    if (this.impression) return;
+    this.impression = id;
+    this.prescriptions.pdf(id).pipe(finalize(() => this.impression = undefined)).subscribe({
+      next: pdf => ouvrirPdf(pdf, `ordonnance-${id}.pdf`),
+      error: () => this.snackBar.open('Impossible d’imprimer : ajoutez au moins un médicament à l’ordonnance.', 'Fermer', {duration: 5000}),
     });
   }
 
-  loadPrescriptions() {
-    this.prescriptionService.getAllPrescriptions().subscribe({
-      next: (data) => {
-        this.prescriptions = data;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des prescriptions:', error);
-      },
+  voir(prescription: Prescription): void {
+    if (this.ouverture) return;
+    this.ouverture = prescription.id;
+    forkJoin({
+      prescription: this.prescriptions.getPrescriptionById(prescription.id),
+      details: this.prescriptions.getPrescriptionDetails(prescription.id),
+    }).pipe(finalize(() => this.ouverture = undefined)).subscribe({
+      next: data => this.dialog.open(OrdonnanceDialogComponent, {
+        data, width: '640px', maxWidth: 'calc(100vw - 24px)', maxHeight: '86vh', panelClass: 'ordonnance-dialog',
+      }),
+      error: () => this.snackBar.open('Impossible d’ouvrir l’ordonnance.', 'Fermer', {duration: 4000}),
     });
   }
 
+  medicaments(id: number): void { void this.router.navigate(['/prescription-detail', id]); }
 
-submitForm() {
-  if (this.prescriptionForm.valid) {
-    const formData = this.prescriptionForm.value;
-    const payload = {
-      patient: { id: formData.patientId },  // Adapter à la structure attendue
-      commentaire: formData.prescription.commentaire,
-    };
-
-    this.prescriptionService.createPrescription(payload).subscribe(
-      (response) => {
-        console.log('Prescription créée', response);
-        this.prescriptionForm.reset();
-      },
-      (error) => console.error('Erreur lors de la création de la prescription', error)
-    );
-  }
-}
-
-
-
- // Nouvelle méthode pour afficher les détails de l'ordonnance
- viewPrescriptionDetails(id: number) {
-  this.prescriptionService.getPrescriptionById(id).subscribe((data) => {
-    this.selectedPrescription = data;
-    this.prescriptionService.getPrescriptionDetails(id).subscribe((details) => {
-      this.dialog.open(OrdonnanceDialogComponent, {
-        data: { prescription: this.selectedPrescription, details: details },
-        width: '600px', // Ajustez la largeur si nécessaire
-        maxHeight: '80vh', // Limiter la hauteur pour permettre le défilement
-        panelClass: 'ordonnance-dialog' // Classe pour le style
+  supprimer(prescription: Prescription): void {
+    if (this.suppression) return;
+    this.confirmations.confirmer({
+      titre: `Supprimer la prescription nº ${prescription.id} ?`, bouton: 'Supprimer', danger: true,
+      texte: 'L’ordonnance et ses médicaments seront supprimés définitivement.',
+    }).subscribe(ok => {
+      if (!ok) return;
+      this.suppression = prescription.id;
+      this.prescriptions.deletePrescription(prescription.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
+        next: () => { this.snackBar.open('Prescription supprimée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
+        error: () => this.snackBar.open('Impossible de supprimer cette prescription (déjà délivrée en pharmacie ?).', 'Fermer', {duration: 5000}),
       });
     });
-  });
-}
-
-
-  // Méthodes pour modifier et supprimer les prescriptions
-  editPrescription(id: number) {
-    // Logique pour modifier la prescription (par exemple, ouvrir un formulaire de modification)
-    console.log(`Modifier la prescription avec ID: ${id}`);
   }
-
-deletePrescription(id: number) {
-  // Logique pour supprimer la prescription
-  this.prescriptionService.deletePrescription(id).subscribe(
-    () => {
-      console.log('Prescription supprimée');
-      this.loadPrescriptions(); // Recharger la liste après suppression
-    },
-    (error) => console.error('Erreur lors de la suppression de la prescription', error)
-  );
-}
-
-
- // prescription.component.ts
-  navigateToAddDetail(prescriptionId: number) {
-    this.router.navigate(['/prescription-detail', prescriptionId]);
-  }
-
-
 }

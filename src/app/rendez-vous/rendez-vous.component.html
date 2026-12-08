@@ -1,45 +1,35 @@
-<!-- rendez-vous.component.html -->
-<div class="rendezvous-container">
-    <h2 class="header">Rendez-vous associés à l'Emploi du Temps {{ emploiDuTempsId }}</h2>
-    <table mat-table [dataSource]="rendezVousList" class="mat-elevation-z8">
-        <ng-container matColumnDef="description">
-            <th mat-header-cell *matHeaderCellDef> Description </th>
-            <td mat-cell *matCellDef="let rendezVous"> {{ rendezVous.description }} </td>
-        </ng-container>
-
-        <ng-container matColumnDef="heureDebut">
-            <th mat-header-cell *matHeaderCellDef> Heure de Début </th>
-            <td mat-cell *matCellDef="let rendezVous"> {{ rendezVous.heureDebut }} </td>
-        </ng-container>
-
-        <ng-container matColumnDef="heureFin">
-            <th mat-header-cell *matHeaderCellDef> Heure de Fin </th>
-            <td mat-cell *matCellDef="let rendezVous"> {{ rendezVous.heureFin }} </td>
-        </ng-container>
-
-        <ng-container matColumnDef="patientNom">
-            <th mat-header-cell *matHeaderCellDef> Patient </th>
-            <td mat-cell *matCellDef="let rendezVous"> {{ rendezVous.patient.nom }} {{ rendezVous.patient.prenom }} ({{ rendezVous.patient.phone }}) </td>
-        </ng-container>
-
-        <ng-container matColumnDef="statut">
-            <th mat-header-cell *matHeaderCellDef> Statut </th>
-            <td mat-cell *matCellDef="let rendezVous"> {{ rendezVous.statut }} </td>
-        </ng-container>
-
-        <ng-container matColumnDef="action">
-            <th mat-header-cell *matHeaderCellDef> Action </th>
-            <td mat-cell *matCellDef="let rendezVous">
-                <button mat-icon-button color="primary" (click)="validerRendezVous(rendezVous.id)" aria-label="Valider">
-                    <mat-icon>check</mat-icon> <!-- Icône pour valider -->
-                </button>
-                <button mat-icon-button color="warn" (click)="annulerRendezVous(rendezVous.id)" aria-label="Annuler">
-                    <mat-icon>cancel</mat-icon> <!-- Icône pour annuler -->
-                </button>
-            </td>
-        </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="['description', 'heureDebut', 'heureFin', 'patientNom', 'statut', 'action']"></tr>
-        <tr mat-row *matRowDef="let row; columns: ['description', 'heureDebut', 'heureFin', 'patientNom', 'statut', 'action'];"></tr>
-    </table>
-</div>
+<main class="ui-page">
+  <header class="ui-heading">
+    <div>
+      <a class="retour" routerLink="/emplois"><mat-icon aria-hidden="true">arrow_back</mat-icon> Emplois du temps</a>
+      <h1>Rendez-vous du créneau</h1>
+      <p>Validez ou annulez les demandes des patients sur ce créneau.</p>
+    </div>
+  </header>
+  <section class="ui-panel" aria-label="Rendez-vous">
+    <app-table-pages #pagination [items]="rendezVousList" [size]="25" label="Rendez-vous" emptyLabel="Aucun rendez-vous sur ce créneau.">
+      <table>
+        <thead><tr><th scope="col">Patient</th><th scope="col">Horaire</th><th scope="col">Besoin exprimé</th>
+          <th scope="col">Statut</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          @for (r of pagination.rows; track r.id) {
+            <tr>
+              <td><span class="table-person">{{ r.patient.prenom }} {{ r.patient.nom }}</span><span class="table-secondary">{{ r.patient.phone }}</span></td>
+              <td>{{ (r.heureDebut || '').slice(0, 5) }} – {{ (r.heureFin || '').slice(0, 5) }}</td>
+              <td>{{ r.description || '—' }}</td>
+              <td><span class="ui-tag" [class.warning]="r.statut === 'En attente'" [class.neutral]="r.statut !== 'En attente' && r.statut !== 'Approuvé'">{{ r.statut }}</span></td>
+              <td><div class="table-actions">
+                @if (auth.hasPermission('RENDEZ_VOUS.UPDATE') && r.statut !== 'Approuvé') {
+                  <button class="ui-button" type="button" (click)="validerRendezVous(r.id)"><mat-icon aria-hidden="true">check</mat-icon> Valider</button>
+                }
+                @if (auth.hasPermission('RENDEZ_VOUS.UPDATE')) {
+                  <button class="ui-button danger" type="button" (click)="annulerRendezVous(r.id)"><mat-icon aria-hidden="true">event_busy</mat-icon> Annuler</button>
+                }
+              </div></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-table-pages>
+  </section>
+</main>

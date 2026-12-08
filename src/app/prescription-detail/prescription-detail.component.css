@@ -1,0 +1,4 @@
+.retour { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .5rem; color: var(--accent); font-weight: 600; text-decoration: none; }
+.retour mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+.case span { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; margin-top: 1.6rem; }
+.case input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }

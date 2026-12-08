@@ -1,0 +1,213 @@
+<main class="ui-page sejour">
+  <a class="retour" routerLink="/hospitalisation"><mat-icon aria-hidden="true">arrow_back</mat-icon> Plan des lits</a>
+
+  @if (introuvable) {
+    <div class="ui-etat-vide"><mat-icon aria-hidden="true">search_off</mat-icon><h3>Séjour introuvable</h3>
+      <p>{{ erreur || 'Ce séjour n’existe pas dans votre structure.' }}</p></div>
+  } @else if (!sejour) {
+    <div class="ui-squelette" aria-hidden="true"><div style="height: 7rem"></div><div style="height: 14rem"></div></div>
+  } @else {
+    <header class="entete">
+      <span class="avatar" aria-hidden="true"><mat-icon>{{ sejour.enCours ? 'hotel' : 'logout' }}</mat-icon></span>
+      <div class="identite">
+        <h1>{{ sejour.patient }}</h1>
+        <p>{{ sejour.numeroDossier ? 'Dossier ' + sejour.numeroDossier + ' · ' : '' }}Séjour nº {{ sejour.id }}
+          @if (sejour.enCours) { <span class="ui-tag">Hospitalisé · J{{ nuits || 1 }}</span> }
+          @else { <span class="ui-tag neutral">Sorti le {{ sejour.sortieLe | date:'dd/MM/yyyy' }}</span> }</p>
+      </div>
+      <div class="boutons">
+        @if (auth.hasPermission('DOSSIER.READ')) {
+          <a class="ui-button" [routerLink]="['/dossier', sejour.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+        }
+        @if (auth.hasPermission('SOINS.READ')) {
+          <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id]"><mat-icon aria-hidden="true">vaccines</mat-icon> Fiche de soins</a>
+          <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
+        }
+        @if (peutModifier) {
+          <button class="ui-button" type="button" (click)="ouvrir('transfert')"><mat-icon aria-hidden="true">swap_horiz</mat-icon> Transférer</button>
+          <button class="ui-button primary" type="button" (click)="ouvrir('sortie')"><mat-icon aria-hidden="true">logout</mat-icon> Sortie</button>
+        }
+        <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
+      </div>
+    </header>
+
+    @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+    <dl class="fiches">
+      <div><dt>{{ sejour.enCours ? 'Lit actuel' : 'Dernier lit' }}</dt><dd>{{ sejour.unite }}<small>Chambre {{ sejour.chambre }} · lit {{ sejour.lit }}</small></dd></div>
+      <div><dt>Entrée</dt><dd>{{ sejour.entreeLe | date:'dd/MM/yyyy' }}<small>à {{ sejour.entreeLe | date:'HH:mm' }}</small></dd></div>
+      <div><dt>{{ sejour.enCours ? 'Sortie prévue' : 'Mode de sortie' }}</dt>
+        <dd>@if (sejour.enCours) { {{ sejour.sortiePrevue ? (sejour.sortiePrevue | date:'dd/MM/yyyy') : 'Non fixée' }} }
+          @else { {{ sejour.modeSortie ? sorties[sejour.modeSortie] : '—' }} }</dd></div>
+      <div><dt>Médecin référent</dt><dd>{{ sejour.medecinReferent || 'Non renseigné' }}</dd></div>
+      <div class="large"><dt>Motif d’hospitalisation</dt><dd class="texte">{{ sejour.motif }}</dd></div>
+      @if (sejour.resumeSortie) { <div class="large"><dt>Résumé de sortie</dt><dd class="texte">{{ sejour.resumeSortie }}</dd></div> }
+    </dl>
+
+    <div class="colonnes">
+      <section class="ui-panel" aria-labelledby="titre-parcours">
+        <h2 id="titre-parcours"><mat-icon aria-hidden="true">route</mat-icon> Parcours dans les lits</h2>
+        <ol class="ui-chronologie">
+          @for (p of sejour.placements; track p.id) {
+            <li class="placement">
+              <span class="ui-jalon"></span>
+              <strong>{{ p.unite }} · chambre {{ p.chambre }} · lit {{ p.lit }}</strong>
+              <small>{{ p.debut | date:'dd/MM/yyyy HH:mm' }} → {{ p.fin ? (p.fin | date:'dd/MM/yyyy HH:mm') : 'en cours' }}</small>
+              <span>{{ p.nuits }} nuit{{ p.nuits > 1 ? 's' : '' }} × {{ fcfa(p.tarifNuitee) }} = <strong>{{ fcfa(p.montant) }}</strong></span>
+              @if (p.motif && p.motif !== 'Admission') { <small class="motif">Transfert : {{ p.motif }}</small> }
+            </li>
+          }
+        </ol>
+        <p class="aide">Une nuitée est comptée à chaque changement de date ; un séjour compte au moins une nuitée.</p>
+      </section>
+
+      <section class="ui-panel" aria-labelledby="titre-actes">
+        <div class="titre-ligne">
+          <h2 id="titre-actes"><mat-icon aria-hidden="true">vaccines</mat-icon> Actes, soins et fournitures</h2>
+          @if (peutModifier) { <button class="ui-button" type="button" (click)="ouvrir('acte')"><mat-icon aria-hidden="true">add</mat-icon> Ajouter</button> }
+        </div>
+        @if (!sejour.actes.length) { <p class="vide">Aucun acte facturé pour ce séjour.</p> }
+        <ul class="liste">
+          @for (a of sejour.actes; track a.id) {
+            <li [class.annule]="a.annuleLe">
+              <span><strong>{{ a.quantite }} × {{ a.libelle }}</strong>
+                <small>{{ a.ajouteLe | date:'dd/MM HH:mm' }} · {{ fcfa(a.prixUnitaire) }} l’unité
+                  @if (a.annuleLe) { · annulé : {{ a.motifAnnulation }} }</small></span>
+              <span class="montant">{{ fcfa(a.montant) }}</span>
+              @if (!a.annuleLe && peutModifier) {
+                <button class="ui-button" type="button" (click)="annulerActe(a)" [attr.aria-label]="'Annuler ' + a.libelle">
+                  <mat-icon aria-hidden="true">undo</mat-icon></button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+
+    <section class="facturation" aria-labelledby="titre-facturation">
+      <div class="titre-ligne">
+        <h2 id="titre-facturation"><mat-icon aria-hidden="true">receipt_long</mat-icon> Facturation du séjour</h2>
+        @if (peutEncaisser && sejour.facturation.reste > 0) {
+          <button class="ui-button primary" type="button" (click)="ouvrir('encaissement')">
+            <mat-icon aria-hidden="true">point_of_sale</mat-icon> {{ sejour.enCours ? 'Encaisser un acompte' : 'Encaisser le solde' }}</button>
+        }
+      </div>
+      <dl class="totaux">
+        <div><dt>Nuitées</dt><dd>{{ fcfa(sejour.facturation.nuitees) }}</dd></div>
+        <div><dt>Actes</dt><dd>{{ fcfa(sejour.facturation.actes) }}</dd></div>
+        <div><dt>Total {{ sejour.enCours ? 'à ce jour' : '' }}</dt><dd>{{ fcfa(sejour.facturation.total) }}</dd></div>
+        @if (sejour.facturation.partAssureur) {
+          <div class="assureur"><dt>Part organisme</dt><dd>{{ fcfa(sejour.facturation.partAssureur) }}</dd></div>
+        }
+        <div><dt>Encaissé</dt><dd>{{ fcfa(sejour.facturation.encaisse) }}</dd></div>
+        <div class="reste" [class.solde]="sejour.facturation.reste <= 0"><dt>{{ sejour.facturation.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt>
+          <dd>{{ sejour.facturation.reste > 0 ? fcfa(sejour.facturation.reste) : 'Soldé' }}</dd></div>
+      </dl>
+      <app-prise-en-charge source="SEJOUR" [documentId]="sejour.id" [patientId]="sejour.patientId"
+        [vue]="sejour.facturation.priseEnCharge" (modifiee)="recharger()" />
+      @if (sejour.facturation.paiements.length) {
+        <ul class="liste">
+          @for (r of sejour.facturation.paiements; track r.id) {
+            <li [class.annule]="r.annuleLe">
+              <span><strong>{{ fcfa(r.montant) }} · {{ modes[r.mode] }}</strong>
+                <small>{{ r.datePaiement | date:'dd/MM/yyyy HH:mm' }}{{ r.referenceExterne ? ' · réf. ' + r.referenceExterne : '' }}
+                  @if (r.annuleLe) { · annulé : {{ r.motifAnnulation }} }</small></span>
+              @if (!r.annuleLe && peutAnnulerReglement) {
+                <button class="ui-button" type="button" (click)="annulerReglement(r)">Annuler</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</main>
+
+<app-modale [ouverte]="modale === 'transfert'" titre="Transférer le patient" icone="swap_horiz" largeur="34rem"
+  [sousTitre]="sejour ? 'Actuellement : ' + sejour.unite + ', chambre ' + sejour.chambre + ', lit ' + sejour.lit : ''"
+  [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-transfert" class="ui-grille" (ngSubmit)="transferer()">
+    <label class="ui-field large">Lit d’arrivée
+      <select name="lit" [(ngModel)]="litTransfert" required>
+        <option [ngValue]="null">{{ litsLibres.length ? 'Choisir un lit libre' : 'Aucun lit libre' }}</option>
+        @for (l of litsLibres; track l.id) { <option [ngValue]="l.id">{{ l.libelle }} · {{ fcfa(l.tarif) }} / nuit</option> }
+      </select></label>
+    <label class="ui-field large">Motif du transfert
+      <input name="motif" [(ngModel)]="motifTransfert" maxlength="300" required placeholder="Ex. Passage en soins intensifs"></label>
+    <p class="aide large">Les nuits déjà passées restent facturées au tarif de l’ancien lit, qui part au nettoyage.</p>
+  </form>
+  @if (erreur && modale === 'transfert') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-transfert" [disabled]="occupe || !litTransfert || !motifTransfert.trim()">Transférer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'sortie'" titre="Enregistrer la sortie" icone="logout" largeur="34rem"
+  sousTitre="Le séjour est clôturé et le lit part au nettoyage. Les encaissements restent possibles." [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-sortie" class="ui-grille" (ngSubmit)="sortir()">
+    <div class="choix-sortie large" role="radiogroup" aria-label="Mode de sortie">
+      @for (m of sortiesListe; track m[0]) {
+        <label [class.choisi]="modeSortie === m[0]"><input type="radio" name="mode" [value]="m[0]" [(ngModel)]="modeSortie"> {{ m[1] }}</label>
+      }
+    </div>
+    <label class="ui-field large">Résumé de sortie <small class="aide">· facultatif</small>
+      <textarea name="resume" [(ngModel)]="resume" maxlength="2000" rows="4" placeholder="Diagnostic de sortie, traitement, consignes, rendez-vous de contrôle…"></textarea></label>
+    @if (sejour && sejour.facturation.reste > 0) {
+      <p class="ui-alerte large">Reste à payer : {{ fcfa(sejour.facturation.reste) }}. La sortie reste possible ; le solde pourra être encaissé ensuite.</p>
+    }
+  </form>
+  @if (erreur && modale === 'sortie') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-sortie" [disabled]="occupe">Confirmer la sortie</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'acte'" titre="Ajouter un acte ou un soin" icone="vaccines" largeur="32rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-acte" class="ui-grille" (ngSubmit)="ajouterActe()">
+    <label class="ui-field large">Libellé <input name="libelle" [(ngModel)]="acte.libelle" maxlength="120" required placeholder="Ex. Perfusion, pansement, oxygène"></label>
+    <label class="ui-field">Quantité <input name="quantite" type="number" [(ngModel)]="acte.quantite" min="1" max="10000" required></label>
+    <label class="ui-field">Prix unitaire (FCFA) <input name="prix" type="number" inputmode="numeric" [(ngModel)]="acte.prixUnitaire" min="0" required></label>
+    @if (acteValide) { <p class="monnaie large">Montant : <strong>{{ fcfa(acte.quantite! * acte.prixUnitaire!) }}</strong></p> }
+  </form>
+  @if (erreur && modale === 'acte') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-acte" [disabled]="occupe || !acteValide">Ajouter</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'encaissement'" titre="Encaisser le séjour" icone="point_of_sale" largeur="32rem"
+  [sousTitre]="sejour ? 'Séjour nº ' + sejour.id + ' · reste ' + fcfa(sejour.facturation.reste) : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-reglement-sejour" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="paiement">
+    <div class="modes" role="radiogroup" aria-label="Mode de règlement">
+      @for (option of modesListe; track option.cle) {
+        <button type="button" role="radio" [attr.aria-checked]="mode === option.cle" [class.choisi]="mode === option.cle"
+                (click)="mode = option.cle"><mat-icon aria-hidden="true">{{ option.icone }}</mat-icon>{{ option.libelle }}</button>
+      }
+    </div>
+    <label class="ui-field">Montant encaissé en FCFA
+      <input name="montant" type="number" inputmode="numeric" [(ngModel)]="montant" min="1" [max]="sejour?.facturation?.reste ?? 0" required></label>
+    @if (montant !== null && !montantValide) { <p class="ui-alerte" role="alert">Saisissez un montant entier, au maximum égal au reste à payer.</p> }
+    @if (mode === 'ESPECES') {
+      <label class="ui-field"><span>Somme remise <small class="aide">· facultatif</small></span>
+        <input name="remis" type="number" inputmode="numeric" [(ngModel)]="remis" min="0"></label>
+      @if (monnaie !== null) {
+        <p class="monnaie" [class.insuffisant]="monnaie < 0">{{ monnaie < 0 ? 'Somme insuffisante' : 'Monnaie à rendre' }} :
+          <strong>{{ fcfa(monnaie < 0 ? -monnaie : monnaie) }}</strong></p>
+      }
+    } @else {
+      <label class="ui-field">Référence de la transaction {{ mode === 'CARTE' ? '(facultatif)' : '' }}
+        <input name="referenceExterne" [(ngModel)]="referenceExterne" maxlength="80" [required]="mode !== 'CARTE'"
+               [placeholder]="mode === 'MOBILE_MONEY' ? 'Identifiant reçu par SMS' : mode === 'VIREMENT' ? 'Numéro de l’avis de virement' : 'Numéro du ticket de carte'"></label>
+    }
+  </form>
+  @if (erreur && modale === 'encaissement') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-reglement-sejour" [disabled]="occupe || paiementForm.invalid || !montantValide">
+      {{ occupe ? 'Enregistrement…' : 'Encaisser ' + fcfa(montant || 0) }}</button>
+  </ng-container>
+</app-modale>

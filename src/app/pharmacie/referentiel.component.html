@@ -1,0 +1,87 @@
+<section class="ui-panel" aria-label="Référentiel des médicaments">
+  <div class="barre-outils">
+    <form class="ui-toolbar recherche" (ngSubmit)="charger(0, recherche)">
+      <label class="ui-field">Rechercher un médicament
+        <input name="recherche" type="search" [(ngModel)]="recherche" maxlength="120" placeholder="Nom du médicament"></label>
+      <label class="bascule"><input type="checkbox" name="inactifs" [(ngModel)]="inactifs" (change)="charger(0)"> Inclure les inactifs</label>
+      <button class="ui-button" type="submit" [disabled]="chargement"><mat-icon aria-hidden="true">search</mat-icon> Rechercher</button>
+    </form>
+    @if (peutGerer) {
+      <button class="ui-button primary" type="button" (click)="ouvrir()">
+        <mat-icon aria-hidden="true">add</mat-icon> Nouveau médicament</button>
+    }
+  </div>
+
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (chargement && !medicaments.length) { <p role="status">Chargement du référentiel…</p> }
+  @if (!chargement && !medicaments.length && !erreur) {
+    <div class="vide">
+      <mat-icon aria-hidden="true">medication</mat-icon>
+      <p>{{ rechercheAppliquee ? 'Aucun médicament ne correspond à « ' + rechercheAppliquee + ' ».' : 'Le référentiel est vide : ajoutez vos médicaments pour fixer leurs prix et seuils d’alerte.' }}</p>
+    </div>
+  }
+
+  @if (medicaments.length) {
+    <div class="data-table-scroll" tabindex="0" role="region" aria-label="Médicaments">
+      <table [class.rafraichissement]="chargement">
+        <thead><tr><th scope="col">Médicament</th><th scope="col">Présentation</th><th scope="col" class="nombre">Prix de vente</th>
+          <th scope="col">Stock utilisable</th>@if (peutGerer) { <th scope="col"><span class="visually-hidden">Actions</span></th> }</tr></thead>
+        <tbody>
+          @for (m of medicaments; track m.id) {
+            <tr [class.inactif]="!m.actif">
+              <td><span class="table-person">{{ m.nom }}</span>
+                <span class="table-secondary">{{ details(m) }}</span></td>
+              <td>{{ m.presentation || '—' }}</td>
+              <td class="nombre">{{ m.prixVente | number:'1.0-0' }} FCFA</td>
+              <td>
+                <div class="stock">
+                  <strong>{{ m.stock | number:'1.0-0' }}</strong>
+                  @if (!m.actif) { <span class="ui-tag neutral">Inactif</span> }
+                  @else if (m.stock === 0 && m.seuilAlerte > 0) { <span class="ui-tag danger">Rupture</span> }
+                  @else if (m.stockBas) { <span class="ui-tag warning">Stock bas</span> }
+                  @else { <span class="ui-tag">Suffisant</span> }
+                </div>
+                <span class="table-secondary">Seuil d’alerte : {{ m.seuilAlerte || 'aucun' }}</span>
+              </td>
+              @if (peutGerer) {
+                <td><button class="ui-button ui-icone" type="button" title="Modifier" (click)="ouvrir(m)"
+                            [attr.aria-label]="'Modifier ' + m.nom"><mat-icon aria-hidden="true">edit</mat-icon></button></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (medicaments.length || page > 0) {
+    <app-server-pages [page]="page" [count]="medicaments.length" [hasNext]="suite" [busy]="chargement" label="Médicaments" (navigate)="charger($event)" />
+  }
+</section>
+
+<app-modale [ouverte]="ouverte" [titre]="selection ? 'Modifier · ' + selection.nom : 'Nouveau médicament'" icone="medication"
+  largeur="40rem" [occupee]="envoi" (fermee)="fermer()">
+  <form id="form-medicament" class="ui-grille" (ngSubmit)="enregistrer()" #ficheForm="ngForm">
+    <label class="ui-field large">Nom du médicament
+      <input name="nom" [(ngModel)]="fiche.nom" maxlength="120" required placeholder="Doit correspondre au nom prescrit sur l’ordonnance"></label>
+    <label class="ui-field">Forme <input name="forme" [(ngModel)]="fiche.forme" maxlength="60" placeholder="Ex. Comprimé, sirop"></label>
+    <label class="ui-field">Dosage <input name="dosage" [(ngModel)]="fiche.dosage" maxlength="60" placeholder="Ex. 500 mg"></label>
+    <label class="ui-field large">Présentation habituelle
+      <input name="presentation" [(ngModel)]="fiche.presentation" maxlength="120" placeholder="Ex. Boîte de 20 comprimés"></label>
+    <label class="ui-field">Prix de vente unitaire (FCFA)
+      <input name="prix" type="number" inputmode="numeric" [(ngModel)]="fiche.prixVente" min="0" max="100000000" step="1" required></label>
+    <label class="ui-field">Seuil d’alerte (unités)
+      <input name="seuil" type="number" inputmode="numeric" [(ngModel)]="fiche.seuilAlerte" min="0" max="100000" step="1"></label>
+    @if (selection) {
+      <label class="bascule large"><input type="checkbox" name="actif" [(ngModel)]="fiche.actif"> Médicament actif (proposé à la réception des lots)</label>
+    }
+    <p class="aide large">Le prix est figé sur chaque délivrance : le modifier ne change pas ce qui a déjà été délivré.</p>
+  </form>
+  @if (erreurFiche) { <p class="ui-alerte" role="alert">{{ erreurFiche }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="envoi">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-medicament"
+            [disabled]="envoi || ficheForm.invalid || !entier(fiche.prixVente) || !entier(fiche.seuilAlerte ?? 0)">
+      {{ envoi ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Ajouter au référentiel' }}</button>
+  </ng-container>
+</app-modale>

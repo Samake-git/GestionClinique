@@ -1,0 +1,1091 @@
+<main class="ui-page grossesse">
+  <a class="retour no-print" routerLink="/maternite"><mat-icon aria-hidden="true">arrow_back</mat-icon> Maternité</a>
+
+  @if (introuvable) {
+    <div class="ui-etat-vide"><mat-icon aria-hidden="true">search_off</mat-icon><h3>Dossier indisponible</h3><p>{{ erreur }}</p></div>
+  } @else if (!dossier) {
+    <div class="ui-squelette" aria-hidden="true"><div class="sq-hero"></div><div style="height: 18rem"></div></div>
+  } @else {
+    @let d = dossier;
+    <header class="entete ui-panel">
+      <div class="identite">
+        <h1>{{ d.patiente }}</h1>
+        <p>{{ d.numeroDossier ?? 'Sans nº de dossier' }}@if (d.age !== null) { · {{ d.age }} ans }@if (d.telephone) { · {{ d.telephone }} }
+          @if (d.groupeSanguin) { · <span class="sang">{{ d.groupeSanguin }}</span> }</p>
+        <p class="obstetrique">G{{ d.gestite }} P{{ d.parite }} · {{ d.enfantsVivants }} enfant(s) vivant(s)@if (d.avortements) { · {{ d.avortements }} avortement(s) }@if (d.cesariennes) { · {{ d.cesariennes }} césarienne(s) }@if (d.intervalleMois !== null) { · IIG {{ d.intervalleMois }} mois }</p>
+        @if (d.risques.length) {
+          <div class="risques">@for (r of d.risques; track r) { <span>{{ l.risques[r] }}</span> }</div>
+        }
+      </div>
+      <div class="terme" [attr.data-statut]="d.statut">
+        @if (d.statut === 'EN_COURS') {
+          <strong>{{ sa(d.ageGestationnel) }}</strong>
+          <span>Terme prévu le {{ d.termePrevu | date:'d MMMM y':'':'fr' }}</span>
+          <small>{{ d.ddr ? 'DDR ' + (d.ddr | date:'d MMM y':'':'fr') : 'Datation échographique' }}</small>
+        } @else {
+          <strong>{{ l.statuts[d.statut] }}</strong>
+          <span>le {{ d.finLe | date:'d MMMM y':'':'fr' }} à {{ sa(d.ageGestationnel) }}</span>
+          @if (d.motifInterruption) { <small>{{ d.motifInterruption }}</small> }
+        }
+      </div>
+      <div class="actions no-print">
+        @if (auth.hasPermission('DOSSIER.READ')) {
+          <a class="ui-button" [routerLink]="['/dossier', d.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+        }
+        @if (peutGerer) {
+          <button class="ui-button" type="button" (click)="ouvrirModification()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier le dossier</button>
+        }
+        @if (enCours && peutGerer) {
+          <button class="ui-button" type="button" (click)="ouvrirInterruption()"><mat-icon aria-hidden="true">block</mat-icon> Interruption</button>
+        }
+        <a class="ui-button primary" [routerLink]="['/maternite/grossesses', d.id, 'carnet']"><mat-icon aria-hidden="true">menu_book</mat-icon> Carnet complet</a>
+      </div>
+    </header>
+
+    @if (d.alertes.length) {
+      <section class="alertes" aria-label="Points d’attention">
+        @for (a of d.alertes; track $index) {
+          <p [attr.data-niveau]="a.niveau"><mat-icon aria-hidden="true">{{ a.niveau === 'DANGER' ? 'warning' : a.niveau === 'ATTENTION' ? 'error_outline' : 'info' }}</mat-icon>{{ a.texte }}</p>
+        }
+      </section>
+    }
+
+    <nav class="ui-onglets onglets no-print" aria-label="Dossier de grossesse">
+      <button type="button" [class.actif]="onglet === 'prenatal'" (click)="changerOnglet('prenatal')"><mat-icon aria-hidden="true">monitor_heart</mat-icon> CPN <em>{{ cpnActives.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'bilans'" (click)="changerOnglet('bilans')"><mat-icon aria-hidden="true">biotech</mat-icon> Bilans <em>{{ d.examens.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'ptme'" (click)="changerOnglet('ptme')"><mat-icon aria-hidden="true">health_and_safety</mat-icon> PTME</button>
+      <button type="button" [class.actif]="onglet === 'accouchement'" (click)="changerOnglet('accouchement')"><mat-icon aria-hidden="true">child_friendly</mat-icon> Accouchement</button>
+      <button type="button" [class.actif]="onglet === 'suites'" (click)="changerOnglet('suites')"><mat-icon aria-hidden="true">timer</mat-icon> Suites de couches (6 h) <em>{{ d.surveillances.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'cpon'" (click)="changerOnglet('cpon')"><mat-icon aria-hidden="true">family_restroom</mat-icon> CPoN <em>{{ d.suites.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'pf'" (click)="changerOnglet('pf')"><mat-icon aria-hidden="true">event_repeat</mat-icon> PF <em>{{ pfActives.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'historique'" (click)="changerOnglet('historique')"><mat-icon aria-hidden="true">history</mat-icon> Antécédents</button>
+    </nav>
+
+    @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+    @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+    <!-- ================================================= CPN -->
+    @if (onglet === 'prenatal') {
+      @let cal = d.calendrier;
+      <section class="calendrier ui-panel" aria-label="Calendrier de suivi">
+        <div><span>CPN faites</span><strong>{{ cal.cpnFaites }} <small>/ {{ cal.cpnAttendues }} attendues à ce terme</small></strong></div>
+        <div><span>Prochain contact OMS</span><strong>{{ cal.prochainContactSa !== null ? cal.prochainContactSa + ' SA' : '—' }}</strong></div>
+        <div [class.alerte]="enCours && d.ageGestationnel > 15 * 7 && !cal.tpiDonnees"><span>TPI (SP)</span><strong>{{ cal.tpiDonnees }} dose(s) <small>· dès 13 SA, dose 1 avant 15 SA</small></strong></div>
+        <div><span>VAT</span><strong>{{ cal.vatRecues ? 'VAT ' + cal.vatRecues : 'Aucune' }} <small>@if (cal.vatAvantGrossesse) { · dont {{ cal.vatAvantGrossesse }} avant }</small></strong></div>
+        <div [class.alerte]="cal.bilansManquants.length"><span>Bilans essentiels manquants</span><strong>{{ cal.bilansManquants.length || 'Aucun' }}</strong></div>
+        <p class="note-cal">Une femme qui n’a pas respecté le calendrier reste suivie normalement : chaque CPN est enregistrée à sa date réelle et le retard est signalé sans rien bloquer.</p>
+      </section>
+
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Consultations prénatales</h2>
+          @if (enCours && peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirCpn()"><mat-icon aria-hidden="true">add</mat-icon> Nouvelle CPN</button>
+          }
+        </div>
+
+        @if (cpnActives.length) {
+          <app-courbes-grossesse [consultations]="cpnActives" />
+        }
+
+        @if (!d.consultations.length) {
+          <p class="vide">Aucune consultation prénatale. L’OMS recommande au moins huit contacts : 12, 20, 26, 30, 34, 36, 38 et 40 SA.</p>
+        } @else {
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Nº</th><th>Date</th><th>Âge</th><th>Plaintes</th><th>Poids</th><th>TA</th><th>Pouls · T°</th><th>HU</th><th>BCF</th><th>Présentation</th><th>Urines</th><th>Hb</th><th>Préventions</th><th>RDV</th><th></th></tr></thead>
+              <tbody>
+                @for (c of d.consultations; track c.id) {
+                  <tr [class.annulee]="c.annuleLe">
+                    <td><strong>{{ c.numero }}</strong></td>
+                    <td class="sans-coupure">{{ c.faiteLe | date:'d MMM y':'':'fr' }}<small>{{ c.auteur }}@if (c.modifieLe) { · modifiée }</small></td>
+                    <td class="sans-coupure">{{ sa(c.ageGestationnel) }}</td>
+                    <td class="texte">{{ libelles(ref?.plaintes, c.plaintes) }}</td>
+                    <td>{{ c.poids !== null ? c.poids + ' kg' : '—' }}</td>
+                    <td [class.alerte]="taElevee(c.tensionSystolique, c.tensionDiastolique)">{{ ta(c.tensionSystolique, c.tensionDiastolique) }}</td>
+                    <td><span [class.alerte]="(c.pouls ?? 0) > 100">{{ c.pouls ?? '—' }}</span> · <span [class.alerte]="(c.temperature ?? 0) >= 38">{{ c.temperature ?? '—' }}</span></td>
+                    <td [class.alerte]="c.hauteurUterine !== null && huAnormale(c.hauteurUterine, c.ageGestationnel)">{{ c.hauteurUterine !== null ? c.hauteurUterine + ' cm' : '—' }}</td>
+                    <td [class.alerte]="c.bruitsCoeur !== null && (c.bruitsCoeur < 110 || c.bruitsCoeur > 160)">{{ c.bruitsCoeur ?? '—' }}</td>
+                    <td class="texte">{{ libelle(ref?.presentations, c.presentation) }}</td>
+                    <td [class.alerte]="c.proteinurie === 'DEUX_CROIX' || c.proteinurie === 'TROIS_CROIX' || c.glycosurie">
+                      Prot. {{ c.proteinurie ? l.proteinuries[c.proteinurie] : '—' }}<small>Gluc. {{ c.glycosurie === null ? '—' : c.glycosurie ? '+' : '−' }}</small></td>
+                    <td [class.alerte]="c.hemoglobine !== null && c.hemoglobine < 11">{{ c.hemoglobine ?? '—' }}</td>
+                    <td class="preventions">
+                      @if (c.dosePaludisme) { <span title="Traitement préventif intermittent du paludisme (SP)">TPI {{ c.dosePaludisme }}</span> }
+                      @if (c.doseTetanos) { <span title="Vaccin antitétanique">VAT {{ c.doseTetanos }}</span> }
+                      @if (c.ferAcideFolique) { <span title="Fer et acide folique">Fer</span> }
+                      @if (c.moustiquaire) { <span title="Moustiquaire imprégnée">MILDA</span> }
+                      @if (c.deparasitage) { <span>Déparas.</span> }
+                    </td>
+                    <td class="sans-coupure">{{ c.prochainRendezVous ? (c.prochainRendezVous | date:'d MMM':'':'fr') : '—' }}</td>
+                    <td class="no-print sans-coupure">
+                      @if (!c.annuleLe && peutGerer) {
+                        <button class="ui-button ui-icone" type="button" (click)="ouvrirCpn(c)" aria-label="Modifier cette consultation" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                        <button class="ui-button ui-icone" type="button" (click)="annulerCpn(c)" aria-label="Annuler cette consultation" title="Annuler"><mat-icon aria-hidden="true">undo</mat-icon></button>
+                      }
+                    </td>
+                  </tr>
+                  @if (c.annuleLe) {
+                    <tr class="note annulee"><td></td><td colspan="14">Annulée : {{ c.motifAnnulation }}</td></tr>
+                  } @else if (c.plaintesDetail || c.observations || c.examens || c.conseils.length || c.conseilsTexte) {
+                    <tr class="note"><td></td><td colspan="14">
+                      @if (c.plaintesDetail) { <span><strong>Plainte :</strong> {{ c.plaintesDetail }}</span> }
+                      @if (c.examens) { <span><strong>Examens :</strong> {{ c.examens }}</span> }
+                      @if (c.conseilsTexte) { <span class="texte"><strong>Conseils :</strong> {{ c.conseilsTexte }}</span> }
+                      @else if (c.conseils.length) { <span><strong>Conseils :</strong> {{ libelles(ref?.conseils, c.conseils) }}</span> }
+                      @if (c.observations) { <span>{{ c.observations }}</span> }
+                    </td></tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================================================= Bilans -->
+    @if (onglet === 'bilans') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Bilan prénatal standard</h2>
+          @if (peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirExamen()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter un résultat</button>
+          }
+        </div>
+        <p class="aide">Tous les examens du suivi au même endroit. Les bilans marqués « essentiel » sont signalés tant qu’ils manquent ; un VIH positif ouvre automatiquement le suivi PTME, et le groupe sanguin complète le dossier de la patiente.</p>
+        <div class="bilans">
+          @for (b of etatBilans; track b.code) {
+            <article class="bilan" [attr.data-etat]="b.dernier ? b.dernier.interpretation : (b.essentiel ? 'MANQUANT' : 'A_FAIRE')">
+              <header><strong>{{ b.libelle }}</strong>@if (b.essentiel) { <span class="ui-tag">Essentiel</span> }</header>
+              <small>{{ b.moment }}</small>
+              @if (b.dernier; as e) {
+                <p><b>{{ e.resultat ?? l.interpretations[e.interpretation] }}</b> · {{ l.interpretations[e.interpretation] }} · {{ e.faitLe | date:'d MMM y':'':'fr' }}@if (b.nombre > 1) { <small> ({{ b.nombre }} résultats)</small> }</p>
+              } @else {
+                <p class="vide">{{ b.essentiel ? 'Manquant' : 'Non fait' }}</p>
+              }
+              @if (peutSaisir) { <button type="button" class="ui-button lien no-print" (click)="ouvrirExamen(undefined, b.code)">+ Résultat</button> }
+            </article>
+          }
+        </div>
+        @if (d.examens.length) {
+          <h3>Tous les résultats</h3>
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Date</th><th>Examen</th><th>Résultat</th><th>Interprétation</th><th>Commentaire</th><th>Saisi par</th><th></th></tr></thead>
+              <tbody>
+                @for (e of d.examens; track e.id) {
+                  <tr>
+                    <td class="sans-coupure">{{ e.faitLe | date:'d MMM y':'':'fr' }}</td>
+                    <td>{{ e.libelle }}</td>
+                    <td><strong>{{ e.resultat ?? '—' }}</strong></td>
+                    <td [class.alerte]="e.interpretation === 'ANORMAL' || (e.interpretation === 'POSITIF' && e.code !== 'GROUPE_RHESUS')">{{ l.interpretations[e.interpretation] }}</td>
+                    <td class="texte">{{ e.commentaire ?? '' }}</td>
+                    <td>{{ e.auteur ?? '' }}</td>
+                    <td class="no-print sans-coupure">
+                      @if (peutGerer) {
+                        <button class="ui-button ui-icone" type="button" (click)="ouvrirExamen(e)" aria-label="Modifier ce résultat" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                        <button class="ui-button ui-icone" type="button" (click)="supprimerExamen(e)" aria-label="Supprimer ce résultat" title="Supprimer"><mat-icon aria-hidden="true">delete</mat-icon></button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================================================= PTME -->
+    @if (onglet === 'ptme') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Prévention de la transmission mère-enfant du VIH</h2>
+          @if (peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirPtme()"><mat-icon aria-hidden="true">edit</mat-icon> {{ d.ptme ? 'Mettre à jour' : 'Commencer le suivi' }}</button>
+          }
+        </div>
+        @if (d.ptme; as p) {
+          <dl class="faits">
+            <div><dt>Conseil pré-test</dt><dd>{{ oui(p.conseilPreTest) }}</dd></div>
+            <div [class.alerte]="p.statut === 'POSITIVE_CONNUE' || p.statut === 'POSITIVE_DEPISTEE'"><dt>Statut VIH</dt><dd>{{ libelle(ref?.statutsVih, p.statut) }}</dd></div>
+            <div><dt>Dépistage</dt><dd>{{ p.dateDepistage ? (p.dateDepistage | date:'d MMM y':'':'fr') : '—' }}</dd></div>
+            <div><dt>Résultat annoncé</dt><dd>{{ oui(p.resultatAnnonce) }}</dd></div>
+            <div><dt>Partenaire</dt><dd>{{ p.partenaire ? l.resultats[p.partenaire] : '—' }}</dd></div>
+            <div><dt>Sous ARV</dt><dd>{{ oui(p.sousArv) }}@if (p.debutArv) { depuis le {{ p.debutArv | date:'d MMM y':'':'fr' }} }</dd></div>
+            <div><dt>Schéma ARV</dt><dd>{{ p.schemaArv ?? '—' }}</dd></div>
+            <div [class.alerte]="p.observance === 'MAUVAISE'"><dt>Observance</dt><dd>{{ p.observance ? l.observances[p.observance] : '—' }}</dd></div>
+            <div [class.alerte]="(p.chargeVirale ?? 0) >= 1000"><dt>Charge virale</dt><dd>{{ p.chargeVirale !== null ? p.chargeVirale + ' copies/mL' : '—' }}@if (p.dateChargeVirale) { <small> ({{ p.dateChargeVirale | date:'d MMM y':'':'fr' }})</small> }</dd></div>
+          </dl>
+          <h3>Enfant exposé</h3>
+          <dl class="faits">
+            <div><dt>Prophylaxie</dt><dd>{{ p.prophylaxieEnfant ?? '—' }}@if (p.debutProphylaxie) { <small> dès le {{ p.debutProphylaxie | date:'d MMM':'':'fr' }}</small> }</dd></div>
+            <div><dt>Cotrimoxazole</dt><dd>{{ oui(p.cotrimoxazoleEnfant) }}</dd></div>
+            <div><dt>Alimentation</dt><dd>{{ p.alimentation ? l.alimentations[p.alimentation] : '—' }}</dd></div>
+            <div [class.alerte]="p.pcrEnfant === 'POSITIF'"><dt>PCR (6 semaines)</dt><dd>{{ p.pcrEnfant ? l.resultats[p.pcrEnfant] : '—' }}@if (p.datePcr) { <small> ({{ p.datePcr | date:'d MMM y':'':'fr' }})</small> }</dd></div>
+            <div [class.alerte]="p.serologie18Mois === 'POSITIF'"><dt>Sérologie 18 mois</dt><dd>{{ p.serologie18Mois ? l.resultats[p.serologie18Mois] : '—' }}</dd></div>
+          </dl>
+          @if (p.observations) { <p class="obs">{{ p.observations }}</p> }
+          @if (p.modifieLe) { <p class="vide">Mis à jour le {{ p.modifieLe | date:'d MMM y à HH:mm':'UTC':'fr' }}@if (p.modifiePar) { par {{ p.modifiePar }} }.</p> }
+        } @else {
+          <p class="vide">Aucun suivi PTME. Il s’ouvre ici, ou automatiquement dès qu’un résultat VIH est saisi dans les bilans.</p>
+        }
+      </section>
+    }
+
+    <!-- ================================================= Accouchement -->
+    @if (onglet === 'accouchement') {
+      @if (d.admission || (enCours && d.ageGestationnel >= 154)) {
+        <app-salle-naissance [dossier]="d" (dossierChange)="dossier = $event" [ref]="ref" [peutSaisir]="peutSaisir" [peutGerer]="peutGerer"
+          (accoucher)="ouvrirAccouchement()" />
+      }
+      <section class="ui-panel bloc">
+        @if (d.accouchement; as a) {
+          <div class="bloc-tete"><h2>Accouchement du {{ a.survenuLe | date:'d MMMM y à HH:mm':'UTC':'fr' }}</h2>
+            <span class="actions-ligne"><span class="ui-tag">{{ l.modes[a.mode] }} · {{ sa(a.ageGestationnel) }}</span>
+            @if (peutGerer) { <button class="ui-button no-print" type="button" (click)="ouvrirAccouchement(a)"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button> }</span></div>
+
+          <h3>1re période · Travail</h3>
+          <dl class="faits">
+            <div><dt>Début du travail</dt><dd>{{ a.debutTravail ? (a.debutTravail | date:'d MMM HH:mm':'UTC':'fr') : '—' }}</dd></div>
+            <div><dt>Rupture des membranes</dt><dd>{{ a.ruptureMembranes ? (a.ruptureMembranes | date:'d MMM HH:mm':'UTC':'fr') : '—' }}</dd></div>
+            <div [class.alerte]="a.liquide === 'MECONIAL' || a.liquide === 'PURULENT' || a.liquide === 'SANGLANT'"><dt>Liquide amniotique</dt><dd>{{ a.liquide ? l.liquides[a.liquide] : '—' }}</dd></div>
+            <div><dt>Dilatation à l’admission</dt><dd>{{ a.dilatationAdmission !== null ? a.dilatationAdmission + ' cm' : '—' }}</dd></div>
+            <div [class.alerte]="a.partogramme === false"><dt>Partogramme</dt><dd>{{ oui(a.partogramme) }}</dd></div>
+            <div [class.alerte]="(a.dureeTravail ?? 0) > 720"><dt>Durée du travail</dt><dd>{{ duree(a.dureeTravail) }}</dd></div>
+          </dl>
+          <h3>2e période · Expulsion</h3>
+          <dl class="faits">
+            <div><dt>Présentation</dt><dd>{{ libelle(ref?.presentations, a.presentation) }}</dd></div>
+            <div><dt>Durée d’expulsion</dt><dd>{{ duree(a.dureeExpulsion) }}</dd></div>
+            @if (a.mode === 'CESARIENNE') {
+              <div><dt>Indication de césarienne</dt><dd>{{ a.indicationCesarienne ?? '—' }}</dd></div>
+              <div><dt>Anesthésie</dt><dd>{{ a.anesthesie ? l.anesthesies[a.anesthesie] : '—' }}</dd></div>
+            } @else {
+              <div [class.alerte]="(a.dechirureDegre ?? 0) >= 3"><dt>Périnée</dt><dd>{{ a.perinee ? l.perinees[a.perinee] : '—' }}@if (a.dechirureDegre) { · {{ a.dechirureDegre }}e degré }</dd></div>
+              <div><dt>Suture</dt><dd>{{ oui(a.suture) }}</dd></div>
+            }
+          </dl>
+          <h3>3e période · Délivrance (GATPA)</h3>
+          <dl class="faits">
+            <div [class.alerte]="a.mode !== 'CESARIENNE' && !a.gatpa"><dt>GATPA complète</dt><dd>{{ a.mode === 'CESARIENNE' ? 'Non concernée' : a.gatpa ? 'Oui' : 'Non' }}</dd></div>
+            <div><dt>Utérotonique</dt><dd>{{ a.uterotonique ? l.uterotoniques[a.uterotonique] : '—' }}</dd></div>
+            <div><dt>Traction contrôlée du cordon</dt><dd>{{ oui(a.tractionCordon) }}</dd></div>
+            <div><dt>Massage utérin</dt><dd>{{ oui(a.massageUterin) }}</dd></div>
+            <div><dt>Clampage tardif</dt><dd>{{ oui(a.clampageTardif) }}</dd></div>
+            <div><dt>Délivrance</dt><dd>{{ a.delivrance ? l.delivrances[a.delivrance] : '—' }}</dd></div>
+            <div [class.alerte]="a.placentaComplet === false"><dt>Placenta complet</dt><dd>{{ oui(a.placentaComplet) }}</dd></div>
+            <div><dt>Révision utérine</dt><dd>{{ oui(a.revisionUterine) }}</dd></div>
+          </dl>
+          <h3>Mère</h3>
+          <dl class="faits">
+            <div [class.alerte]="(a.perteSanguine ?? 0) >= (a.mode === 'CESARIENNE' ? 1000 : 500)"><dt>Perte sanguine</dt><dd>{{ a.perteSanguine !== null ? a.perteSanguine + ' mL' : '—' }}</dd></div>
+            <div [class.alerte]="a.etatMere !== 'BON'"><dt>État de la mère</dt><dd>{{ l.etatsMere[a.etatMere] }}</dd></div>
+            <div><dt>Sulfate de magnésium</dt><dd>{{ oui(a.sulfateMagnesium) }}</dd></div>
+            <div><dt>Antibiotiques</dt><dd>{{ oui(a.antibiotiques) }}</dd></div>
+            <div><dt>Transfusion</dt><dd>{{ oui(a.transfusion) }}</dd></div>
+            <div><dt>Accoucheur</dt><dd>{{ a.accoucheur ?? '—' }}@if (a.qualification) { <small> · {{ l.qualifications[a.qualification] }}</small> }</dd></div>
+          </dl>
+          @if (a.complicationsCochees.length || a.complications) {
+            <p class="complications"><strong>Complications :</strong> {{ libelles(ref?.complications, a.complicationsCochees) }}@if (a.complications) { — {{ a.complications }} }</p>
+          }
+
+          <h3>{{ a.enfants.length > 1 ? 'Nouveau-nés' : 'Nouveau-né' }}</h3>
+          <div class="enfants">
+            @for (e of a.enfants; track e.id) {
+              <article class="enfant" [class.deces]="e.issue !== 'VIVANT'" [attr.data-sexe]="e.sexe">
+                <header>
+                  <span class="pastille"><mat-icon aria-hidden="true">{{ e.issue === 'VIVANT' ? 'child_care' : 'heart_broken' }}</mat-icon></span>
+                  <span><strong>{{ e.patient ?? l.sexes[e.sexe] }}</strong><small>{{ a.enfants.length > 1 ? 'Enfant ' + e.rang + ' · ' : '' }}{{ l.sexes[e.sexe] }} · {{ l.issues[e.issue] }}</small></span>
+                  @if (peutGerer) { <button class="ui-button ui-icone no-print modifier-enfant" type="button" (click)="ouvrirEnfant(e)" aria-label="Modifier le nouveau-né" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button> }
+                </header>
+                <dl>
+                  <div [class.alerte]="(e.poids ?? 9999) < 2500"><dt>Poids</dt><dd>{{ e.poids !== null ? (e.poids | number:'1.0-0':'fr') + ' g' : '—' }}</dd></div>
+                  <div><dt>Taille · PC</dt><dd>{{ e.taille ?? '—' }} · {{ e.perimetreCranien ?? '—' }} cm</dd></div>
+                  <div [class.alerte]="e.temperature !== null && e.temperature < 36.5"><dt>Température</dt><dd>{{ e.temperature !== null ? e.temperature + ' °C' : '—' }}</dd></div>
+                  @if (e.issue === 'VIVANT') {
+                    <div [class.alerte]="(e.apgar5 ?? 10) < 7"><dt>Apgar 1/5/10</dt><dd>{{ e.apgar1 ?? '—' }} / {{ e.apgar5 ?? '—' }} / {{ e.apgar10 ?? '—' }}</dd></div>
+                  }
+                </dl>
+                @if (e.issue === 'VIVANT') {
+                  <ul class="soins">
+                    <li [class.fait]="e.sechage">Séchage</li>
+                    <li [class.fait]="e.peauAPeau">Peau à peau</li>
+                    <li [class.fait]="e.allaitementPrecoce">Sein dans l’heure</li>
+                    <li [class.fait]="e.soinsCordon">Soins du cordon</li>
+                    <li [class.fait]="e.soinsYeux">Soins des yeux</li>
+                    <li [class.fait]="e.vitamineK">Vitamine K</li>
+                    <li [class.fait]="e.bcg">BCG</li>
+                    <li [class.fait]="e.polio0">Polio 0</li>
+                    <li [class.fait]="e.hepatiteB0">Hépatite B 0</li>
+                    @if (e.prophylaxieArv !== null) { <li [class.fait]="e.prophylaxieArv">Prophylaxie ARV</li> }
+                    @if (e.reanimation) { <li class="fait attention">Réanimé</li> }
+                    @if (e.refere) { <li class="fait attention">Référé</li> }
+                  </ul>
+                }
+                @if (e.malformation) { <p class="complications">Malformation : {{ e.malformation }}</p> }
+                @if (e.observations) { <p class="obs">{{ e.observations }}</p> }
+                @if (e.patientId) {
+                  <a class="ui-button no-print" [routerLink]="['/dossier', e.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier {{ e.numeroDossier }}</a>
+                }
+              </article>
+            }
+          </div>
+          @if (a.sejourId) {
+            <a class="ui-button lien-sejour no-print" [routerLink]="['/hospitalisation/sejours', a.sejourId]"><mat-icon aria-hidden="true">bed</mat-icon> Séjour de la mère</a>
+          }
+        } @else if (d.statut === 'INTERROMPUE') {
+          <p class="vide">Grossesse interrompue le {{ d.finLe | date:'d MMMM y':'':'fr' }} : {{ d.motifInterruption }}</p>
+        } @else {
+          <div class="ui-etat-vide"><mat-icon aria-hidden="true">child_friendly</mat-icon><h3>Accouchement non encore survenu</h3>
+            <p>{{ d.ageGestationnel < 154 ? 'Avant 22 SA, une issue de grossesse s’enregistre comme une interruption.'
+              : d.admission ? 'À la naissance, le formulaire reprend l’admission et le partographe : il reste la naissance, la délivrance et le nouveau-né.'
+              : 'Admettez d’abord la patiente en salle de naissance pour suivre le travail au partographe, ou enregistrez directement un accouchement déjà survenu.' }}</p>
+            @if (peutAccoucher) {
+              <button class="ui-button primary" type="button" (click)="ouvrirAccouchement()"><mat-icon aria-hidden="true">add</mat-icon> Enregistrer l’accouchement</button>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================================================= Suites de couches : 6 heures -->
+    @if (onglet === 'suites') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Suites de couches immédiates (6 heures)</h2>
+          @if (d.accouchement && peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirSurveillance()"><mat-icon aria-hidden="true">add</mat-icon> Surveillance</button>
+          }
+        </div>
+        @if (!d.accouchement) {
+          <p class="vide">La surveillance des 6 premières heures commence après l’accouchement.</p>
+        } @else {
+          <p class="aide">Surveillance rapprochée de la mère et du nouveau-né du {{ d.accouchement.survenuLe | date:'d MMM HH:mm':'UTC':'fr' }} au {{ finSurveillance | date:'d MMM HH:mm':'UTC':'fr' }} : toutes les 15 minutes la première heure, puis toutes les 30 minutes. Au-delà de 6 heures, le suivi se fait en CPoN.</p>
+          @if (!d.surveillances.length) {
+            <p class="vide">Aucune surveillance saisie.</p>
+          } @else {
+            <div class="tableau">
+              <table>
+                <thead><tr><th>Heure</th><th>Après</th><th>TA</th><th>Pouls</th><th>T°</th><th>Globe utérin</th><th>Saignement</th><th>Miction</th><th>Tétée</th><th>Enfant</th><th></th></tr></thead>
+                <tbody>
+                  @for (s of d.surveillances; track s.id) {
+                    <tr [class.ligne-danger]="s.danger">
+                      <td class="sans-coupure">{{ s.faiteLe | date:'HH:mm':'UTC' }}<small>{{ s.auteur }}</small></td>
+                      <td>H+{{ duree(s.minutesApres) }}</td>
+                      <td [class.alerte]="(s.tensionSystolique ?? 120) >= 160 || (s.tensionSystolique ?? 120) < 90 || (s.tensionDiastolique ?? 80) >= 110">{{ ta(s.tensionSystolique, s.tensionDiastolique) }}</td>
+                      <td [class.alerte]="(s.pouls ?? 80) > 110">{{ s.pouls ?? '—' }}</td>
+                      <td [class.alerte]="(s.temperature ?? 37) >= 38">{{ s.temperature ?? '—' }}</td>
+                      <td [class.alerte]="s.globe === 'MOU'">{{ s.globe ? l.globes[s.globe] : '—' }}</td>
+                      <td [class.alerte]="s.saignement === 'TRES_ABONDANT'">{{ s.saignement ? l.saignements[s.saignement] : '—' }}</td>
+                      <td>{{ oui(s.miction) }}</td>
+                      <td>{{ oui(s.teteeEnfant) }}</td>
+                      <td class="texte">{{ s.etatEnfant ?? '' }}@if (s.observations) { <small>{{ s.observations }}</small> }</td>
+                      <td class="no-print sans-coupure">
+                        @if (peutGerer) {
+                          <button class="ui-button ui-icone" type="button" (click)="ouvrirSurveillance(s)" aria-label="Modifier" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                          <button class="ui-button ui-icone" type="button" (click)="supprimerSurveillance(s)" aria-label="Supprimer" title="Supprimer"><mat-icon aria-hidden="true">delete</mat-icon></button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <!-- ================================================= CPoN -->
+    @if (onglet === 'cpon') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Consultations postnatales (CPoN)</h2>
+          @if (accouchee && peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirCpon()"><mat-icon aria-hidden="true">add</mat-icon> Nouvelle CPoN</button>
+          }
+        </div>
+        @if (!accouchee) {
+          <p class="vide">Les CPoN se font après l’accouchement.</p>
+        } @else {
+          <p class="aide">Calendrier : CPoN 1 entre 6 h et J3, CPoN 2 entre J7 et J14, CPoN 3 à 6 semaines.</p>
+          @if (!d.suites.length) {
+            <p class="vide">Aucune CPoN enregistrée.</p>
+          } @else {
+            <ol class="suites">
+              @for (s of d.suites; track s.id) {
+                <li>
+                  <span class="jour">CPoN {{ s.numero }}<small>J{{ s.joursApres }}</small></span>
+                  <div>
+                    <strong>{{ s.faiteLe | date:'EEEE d MMMM':'':'fr' }}</strong>@if (s.auteur) { <small> · {{ s.auteur }}</small> }
+                    @if (peutGerer) { <button class="ui-button ui-icone no-print" type="button" (click)="ouvrirCpon(s)" aria-label="Modifier cette CPoN" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button> }
+                    <p><span class="etiquette-bloc">Mère</span>
+                      TA <b [class.alerte]="taElevee(s.tensionSystolique, s.tensionDiastolique)">{{ ta(s.tensionSystolique, s.tensionDiastolique) }}</b>
+                      · Pouls <b>{{ s.pouls ?? '—' }}</b>
+                      · T° <b [class.alerte]="(s.temperature ?? 0) >= 38">{{ s.temperature ?? '—' }}</b>
+                      · Hb <b [class.alerte]="s.hemoglobine !== null && s.hemoglobine < 10">{{ s.hemoglobine ?? '—' }}</b>
+                      · Involution <b [class.alerte]="s.involutionNormale === false">{{ s.involutionNormale === null ? '—' : s.involutionNormale ? 'normale' : 'anormale' }}</b>
+                      · Lochies <b [class.alerte]="s.lochies === 'FETIDES'">{{ s.lochies ? l.lochies[s.lochies] : '—' }}</b>
+                      · Seins <b [class.alerte]="s.seins === 'ABCES'">{{ s.seins ? l.seins[s.seins] : '—' }}</b>
+                      @if (s.cicatrice && s.cicatrice !== 'NON_CONCERNEE') { · Cicatrice <b [class.alerte]="s.cicatrice !== 'BONNE'">{{ l.cicatrices[s.cicatrice] }}</b> }
+                      @if (s.signesDepression) { · <b class="alerte">Signes de dépression</b> }
+                      · Allaitement <b>{{ s.allaitement ? l.allaitements[s.allaitement] : '—' }}</b>
+                      · Fer <b>{{ oui(s.ferDonne) }}</b> · Vit. A <b>{{ oui(s.vitamineA) }}</b></p>
+                    <p><span class="etiquette-bloc">Enfant</span>
+                      Poids <b>{{ s.poidsEnfant !== null ? s.poidsEnfant + ' g' : '—' }}</b>
+                      · T° <b [class.alerte]="s.temperatureEnfant !== null && (s.temperatureEnfant < 36.5 || s.temperatureEnfant >= 38)">{{ s.temperatureEnfant ?? '—' }}</b>
+                      · Cordon <b [class.alerte]="s.cordon === 'INFECTE'">{{ s.cordon ? l.cordons[s.cordon] : '—' }}</b>
+                      · Ictère <b [class.alerte]="s.ictere">{{ oui(s.ictere) }}</b>
+                      · Vaccins à jour <b [class.alerte]="s.vaccinsEnfantAJour === false">{{ oui(s.vaccinsEnfantAJour) }}</b>
+                      @if (s.etatEnfant) { · {{ s.etatEnfant }} }</p>
+                    @if (s.methodePf || s.planification) { <p>Planification familiale : <b>{{ libelle(ref?.methodesPf, s.methodePf) }}</b>@if (s.planification) { — {{ s.planification }} }</p> }
+                    @if (s.prochainRendezVous) { <p>Prochain rendez-vous : <b>{{ s.prochainRendezVous | date:'d MMMM y':'':'fr' }}</b></p> }
+                    @if (s.observations) { <p class="obs">{{ s.observations }}</p> }
+                  </div>
+                </li>
+              }
+            </ol>
+          }
+        }
+      </section>
+    }
+
+    <!-- ================================================= Planification familiale -->
+    @if (onglet === 'pf') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete">
+          <h2>Planification familiale</h2>
+          @if (peutSaisir) {
+            <button class="ui-button primary no-print" type="button" (click)="ouvrirPf()"><mat-icon aria-hidden="true">add</mat-icon> Consultation PF</button>
+          }
+        </div>
+        <p class="aide">Toutes les consultations PF de la patiente. Le prochain rendez-vous et la date de retrait (implant, DIU) se calculent selon la méthode.</p>
+        @if (!d.planification.length) {
+          <p class="vide">Aucune consultation de planification familiale.</p>
+        } @else {
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Date</th><th>Type</th><th>Méthode</th><th>Qté</th><th>Poids · TA</th><th>Prochain RDV</th><th>Retrait prévu</th><th>Effets / observations</th><th></th></tr></thead>
+              <tbody>
+                @for (p of d.planification; track p.id) {
+                  <tr [class.annulee]="p.annuleLe">
+                    <td class="sans-coupure">{{ p.faiteLe | date:'d MMM y':'':'fr' }}<small>{{ p.auteur }}</small></td>
+                    <td>{{ libelle(ref?.typesPf, p.type) }}</td>
+                    <td><strong>{{ libelle(ref?.methodesPf, p.methode) }}</strong></td>
+                    <td>{{ p.quantite ?? '—' }}</td>
+                    <td>{{ p.poids !== null ? p.poids + ' kg' : '—' }} · {{ ta(p.tensionSystolique, p.tensionDiastolique) }}</td>
+                    <td class="sans-coupure">{{ p.prochainRendezVous ? (p.prochainRendezVous | date:'d MMM y':'':'fr') : '—' }}</td>
+                    <td class="sans-coupure">{{ p.retraitPrevu ? (p.retraitPrevu | date:'d MMM y':'':'fr') : '—' }}</td>
+                    <td class="texte">{{ p.effetsSecondaires ?? '' }}@if (p.observations) { <small>{{ p.observations }}</small> }@if (p.annuleLe) { <small>Annulée : {{ p.motifAnnulation }}</small> }</td>
+                    <td class="no-print sans-coupure">
+                      @if (!p.annuleLe && peutGerer) {
+                        <button class="ui-button ui-icone" type="button" (click)="ouvrirPf(p)" aria-label="Modifier" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                        <button class="ui-button ui-icone" type="button" (click)="annulerPf(p)" aria-label="Annuler" title="Annuler"><mat-icon aria-hidden="true">undo</mat-icon></button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================================================= Antécédents -->
+    @if (onglet === 'historique') {
+      <section class="ui-panel bloc">
+        <div class="bloc-tete"><h2>Antécédents</h2>
+          @if (peutGerer) { <button class="ui-button no-print" type="button" (click)="ouvrirModification()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button> }</div>
+        @if (antecedentsGroupes.length) {
+          <div class="antecedents">
+            @for (g of antecedentsGroupes; track g.nom) {
+              <div><h3>{{ g.nom }}</h3><ul>@for (x of g.libelles; track x) { <li>{{ x }}</li> }</ul></div>
+            }
+          </div>
+        } @else { <p class="vide">Aucun antécédent coché.</p> }
+        <dl class="faits">
+          <div><dt>Gestité · parité</dt><dd>G{{ d.gestite }} P{{ d.parite }}</dd></div>
+          <div><dt>Enfants vivants</dt><dd>{{ d.enfantsVivants }}</dd></div>
+          <div><dt>Avortements</dt><dd>{{ d.avortements }}</dd></div>
+          <div><dt>Césariennes</dt><dd>{{ d.cesariennes }}</dd></div>
+          <div><dt>Dernier accouchement</dt><dd>{{ d.dernierAccouchement ? (d.dernierAccouchement | date:'d MMM y':'':'fr') : '—' }}</dd></div>
+          <div [class.alerte]="d.intervalleMois !== null && d.intervalleMois < 24"><dt>Intervalle intergénésique</dt><dd>{{ d.intervalleMois !== null ? d.intervalleMois + ' mois' : '—' }}</dd></div>
+          <div><dt>VAT avant la grossesse</dt><dd>{{ d.vatAnterieures ?? '—' }}</dd></div>
+          <div [class.alerte]="d.tailleMere !== null && d.tailleMere < 150"><dt>Taille</dt><dd>{{ d.tailleMere !== null ? d.tailleMere + ' cm' : '—' }}</dd></div>
+        </dl>
+        @if (d.antecedents) { <p><strong>Précisions :</strong> {{ d.antecedents }}</p> }
+        <h3>Autres grossesses suivies</h3>
+        @if (d.autresGrossesses.length) {
+          <ul class="autres">
+            @for (g of d.autresGrossesses; track g.id) {
+              <li><a [routerLink]="['/maternite/grossesses', g.id]">{{ l.statuts[g.statut] }}</a>
+                — terme {{ g.termePrevu | date:'MMMM y':'':'fr' }}@if (g.finLe) { · close le {{ g.finLe | date:'d MMM y':'':'fr' }} à {{ sa(g.ageGestationnel) }} }</li>
+            }
+          </ul>
+        } @else { <p class="vide">Aucune autre grossesse suivie dans la structure.</p> }
+        <p class="vide">Suivi ouvert le {{ d.ouverteLe | date:'d MMMM y':'UTC':'fr' }}.</p>
+      </section>
+    }
+  }
+</main>
+
+<!-- ================================================= Modale CPN -->
+<app-modale [ouverte]="modale === 'cpn'" [titre]="editionId ? 'Modifier la consultation prénatale' : 'Consultation prénatale'" icone="monitor_heart" largeur="52rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'cpn' && ref) {
+    <form id="form-cpn" class="formulaire" (ngSubmit)="enregistrerCpn()">
+      <div class="ui-grille">
+        <label class="ui-field">Date <input type="date" name="faiteLe" [(ngModel)]="cpn.faiteLe" [max]="aujourdhui" required></label>
+        <div class="calcul">@if (ageA(cpn.faiteLe); as j) { Âge gestationnel ce jour : <strong>{{ sa(j) }}</strong> }</div>
+      </div>
+
+      <fieldset>
+        <legend>Plaintes · ce qui gêne la patiente</legend>
+        <div class="ui-choix-groupe">
+          @for (p of ref.plaintes; track p.code) {
+            <label class="ui-choix" [class.choix-danger]="p.groupe === 'DANGER'"><input type="checkbox" [checked]="cpn.plaintes?.includes(p.code)" (change)="cpn.plaintes = basculer(cpn.plaintes, p.code)"> {{ p.libelle }}</label>
+          }
+        </div>
+        <label class="ui-field"><span>Précisions <small class="facultatif">· facultatif</small></span>
+          <input name="plaintesDetail" [(ngModel)]="cpn.plaintesDetail" maxlength="500" placeholder="Ex. douleurs pelviennes depuis 3 jours"></label>
+        @if (plaintesDanger.length) { <p class="ui-alerte">Signe de danger : examinez sans attendre et envisagez une référence.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Examen général</legend>
+        <div class="mesures">
+          <label class="ui-field">Poids (kg) <input type="number" name="poids" [(ngModel)]="cpn.poids" min="30" max="200" step="0.1"></label>
+          <label class="ui-field">TA systolique <input type="number" name="tas" [(ngModel)]="cpn.tensionSystolique" min="60" max="260"></label>
+          <label class="ui-field">TA diastolique <input type="number" name="tad" [(ngModel)]="cpn.tensionDiastolique" min="30" max="180"></label>
+          <label class="ui-field">Pouls (/min) <input type="number" name="pouls" [(ngModel)]="cpn.pouls" min="30" max="220"></label>
+          <label class="ui-field">Température (°C) <input type="number" name="temp" [(ngModel)]="cpn.temperature" min="34" max="43" step="0.1"></label>
+          <label class="ui-field">Hémoglobine (g/dL) <input type="number" name="hb" [(ngModel)]="cpn.hemoglobine" min="2" max="20" step="0.1"></label>
+        </div>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="checkbox" name="oedemes" [(ngModel)]="cpn.oedemes"> Œdèmes</label>
+          <label class="ui-field en-ligne">Protéinurie
+            <select name="proteinurie" [(ngModel)]="cpn.proteinurie"><option [ngValue]="null">Non faite</option>
+              @for (p of liste(l.proteinuries); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field en-ligne">Glycosurie
+            <select name="glycosurie" [(ngModel)]="cpn.glycosurie"><option [ngValue]="null">Non faite</option><option [ngValue]="false">Négative</option><option [ngValue]="true">Positive</option></select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Examen obstétrical</legend>
+        <div class="mesures">
+          <label class="ui-field">Hauteur utérine (cm) <input type="number" name="hu" [(ngModel)]="cpn.hauteurUterine" min="4" max="50"></label>
+          <label class="ui-field">BCF (/min) <input type="number" name="bcf" [(ngModel)]="cpn.bruitsCoeur" min="60" max="220"></label>
+          <label class="ui-field large-2">Présentation
+            <select name="presentation" [(ngModel)]="cpn.presentation"><option [ngValue]="null">— Non précisée —</option>
+              @for (g of presentationsGroupees; track g.nom) {
+                <optgroup [label]="g.nom">@for (p of g.choix; track p.code) { <option [ngValue]="p.code">{{ p.libelle }}</option> }</optgroup>
+              }</select></label>
+        </div>
+        <label class="ui-choix"><input type="checkbox" name="mouvements" [(ngModel)]="cpn.mouvementsActifs"> Mouvements actifs fœtaux perçus</label>
+        @if (cpn.hauteurUterine != null && cpn.hauteurUterine > huMax) { <p class="ui-alerte">Hauteur utérine &gt; {{ huMax }} cm : recherchez une macrosomie, un hydramnios ou une grossesse multiple.</p> }
+        @if (cpn.hauteurUterine != null && saCpn !== null && saCpn >= 37 && cpn.hauteurUterine < huMinTerme) { <p class="ui-alerte">Hauteur utérine &lt; {{ huMinTerme }} cm à terme : pathologie à rechercher (retard de croissance, oligoamnios).</p> }
+        @if (cpn.bruitsCoeur != null && (cpn.bruitsCoeur < 110 || cpn.bruitsCoeur > 160)) { <p class="ui-alerte">BCF hors de 110–160/min : souffrance fœtale possible.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Préventions données</legend>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix" [class.desactive]="tpiInterdite && cpn.dosePaludisme == null">
+            <input type="checkbox" [checked]="cpn.dosePaludisme != null" (change)="basculerTpi()" [disabled]="tpiInterdite && cpn.dosePaludisme == null">
+            TPI (SP) — dose {{ cpn.dosePaludisme ?? doseTpiSuivante }}</label>
+          <label class="ui-field en-ligne">Vaccin antitétanique
+            <select name="vat" [(ngModel)]="cpn.doseTetanos"><option [ngValue]="null">Non fait</option>
+              @for (n of dosesVat; track n) { <option [ngValue]="n">VAT {{ n }} — {{ vatDelais[n - 1] }}</option> }</select></label>
+          <label class="ui-choix"><input type="checkbox" name="fer" [(ngModel)]="cpn.ferAcideFolique"> Fer + acide folique</label>
+          <label class="ui-choix"><input type="checkbox" name="milda" [(ngModel)]="cpn.moustiquaire"> Moustiquaire (MILDA)</label>
+          <label class="ui-choix"><input type="checkbox" name="deparasitage" [(ngModel)]="cpn.deparasitage"> Déparasitage</label>
+        </div>
+        @if (tpiInterdite) { <p class="aide">TPI : la SP ne se donne qu’à partir de 13 SA (ici {{ saCpn }} SA). La dose 1 est attendue avant 15 SA.</p> }
+        @else if (cpn.dosePaludisme === 1 && saCpn !== null && saCpn > 15) { <p class="aide alerte-douce">Dose 1 de TPI donnée après 15 SA : elle sera signalée comme tardive.</p> }
+        @if (cpn.doseTetanos && cpn.doseTetanos !== doseVatSuivante) { <p class="aide alerte-douce">Dose attendue : VAT {{ doseVatSuivante }}. Le serveur vérifie l’ordre et les délais entre doses.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Antécédents (mis à jour sur le dossier)</legend>
+        <app-choix-groupes [choix]="ref.antecedents" [valeur]="cpn.antecedents ?? []" (valeurChange)="cpn.antecedents = $event" titre="Antécédents" invite="— Cocher un antécédent (médical, chirurgical, obstétrical…) —" />
+      </fieldset>
+
+      <fieldset>
+        <legend>Conseils donnés à la patiente</legend>
+        <label class="ui-field">Ce qui a été dit à la femme, avec ses mots
+          <textarea name="conseilsTexte" rows="4" maxlength="1500" [(ngModel)]="cpn.conseilsTexte"
+            placeholder="Ex. : se reposer sur le côté gauche, revenir tout de suite si saignement ou maux de tête, préparer le transport pour l’accouchement…"></textarea>
+        </label>
+        <div class="suggestions" role="group" aria-label="Ajouter un conseil courant">
+          <small>Conseils courants (un clic les ajoute au texte) :</small>
+          @for (c of ref.conseils; track c.code) {
+            <button type="button" class="ui-chip" (click)="ajouterConseil(c.libelle)">+ {{ c.libelle }}</button>
+          }
+        </div>
+      </fieldset>
+
+      <div class="ui-grille">
+        <label class="ui-field large"><span>Examens demandés <small class="facultatif">· facultatif — les résultats se saisissent dans « Bilans »</small></span>
+          <input name="examens" [(ngModel)]="cpn.examens" maxlength="500" placeholder="Ex. échographie T3, NFS de contrôle…"></label>
+        <label class="ui-field large"><span>Observations <small class="facultatif">· facultatif</small></span>
+          <textarea name="observations" [(ngModel)]="cpn.observations" maxlength="1000" rows="2"></textarea></label>
+        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdv" [(ngModel)]="cpn.prochainRendezVous" [min]="cpn.faiteLe ?? ''"></label>
+      </div>
+      @if ((cpn.tensionSystolique == null) !== (cpn.tensionDiastolique == null)) { <p class="ui-erreur-champ">Indiquez les deux chiffres de la tension.</p> }
+      @if (taElevee(cpn.tensionSystolique, cpn.tensionDiastolique)) {
+        <p class="ui-alerte">Tension ≥ 140/90 : recherchez une protéinurie et des signes de pré-éclampsie.</p>
+      }
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-cpn" [disabled]="occupe || !cpnValide">{{ editionId ? 'Enregistrer les modifications' : 'Enregistrer la CPN' }}</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale bilan -->
+<app-modale [ouverte]="modale === 'examen'" [titre]="editionId ? 'Modifier le résultat' : 'Résultat de bilan'" icone="biotech" largeur="36rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'examen' && ref && examen) {
+    <form id="form-examen" class="formulaire" (ngSubmit)="enregistrerExamen()">
+      <div class="ui-grille">
+        <label class="ui-field large">Examen
+          <select name="code" [(ngModel)]="examen.code" required><option [ngValue]="null" disabled>— Choisir —</option>
+            @for (b of ref.bilans; track b.code) { <option [ngValue]="b.code">{{ b.libelle }}{{ b.essentiel ? ' ★' : '' }}</option> }</select></label>
+        <label class="ui-field">Date <input type="date" name="faitLeE" [(ngModel)]="examen.faitLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Interprétation
+          <select name="interpretation" [(ngModel)]="examen.interpretation">@for (p of liste(l.interpretations); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+      </div>
+      @if (resultatsProposes.length) {
+        <div class="ui-choix-groupe">@for (r of resultatsProposes; track r) { <button type="button" class="ui-button pastille-choix" [class.actif]="examen.resultat === r" (click)="choisirResultat(r)">{{ r }}</button> }</div>
+      }
+      <label class="ui-field">Résultat <input name="resultat" [(ngModel)]="examen.resultat" maxlength="200" placeholder="Valeur, unité ou conclusion"></label>
+      <label class="ui-field"><span>Commentaire <small class="facultatif">· facultatif</small></span>
+        <textarea name="commentaire" [(ngModel)]="examen.commentaire" maxlength="500" rows="2"></textarea></label>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-examen" [disabled]="occupe || !examenValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale PTME -->
+<app-modale [ouverte]="modale === 'ptme'" titre="Suivi PTME" icone="health_and_safety" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'ptme' && ref && ptmeFiche) {
+    <form id="form-ptme" class="formulaire" (ngSubmit)="enregistrerPtme()">
+      <fieldset>
+        <legend>Mère</legend>
+        <div class="ui-grille">
+          <label class="ui-field">Statut VIH
+            <select name="statut" [(ngModel)]="ptmeFiche.statut">@for (s of ref.statutsVih; track s.code) { <option [ngValue]="s.code">{{ s.libelle }}</option> }</select></label>
+          <label class="ui-field">Date du dépistage <input type="date" name="dateDepistage" [(ngModel)]="ptmeFiche.dateDepistage" [max]="aujourdhui"></label>
+          <label class="ui-field">Statut du partenaire
+            <select name="partenaire" [(ngModel)]="ptmeFiche.partenaire"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="checkbox" name="conseil" [(ngModel)]="ptmeFiche.conseilPreTest"> Conseil pré-test fait</label>
+          <label class="ui-choix"><input type="checkbox" name="annonce" [(ngModel)]="ptmeFiche.resultatAnnonce"> Résultat annoncé</label>
+        </div>
+        @if (vihPositive) {
+          <div class="ui-grille">
+            <label class="ui-choix"><input type="checkbox" name="sousArv" [(ngModel)]="ptmeFiche.sousArv"> Sous traitement ARV</label>
+            <label class="ui-field">Début des ARV <input type="date" name="debutArv" [(ngModel)]="ptmeFiche.debutArv" [max]="aujourdhui"></label>
+            <label class="ui-field">Schéma <input name="schemaArv" [(ngModel)]="ptmeFiche.schemaArv" maxlength="120" placeholder="Ex. TDF/3TC/DTG"></label>
+            <label class="ui-field">Observance
+              <select name="observance" [(ngModel)]="ptmeFiche.observance"><option [ngValue]="null">—</option>@for (p of liste(l.observances); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+            <label class="ui-field">Charge virale (copies/mL) <input type="number" name="cv" [(ngModel)]="ptmeFiche.chargeVirale" min="0"></label>
+            <label class="ui-field">Date de la charge virale <input type="date" name="dateCv" [(ngModel)]="ptmeFiche.dateChargeVirale" [max]="aujourdhui"></label>
+          </div>
+        }
+      </fieldset>
+      @if (vihPositive) {
+        <fieldset>
+          <legend>Enfant exposé</legend>
+          <div class="ui-grille">
+            <label class="ui-field">Prophylaxie <input name="prophylaxie" [(ngModel)]="ptmeFiche.prophylaxieEnfant" maxlength="120" placeholder="Ex. NVP sirop 6 semaines"></label>
+            <label class="ui-field">Début <input type="date" name="debutProphylaxie" [(ngModel)]="ptmeFiche.debutProphylaxie"></label>
+            <label class="ui-field">Alimentation
+              <select name="alimentation" [(ngModel)]="ptmeFiche.alimentation"><option [ngValue]="null">—</option>@for (p of liste(l.alimentations); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+            <label class="ui-field">PCR à 6 semaines
+              <select name="pcr" [(ngModel)]="ptmeFiche.pcrEnfant"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+            <label class="ui-field">Date de la PCR <input type="date" name="datePcr" [(ngModel)]="ptmeFiche.datePcr"></label>
+            <label class="ui-field">Sérologie à 18 mois
+              <select name="sero" [(ngModel)]="ptmeFiche.serologie18Mois"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          </div>
+          <label class="ui-choix"><input type="checkbox" name="cotri" [(ngModel)]="ptmeFiche.cotrimoxazoleEnfant"> Cotrimoxazole de l’enfant</label>
+        </fieldset>
+      }
+      <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span>
+        <textarea name="obsPtme" [(ngModel)]="ptmeFiche.observations" maxlength="1000" rows="2"></textarea></label>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-ptme" [disabled]="occupe">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale accouchement (OMS) -->
+<app-modale [ouverte]="modale === 'accouchement'" [titre]="editionId ? 'Modifier l’accouchement' : 'Enregistrer l’accouchement'" icone="child_friendly" largeur="58rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'accouchement' && ref && accouchement) {
+    <form id="form-accouchement" class="formulaire" (ngSubmit)="enregistrerAccouchement()">
+      <fieldset>
+        <legend>1re période · Travail</legend>
+        @if (!editionId && dossier?.admission; as adm) {
+          <p class="repris"><mat-icon aria-hidden="true">auto_fix_high</mat-icon> Repris de l’admission du {{ adm.admiseLe | date:'d MMM à HH:mm':'UTC':'fr' }}
+            et des {{ dossier!.partographe.length }} contrôle(s) du partographe : vérifiez et complétez.</p>
+        }
+        <div class="dates">
+          <label class="ui-field">Début du travail <input type="datetime-local" name="debutTravail" [(ngModel)]="accouchement.debutTravail"></label>
+          <label class="ui-field">Rupture des membranes <input type="datetime-local" name="rupture" [(ngModel)]="accouchement.ruptureMembranes"></label>
+        </div>
+        <div class="mesures">
+          <label class="ui-field">Liquide amniotique
+            <select name="liquide" [(ngModel)]="accouchement.liquide"><option [ngValue]="null">—</option>@for (p of liste(l.liquides); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field">Dilatation à l’admission (cm) <input type="number" name="dilatation" [(ngModel)]="accouchement.dilatationAdmission" min="0" max="10"></label>
+          @if (!accouchement.debutTravail) {
+            <label class="ui-field">Durée du travail (min) <input type="number" name="duree" [(ngModel)]="accouchement.dureeTravail" min="0" max="4320"></label>
+          }
+        </div>
+        <label class="ui-choix"><input type="checkbox" name="partogramme" [(ngModel)]="accouchement.partogramme"> Travail suivi au partogramme</label>
+        @if (dureeCalculee !== null) { <p class="aide" [class.alerte-douce]="dureeCalculee > 720">Durée du travail calculée : <b>{{ duree(dureeCalculee) }}</b>@if (dureeCalculee > 720) { — travail prolongé (&gt; 12 h) }</p> }
+        @if (accouchement.debutTravail && accouchement.debutTravail > accouchement.survenuLe) { <p class="ui-erreur-champ">Le début du travail doit précéder la naissance.</p> }
+        @if (accouchement.liquide === 'MECONIAL') { <p class="ui-alerte">Liquide méconial : surveillez le rythme cardiaque fœtal et préparez la réanimation.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>2e période · Naissance</legend>
+        <div class="ui-grille">
+          <label class="ui-field">Date et heure de naissance (Bamako) <input type="datetime-local" name="survenuLe" [(ngModel)]="accouchement.survenuLe" required></label>
+          <div class="calcul">@if (ageAccouchement !== null) { Âge gestationnel : <strong>{{ sa(ageAccouchement) }}</strong>
+            @if (ageAccouchement < 154) { <span class="alerte">· avant 22 SA, enregistrez une interruption</span> } @else if (ageAccouchement < 259) { <span>· prématuré</span> } }</div>
+        </div>
+        <div class="ui-choix-groupe">
+          @for (m of liste(l.modes); track m[0]) {
+            <label class="ui-choix"><input type="radio" name="mode" [value]="m[0]" [(ngModel)]="accouchement.mode"> {{ m[1] }}</label>
+          }
+        </div>
+        <div class="mesures">
+          <label class="ui-field large-2">Présentation
+            <select name="presentationA" [(ngModel)]="accouchement.presentation"><option [ngValue]="null">—</option>
+              @for (g of presentationsGroupees; track g.nom) {
+                <optgroup [label]="g.nom">@for (p of g.choix; track p.code) { <option [ngValue]="p.code">{{ p.libelle }}</option> }</optgroup>
+              }</select></label>
+          <label class="ui-field">Durée d’expulsion (min) <input type="number" name="expulsion" [(ngModel)]="accouchement.dureeExpulsion" min="0" max="600"></label>
+          @if (accouchement.mode === 'CESARIENNE') {
+            <label class="ui-field large-2">Indication de la césarienne <input name="indication" [(ngModel)]="accouchement.indicationCesarienne" maxlength="300"></label>
+            <label class="ui-field">Anesthésie
+              <select name="anesthesie" [(ngModel)]="accouchement.anesthesie"><option [ngValue]="null">—</option>@for (p of liste(l.anesthesies); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          } @else {
+            <label class="ui-field">Périnée
+              <select name="perinee" [(ngModel)]="accouchement.perinee">@for (p of liste(l.perinees); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+            @if (accouchement.perinee?.startsWith('DECHIRURE')) {
+              <label class="ui-field">Degré de déchirure
+                <select name="degre" [(ngModel)]="accouchement.dechirureDegre"><option [ngValue]="null">—</option>@for (n of [1, 2, 3, 4]; track n) { <option [ngValue]="n">{{ n }}{{ n === 1 ? 'er' : 'e' }} degré</option> }</select></label>
+            }
+            @if (accouchement.perinee !== 'INTACT') { <label class="ui-choix"><input type="checkbox" name="suture" [(ngModel)]="accouchement.suture"> Suture faite</label> }
+          }
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>3e période · Délivrance (GATPA)</legend>
+        <div class="mesures">
+          <label class="ui-field large-2">Utérotonique dans la minute
+            <select name="uterotonique" [(ngModel)]="accouchement.uterotonique"><option [ngValue]="null">—</option>@for (p of liste(l.uterotoniques); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          @if (accouchement.mode !== 'CESARIENNE') {
+            <label class="ui-field">Délivrance
+              <select name="delivrance" [(ngModel)]="accouchement.delivrance">
+                @for (p of liste(l.delivrances); track p[0]) { @if (p[0] !== 'CESARIENNE') { <option [ngValue]="p[0]">{{ p[1] }}</option> } }</select></label>
+          }
+        </div>
+        <div class="ui-choix-groupe">
+          @if (accouchement.mode !== 'CESARIENNE') {
+            <label class="ui-choix"><input type="checkbox" name="traction" [(ngModel)]="accouchement.tractionCordon"> Traction contrôlée du cordon</label>
+            <label class="ui-choix"><input type="checkbox" name="massage" [(ngModel)]="accouchement.massageUterin"> Massage utérin</label>
+          }
+          <label class="ui-choix"><input type="checkbox" name="clampage" [(ngModel)]="accouchement.clampageTardif"> Clampage tardif du cordon (1–3 min)</label>
+          <label class="ui-choix"><input type="checkbox" name="placenta" [(ngModel)]="accouchement.placentaComplet"> Placenta complet</label>
+          <label class="ui-choix"><input type="checkbox" name="revision" [(ngModel)]="accouchement.revisionUterine"> Révision utérine</label>
+        </div>
+        @if (accouchement.mode !== 'CESARIENNE' && !gatpaComplete) { <p class="aide alerte-douce">GATPA incomplète : utérotonique, traction contrôlée et massage utérin sont recommandés pour prévenir l’hémorragie.</p> }
+      </fieldset>
+
+      <fieldset>
+        <legend>Mère · pertes, complications et traitements</legend>
+        <div class="mesures">
+          <label class="ui-field">Perte sanguine (mL) <input type="number" name="perte" [(ngModel)]="accouchement.perteSanguine" min="0" max="6000" step="50"></label>
+          <label class="ui-field">État de la mère
+            <select name="etatMere" [(ngModel)]="accouchement.etatMere">@for (p of liste(l.etatsMere); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+        @if ((accouchement.perteSanguine ?? 0) >= seuilHemorragie) { <p class="ui-alerte">Perte ≥ {{ seuilHemorragie }} mL : hémorragie du post-partum.</p> }
+        <div class="ui-choix-groupe">
+          @for (c of ref.complications; track c.code) {
+            <label class="ui-choix"><input type="checkbox" [checked]="accouchement.complicationsCochees.includes(c.code)" (change)="accouchement.complicationsCochees = basculer(accouchement.complicationsCochees, c.code)"> {{ c.libelle }}</label>
+          }
+        </div>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="checkbox" name="mgso4" [(ngModel)]="accouchement.sulfateMagnesium"> Sulfate de magnésium</label>
+          <label class="ui-choix"><input type="checkbox" name="atb" [(ngModel)]="accouchement.antibiotiques"> Antibiotiques</label>
+          <label class="ui-choix"><input type="checkbox" name="transfusion" [(ngModel)]="accouchement.transfusion"> Transfusion</label>
+        </div>
+        <label class="ui-field"><span>Précisions sur les complications <small class="facultatif">· facultatif</small></span>
+          <input name="complications" [(ngModel)]="accouchement.complications" maxlength="1000"></label>
+        <div class="ui-grille">
+          <label class="ui-field"><span>Accoucheur <small class="facultatif">· facultatif</small></span><input name="accoucheur" [(ngModel)]="accouchement.accoucheur" maxlength="120"></label>
+          <label class="ui-field">Qualification
+            <select name="qualification" [(ngModel)]="accouchement.qualification"><option [ngValue]="null">—</option>@for (p of liste(l.qualifications); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+      </fieldset>
+
+      @if (!editionId) {
+        @for (e of accouchement.enfants; track $index; let i = $index) {
+          <fieldset class="carte-enfant">
+            <legend>{{ accouchement.enfants.length > 1 ? 'Enfant ' + (i + 1) : 'Nouveau-né' }}
+              @if (accouchement.enfants.length > 1) { <button type="button" class="ui-button ui-icone" (click)="retirerEnfant(i)" aria-label="Retirer cet enfant"><mat-icon aria-hidden="true">close</mat-icon></button> }</legend>
+            <ng-container *ngTemplateOutlet="champsEnfant; context: {$implicit: e, i: i}" />
+          </fieldset>
+        }
+        @if (accouchement.enfants.length < 4) {
+          <button class="ui-button ajouter" type="button" (click)="ajouterEnfant()"><mat-icon aria-hidden="true">add</mat-icon> Grossesse multiple : ajouter un enfant</button>
+        }
+      } @else {
+        <p class="aide">Les nouveau-nés se modifient chacun depuis leur carte, avec le bouton crayon.</p>
+      }
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-accouchement" [disabled]="occupe || !accouchementValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- Champs d'un nouveau-né : soins essentiels OMS -->
+<ng-template #champsEnfant let-e let-i="i">
+  <div class="ui-choix-groupe">
+    @for (s of liste(l.sexes); track s[0]) {
+      <label class="ui-choix"><input type="radio" [name]="'sexe' + i" [value]="s[0]" [(ngModel)]="e.sexe"> {{ s[1] }}</label>
+    }
+    <select [name]="'issue' + i" [(ngModel)]="e.issue" aria-label="Issue">@for (s of liste(l.issues); track s[0]) { <option [ngValue]="s[0]">{{ s[1] }}</option> }</select>
+  </div>
+  <div class="mesures">
+    <label class="ui-field">Poids (g) <input type="number" [name]="'poids' + i" [(ngModel)]="e.poids" min="300" max="7000" step="10"></label>
+    <label class="ui-field">Taille (cm) <input type="number" [name]="'taille' + i" [(ngModel)]="e.taille" min="20" max="65" step="0.5"></label>
+    <label class="ui-field">PC (cm) <input type="number" [name]="'pc' + i" [(ngModel)]="e.perimetreCranien" min="18" max="45" step="0.5"></label>
+    @if (e.issue === 'VIVANT') {
+      <label class="ui-field">Température (°C) <input type="number" [name]="'temp' + i" [(ngModel)]="e.temperature" min="30" max="42" step="0.1"></label>
+      <label class="ui-field">Apgar 1 min <input type="number" [name]="'a1' + i" [(ngModel)]="e.apgar1" min="0" max="10"></label>
+      <label class="ui-field">Apgar 5 min <input type="number" [name]="'a5' + i" [(ngModel)]="e.apgar5" min="0" max="10"></label>
+      <label class="ui-field">Apgar 10 min <input type="number" [name]="'a10' + i" [(ngModel)]="e.apgar10" min="0" max="10"></label>
+    }
+  </div>
+  @if (e.issue === 'VIVANT') {
+    <p class="sous-titre">Soins essentiels du nouveau-né</p>
+    <div class="ui-choix-groupe">
+      <label class="ui-choix"><input type="checkbox" [name]="'sech' + i" [(ngModel)]="e.sechage"> Séchage immédiat</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'pap' + i" [(ngModel)]="e.peauAPeau"> Peau à peau</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'sein' + i" [(ngModel)]="e.allaitementPrecoce"> Mise au sein dans l’heure</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'cordon' + i" [(ngModel)]="e.soinsCordon"> Soins du cordon (chlorhexidine)</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'yeux' + i" [(ngModel)]="e.soinsYeux"> Soins des yeux</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'vitk' + i" [(ngModel)]="e.vitamineK"> Vitamine K</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'bcg' + i" [(ngModel)]="e.bcg"> BCG</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'polio' + i" [(ngModel)]="e.polio0"> Polio 0</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'hepb' + i" [(ngModel)]="e.hepatiteB0"> Hépatite B 0</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'arv' + i" [(ngModel)]="e.prophylaxieArv"> Prophylaxie ARV (mère VIH+)</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'rea' + i" [(ngModel)]="e.reanimation"> Réanimation</label>
+      <label class="ui-choix"><input type="checkbox" [name]="'ref' + i" [(ngModel)]="e.refere"> Référé en néonatologie</label>
+    </div>
+  }
+  <div class="ui-grille">
+    <label class="ui-field"><span>Malformation <small class="facultatif">· facultatif</small></span><input [name]="'malf' + i" [(ngModel)]="e.malformation" maxlength="300"></label>
+    <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span><input [name]="'obsE' + i" [(ngModel)]="e.observations" maxlength="1000"></label>
+  </div>
+  @if (e.issue === 'VIVANT') {
+    <div class="dossier-enfant">
+      <label class="ui-choix"><input type="checkbox" [name]="'dossier' + i" [(ngModel)]="e.creerDossier"> Ouvrir son dossier patient</label>
+      @if (e.creerDossier) {
+        <input [name]="'prenom' + i" [(ngModel)]="e.prenom" maxlength="100" placeholder="Prénom (sinon « Bébé de … »)" aria-label="Prénom de l’enfant">
+      }
+    </div>
+  }
+</ng-template>
+
+<!-- ================================================= Modale nouveau-né (modification) -->
+<app-modale [ouverte]="modale === 'enfant'" titre="Modifier le nouveau-né" icone="child_care" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'enfant' && enfant) {
+    <form id="form-enfant" class="formulaire" (ngSubmit)="enregistrerEnfant()">
+      <ng-container *ngTemplateOutlet="champsEnfant; context: {$implicit: enfant, i: 'm'}" />
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-enfant" [disabled]="occupe || !enfantValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale surveillance 6 h -->
+<app-modale [ouverte]="modale === 'surveillance'" [titre]="editionId ? 'Modifier la surveillance' : 'Surveillance du post-partum immédiat'" icone="timer" largeur="40rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'surveillance' && surveillance) {
+    <form id="form-surveillance" class="formulaire" (ngSubmit)="enregistrerSurveillance()">
+      <div class="ui-grille">
+        <label class="ui-field">Heure (Bamako) <input type="datetime-local" name="faiteLeSv" [(ngModel)]="surveillance.faiteLe" required></label>
+        <div class="calcul">@if (minutesSurveillance !== null) { <span [class.alerte]="!dansLesSixHeures">H+{{ duree(minutesSurveillance) }}@if (!dansLesSixHeures) { · hors des 6 heures : faites une CPoN }</span> }</div>
+      </div>
+      <div class="mesures">
+        <label class="ui-field">TA systolique <input type="number" name="tasSv" [(ngModel)]="surveillance.tensionSystolique" min="40" max="260"></label>
+        <label class="ui-field">TA diastolique <input type="number" name="tadSv" [(ngModel)]="surveillance.tensionDiastolique" min="20" max="180"></label>
+        <label class="ui-field">Pouls <input type="number" name="poulsSv" [(ngModel)]="surveillance.pouls" min="30" max="220"></label>
+        <label class="ui-field">T° (°C) <input type="number" name="tempSv" [(ngModel)]="surveillance.temperature" min="34" max="43" step="0.1"></label>
+        <label class="ui-field">Globe utérin
+          <select name="globe" [(ngModel)]="surveillance.globe">@for (p of liste(l.globes); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        <label class="ui-field">Saignement
+          <select name="saignement" [(ngModel)]="surveillance.saignement">@for (p of liste(l.saignements); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+      </div>
+      <div class="ui-choix-groupe">
+        <label class="ui-choix"><input type="checkbox" name="miction" [(ngModel)]="surveillance.miction"> Miction</label>
+        <label class="ui-choix"><input type="checkbox" name="tetee" [(ngModel)]="surveillance.teteeEnfant"> L’enfant a tété</label>
+      </div>
+      <label class="ui-field"><span>État de l’enfant <small class="facultatif">· facultatif</small></span><input name="etatEnfantSv" [(ngModel)]="surveillance.etatEnfant" maxlength="300" placeholder="Couleur, respiration, température"></label>
+      <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span><textarea name="obsSv" [(ngModel)]="surveillance.observations" maxlength="1000" rows="2"></textarea></label>
+      @if (surveillanceDanger(surveillance)) { <p class="ui-alerte">Signe de danger : appelez le médecin et traitez sans attendre (HPP, pré-éclampsie, infection).</p> }
+      @if ((surveillance.tensionSystolique == null) !== (surveillance.tensionDiastolique == null)) { <p class="ui-erreur-champ">Indiquez les deux chiffres de la tension.</p> }
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-surveillance" [disabled]="occupe || !dansLesSixHeures">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale CPoN -->
+<app-modale [ouverte]="modale === 'cpon'" [titre]="editionId ? 'Modifier la CPoN' : 'Consultation postnatale (CPoN)'" icone="family_restroom" largeur="48rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'cpon' && ref) {
+    <form id="form-cpon" class="formulaire" (ngSubmit)="enregistrerCpon()">
+      <div class="ui-grille">
+        <label class="ui-field">Date <input type="date" name="faiteLeS" [(ngModel)]="cpon.faiteLe" [min]="dossier?.finLe ?? ''" [max]="aujourdhui"></label>
+        <div class="calcul">@if (joursCpon !== null) { <strong>J{{ joursCpon }}</strong> après l’accouchement }</div>
+      </div>
+      <fieldset>
+        <legend>Mère</legend>
+        <div class="mesures">
+          <label class="ui-field">TA systolique <input type="number" name="tasS" [(ngModel)]="cpon.tensionSystolique" min="60" max="260"></label>
+          <label class="ui-field">TA diastolique <input type="number" name="tadS" [(ngModel)]="cpon.tensionDiastolique" min="30" max="180"></label>
+          <label class="ui-field">Pouls <input type="number" name="poulsS" [(ngModel)]="cpon.pouls" min="30" max="220"></label>
+          <label class="ui-field">Température (°C) <input type="number" name="temp" [(ngModel)]="cpon.temperature" min="34" max="43" step="0.1"></label>
+          <label class="ui-field">Hémoglobine (g/dL) <input type="number" name="hbS" [(ngModel)]="cpon.hemoglobine" min="2" max="20" step="0.1"></label>
+          <label class="ui-field">Lochies
+            <select name="lochies" [(ngModel)]="cpon.lochies"><option [ngValue]="null">—</option>@for (p of liste(l.lochies); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field">Seins
+            <select name="seins" [(ngModel)]="cpon.seins"><option [ngValue]="null">—</option>@for (p of liste(l.seins); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field">Cicatrice / périnée
+            <select name="cicatrice" [(ngModel)]="cpon.cicatrice"><option [ngValue]="null">—</option>@for (p of liste(l.cicatrices); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+          <label class="ui-field">Allaitement
+            <select name="allaitement" [(ngModel)]="cpon.allaitement"><option [ngValue]="null">—</option>@for (p of liste(l.allaitements); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="checkbox" name="involution" [(ngModel)]="cpon.involutionNormale"> Involution utérine normale</label>
+          <label class="ui-choix"><input type="checkbox" name="depression" [(ngModel)]="cpon.signesDepression"> Signes de dépression</label>
+          <label class="ui-choix"><input type="checkbox" name="ferS" [(ngModel)]="cpon.ferDonne"> Fer donné</label>
+          <label class="ui-choix"><input type="checkbox" name="vitA" [(ngModel)]="cpon.vitamineA"> Vitamine A</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Enfant</legend>
+        <div class="mesures">
+          <label class="ui-field">Poids (g) <input type="number" name="poidsEnfant" [(ngModel)]="cpon.poidsEnfant" min="300" max="9000" step="10"></label>
+          <label class="ui-field">Température (°C) <input type="number" name="tempEnfant" [(ngModel)]="cpon.temperatureEnfant" min="30" max="42" step="0.1"></label>
+          <label class="ui-field">Cordon
+            <select name="cordon" [(ngModel)]="cpon.cordon"><option [ngValue]="null">—</option>@for (p of liste(l.cordons); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
+        </div>
+        <div class="ui-choix-groupe">
+          <label class="ui-choix"><input type="checkbox" name="ictere" [(ngModel)]="cpon.ictere"> Ictère</label>
+          <label class="ui-choix"><input type="checkbox" name="vaccinsEnfant" [(ngModel)]="cpon.vaccinsEnfantAJour"> Vaccins à jour</label>
+        </div>
+        <label class="ui-field"><span>État de l’enfant <small class="facultatif">· facultatif</small></span><input name="enfant" [(ngModel)]="cpon.etatEnfant" maxlength="500"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Planification familiale et suite</legend>
+        <div class="ui-grille">
+          <label class="ui-field">Méthode choisie
+            <select name="methodePf" [(ngModel)]="cpon.methodePf"><option [ngValue]="null">— Aucune / conseil seulement —</option>@for (m of ref.methodesPf; track m.code) { <option [ngValue]="m.code">{{ m.libelle }}</option> }</select></label>
+          <label class="ui-field"><span>Précisions PF <small class="facultatif">· facultatif</small></span><input name="pf" [(ngModel)]="cpon.planification" maxlength="120"></label>
+          <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvS" [(ngModel)]="cpon.prochainRendezVous" [min]="cpon.faiteLe ?? ''"></label>
+        </div>
+        <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span>
+          <textarea name="obsS" [(ngModel)]="cpon.observations" maxlength="1000" rows="2"></textarea></label>
+      </fieldset>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-cpon" [disabled]="occupe">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modale PF -->
+<app-modale [ouverte]="modale === 'pf'" [titre]="editionId ? 'Modifier la consultation PF' : 'Consultation de planification familiale'" icone="event_repeat" largeur="42rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'pf' && ref && pf) {
+    <form id="form-pf" class="formulaire" (ngSubmit)="enregistrerPf()">
+      <div class="ui-grille">
+        <label class="ui-field">Date <input type="date" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Type
+          <select name="typePf" [(ngModel)]="pf.type">@for (t of ref.typesPf; track t.code) { <option [ngValue]="t.code">{{ t.libelle }}</option> }</select></label>
+        <label class="ui-field large">Méthode
+          <select name="methode" [(ngModel)]="pf.methode">@for (m of ref.methodesPf; track m.code) { <option [ngValue]="m.code">{{ m.libelle }}</option> }</select></label>
+        @if (methodePf?.parUnite) {
+          <label class="ui-field">Quantité remise <input type="number" name="quantite" [(ngModel)]="pf.quantite" min="1" max="13"></label>
+        }
+        <label class="ui-field">Poids (kg) <input type="number" name="poidsPf" [(ngModel)]="pf.poids" min="30" max="200" step="0.1"></label>
+        <label class="ui-field">TA systolique <input type="number" name="tasPf" [(ngModel)]="pf.tensionSystolique" min="60" max="260"></label>
+        <label class="ui-field">TA diastolique <input type="number" name="tadPf" [(ngModel)]="pf.tensionDiastolique" min="30" max="180"></label>
+        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></label>
+        <label class="ui-field">Retrait prévu <input type="date" name="retrait" [(ngModel)]="pf.retraitPrevu" [min]="pf.faiteLe"></label>
+      </div>
+      <p class="aide">Laissez le rendez-vous et le retrait vides pour qu’ils soient calculés selon la méthode@if (methodePf?.jours) { ({{ methodePf!.jours }} jours@if (methodePf?.parUnite) { par unité }@if (methodePf?.annees) {, retrait à {{ methodePf!.annees }} an(s)}) }.</p>
+      <label class="ui-field"><span>Effets secondaires <small class="facultatif">· facultatif</small></span><input name="effets" [(ngModel)]="pf.effetsSecondaires" maxlength="500"></label>
+      <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span><textarea name="obsPf" [(ngModel)]="pf.observations" maxlength="1000" rows="2"></textarea></label>
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-pf" [disabled]="occupe || !pfValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<!-- ================================================= Modification et interruption -->
+<app-modale [ouverte]="modale === 'modifier'" titre="Modifier le dossier de grossesse" icone="edit" largeur="48rem" [occupee]="occupe" (fermee)="fermer()">
+  @if (modale === 'modifier' && edition) {
+    <form id="form-modifier" class="formulaire" (ngSubmit)="enregistrerModification()">
+      <app-formulaire-grossesse [fiche]="edition" />
+      @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-modifier" [disabled]="occupe || !editionValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'interruption'" titre="Interruption de grossesse" icone="block" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-interruption" class="formulaire" (ngSubmit)="enregistrerInterruption()">
+    <p class="aide">À utiliser pour une fausse couche, une grossesse extra-utérine, une interruption médicale ou un transfert définitif. Le suivi sera clos.</p>
+    <label class="ui-field">Date <input type="date" name="dateI" [(ngModel)]="interruption.date" [max]="aujourdhui" required></label>
+    <label class="ui-field">Motif <textarea name="motifI" [(ngModel)]="interruption.motif" maxlength="300" rows="2" required></textarea></label>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary danger" type="submit" form="form-interruption" [disabled]="occupe || !interruption.motif.trim()">Clore le suivi</button>
+  </ng-container>
+</app-modale>

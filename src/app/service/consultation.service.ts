@@ -4,14 +4,15 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Consultation } from '../interfaces/consultation.model';
 import { Patient } from '../interfaces/patient.model';
+import { PageResultat } from '../shared/table-pages.component';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ConsultationService {
-  private baseUrl = 'http://localhost:8080/api/medecin/Consultation'; 
+  private baseUrl = '/api/medecin/Consultation';
 
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous'
+  private baseUrl1 = '/api/medecin/patients/afficherTous'
 
   constructor(private http: HttpClient) {}
 
@@ -44,6 +45,11 @@ export class ConsultationService {
     // Supprimer une consultation
     supprimerConsultation(id: number): Observable<void> {
         return this.http.delete<void>(`${this.baseUrl}/supprimer/${id}` , { headers: this.getAuthHeaders() });
+    }
+
+    /** Une page de consultations, filtrée côté serveur. */
+    getConsultationsPage(q: string, page: number, taille: number): Observable<PageResultat<Consultation>> {
+        return this.http.get<PageResultat<Consultation>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
     }
 
     // Afficher toutes les consultations

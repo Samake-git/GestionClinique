@@ -1,0 +1,47 @@
+<div class="courbes">
+  @let c1 = courbeBcfHu;
+  <figure class="courbe">
+    <figcaption class="titre">Courbe 1 · BCF et hauteur utérine à chaque CPN</figcaption>
+    <svg viewBox="0 0 500 230" role="img" aria-label="Bruits du cœur fœtal et hauteur utérine à chaque consultation">
+      <rect x="46" [attr.y]="c1.bandeBcf.y" width="408" [attr.height]="c1.bandeBcf.h" class="zone-bcf" />
+      <line x1="46" x2="454" [attr.y1]="c1.yHuMax" [attr.y2]="c1.yHuMax" class="seuil" />
+      <text x="450" [attr.y]="c1.yHuMax - 3" class="seuil-txt fin">HU {{ huMax }} cm</text>
+      @for (g of c1.gradHu; track g.v) { <line x1="46" x2="454" [attr.y1]="g.y" [attr.y2]="g.y" class="grille" /><text x="40" [attr.y]="g.y + 3" class="axe fin hu">{{ g.v }}</text> }
+      @for (g of c1.gradBcf; track g.v) { <text x="460" [attr.y]="g.y + 3" class="axe debut bcf">{{ g.v }}</text> }
+      @for (c of c1.cpn; track c.numero) { <text [attr.x]="c.x" y="214" class="axe">CPN {{ c.numero }}</text><text [attr.x]="c.x" y="225" class="axe petit">{{ c.sa }} SA</text> }
+      <text x="12" y="110" class="axe-titre hu" transform="rotate(-90 12 110)">HU (cm)</text>
+      <text x="492" y="110" class="axe-titre bcf" transform="rotate(90 492 110)">BCF (/min)</text>
+      <polyline [attr.points]="c1.ligneHu" class="trace-hu" />
+      <polyline [attr.points]="c1.ligneBcf" class="trace-bcf" />
+      @for (p of c1.hu; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="point-hu" [class.anormal]="p.anormal"><title>{{ p.libelle }} : HU {{ p.valeur }} cm</title></circle> }
+      @for (p of c1.bcf; track $index) { <rect [attr.x]="p.x - 3.5" [attr.y]="p.y - 3.5" width="7" height="7" class="point-bcf" [class.anormal]="p.anormal"><title>{{ p.libelle }} : BCF {{ p.valeur }}/min</title></rect> }
+    </svg>
+    <figcaption><span class="cle hu"></span> Hauteur utérine (cm, axe gauche) <span class="cle bcf"></span> BCF (/min, axe droit) <span class="cle zone-bcf"></span> BCF normal 110–160 <span class="cle anormal"></span> Anormal</figcaption>
+  </figure>
+
+  @let c2 = courbeSaHu;
+  <figure class="courbe">
+    <figcaption class="titre">Courbe 2 · Hauteur utérine selon les semaines d’aménorrhée</figcaption>
+    <svg viewBox="0 0 500 230" role="img" aria-label="Hauteur utérine selon l’âge gestationnel">
+      <polygon [attr.points]="c2.zone" class="zone" />
+      <polyline [attr.points]="c2.mediane" class="mediane" />
+      @for (g of c2.gradSa; track g.v) { <line [attr.x1]="g.x" [attr.x2]="g.x" y1="20" y2="200" class="grille" /><text [attr.x]="g.x" y="214" class="axe">{{ g.v }}</text> }
+      @for (g of c2.gradHu; track g.v) { <text x="40" [attr.y]="g.y + 3" class="axe fin">{{ g.v }}</text> }
+      <line x1="46" x2="454" [attr.y1]="c2.yMax" [attr.y2]="c2.yMax" class="seuil" />
+      <text x="50" [attr.y]="c2.yMax - 3" class="seuil-txt">Maximum {{ huMax }} cm</text>
+      <line [attr.x1]="c2.xTerme" [attr.x2]="c2.xFin" [attr.y1]="c2.yMinTerme" [attr.y2]="c2.yMinTerme" class="seuil" />
+      <line [attr.x1]="c2.xTerme" [attr.x2]="c2.xTerme" y1="20" y2="200" class="terme-ligne" />
+      <text [attr.x]="c2.xTerme - 3" [attr.y]="c2.yMinTerme + 12" class="seuil-txt fin">&lt; {{ huMinTerme }} cm à terme</text>
+      <text x="250" y="228" class="axe-titre">Semaines d’aménorrhée</text>
+      <text x="12" y="110" class="axe-titre" transform="rotate(-90 12 110)">HU (cm)</text>
+      <polyline [attr.points]="c2.ligne" class="trace-hu" />
+      @for (p of c2.points; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="point-hu" [class.anormal]="p.anormal"><title>{{ p.libelle }} : {{ p.valeur }} cm</title></circle> }
+    </svg>
+    <figcaption><span class="cle zone"></span> Zone attendue (SA − 4 cm ± 3) <span class="cle seuil"></span> Seuils d’alerte (> {{ huMax }} cm ; &lt; {{ huMinTerme }} cm dès 37 SA) <span class="cle anormal"></span> Anormal</figcaption>
+  </figure>
+</div>
+@if (anomaliesCourbes.length) {
+  <ul class="anomalies" aria-label="Valeurs anormales sur les courbes">
+    @for (a of anomaliesCourbes; track $index) { <li><mat-icon aria-hidden="true">warning</mat-icon> {{ a }}</li> }
+  </ul>
+}

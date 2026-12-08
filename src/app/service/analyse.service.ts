@@ -4,6 +4,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResultat } from '../shared/table-pages.component';
 import { Analyse } from '../interfaces/analyse.model';
 import { Patient } from '../interfaces/patient.model';
 
@@ -14,12 +15,11 @@ import { Patient } from '../interfaces/patient.model';
   providedIn: 'root'
 })
 export class AnalyseService {
-  private apiUrl = 'http://localhost:8080/api/laborantin/analyses';
-  private baseUrl1 = 'http://localhost:8080/api/medecin/patients/afficherTous'
+  private apiUrl = '/api/laborantin/analyses';
+  private baseUrl1 = '/api/medecin/patients/afficherTous'
 
-  private apiUrl1 = 'http://localhost:8080/api/medecin/analyses';
+  private apiUrl1 = '/api/medecin/analyses';
 
-  private apiUrl2 = 'http://localhost:8080/api/receptionniste/analyse';
 
  
 
@@ -49,6 +49,11 @@ export class AnalyseService {
     return this.http.post<Analyse>(`${this.apiUrl1}/ajouter`, analyse, { headers: this.getAuthHeaders() });
   }
 
+  /** Une page d'analyses, filtrée côté serveur. */
+  getAnalysesPage(q: string, page: number, taille: number): Observable<PageResultat<Analyse>> {
+    return this.http.get<PageResultat<Analyse>>(`${this.apiUrl1}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
+  }
+
   getAllAnalyses(): Observable<Analyse[]> {
     return this.http.get<Analyse[]>(`${this.apiUrl1}/afficherTous`, { headers: this.getAuthHeaders() });
   }
@@ -76,11 +81,6 @@ export class AnalyseService {
   getTotalAnalyses(): Observable<number> {
     return this.http.get<number>(`${this.apiUrl}/total`, { headers: this.getAuthHeaders() });
   }
-
-    // Nouvelle méthode pour payer une analyse
-    payerAnalyse(analyseId: number): Observable<any> {
-      return this.http.post<any>(`${this.apiUrl2}/payer/${analyseId}`, {}, { headers: this.getAuthHeaders() });
-    }
 
 }
 

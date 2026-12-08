@@ -1,62 +1,43 @@
-.main-container {
-    padding: 20px;
-    max-width: 600px;
-    margin: 0 auto;
-    background-color: #f9f9f9;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    max-height: 80vh; /* Hauteur maximale pour le conteneur */
-    overflow-y: auto; /* Barre de défilement verticale si nécessaire */
-}
-
-.patient-form {
-    display: grid; /* Utilisation de la grille CSS */
-    grid-template-columns: repeat(2, 1fr); /* Deux colonnes */
-    gap: 20px; /* Espace entre les éléments */
-}
-
-h2 {
-    text-align: center;
-    margin-bottom: 20px;
-}
-
-
-
-.form-group {
-    display: flex;
-    flex-direction: column; /* Aligne le label et le champ verticalement */
-}
-
-label {
-    font-weight: bold; /* Met en gras les labels */
-}
-
-input, select {
-    width: 100%; /* Largeur complète */
-    padding: 10px; /* Espacement interne */
-    border: 1px solid #ccc; /* Bordure */
-    border-radius: 4px; /* Coins arrondis */
-}
-
-input[type='file'] {
-    padding: 3px; /* Espacement interne réduit pour le champ de fichier */
-}
-
-.button-container {
-    grid-column: span 2; /* Les boutons s'étendent sur deux colonnes */
-    display: flex;
-    justify-content: space-between; /* Espace entre les boutons */
-}
-
-button {
-    padding: 10px 20px; /* Espacement interne des boutons */
-    background-color: #4CAF50; /* Couleur de fond */
-    color: white; /* Couleur du texte */
-    border: none; /* Pas de bordure */
-    border-radius: 4px; /* Coins arrondis */
-    cursor: pointer; /* Curseur en main sur hover */
-}
-
-button[disabled] {
-    background-color: #ccc; /* Couleur de fond pour le bouton désactivé */
-}
+.patient-dialog { box-sizing: border-box; width: min(720px, 95vw); max-height: 82vh; overflow: auto; padding: 28px; color: #263747; }
+.wizard-header { border-bottom: 1px solid #dce6e6; padding-bottom: 18px; margin-bottom: 22px; }
+.eyebrow { color: #147d7a; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 8px; }
+h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.wizard-header > p:not(.eyebrow) { margin: 0; color: #59707c; }
+.steps { display: flex; gap: 8px; padding: 0; margin: 22px 0 0; list-style: none; }
+.steps li { flex: 1; padding: 10px; border-radius: 8px; background: #f1f5f6; color: #60727a; font-size: .82rem; text-align: center; }
+.steps li.active { background: #dff2ef; color: #075e5a; font-weight: 700; box-shadow: inset 0 0 0 2px #147d7a; }
+.steps li.done { background: #e9f5f2; color: #147d7a; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; min-height: 220px; align-content: start; }
+.form-grid label { display: flex; flex-direction: column; gap: 7px; font-weight: 600; font-size: .9rem; }
+.form-grid > .wide { grid-column: 1 / -1; min-width: 0; }
+.form-grid input, .form-grid select { box-sizing: border-box; width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid #b9c9ce; border-radius: 8px; background: white; font: inherit; }
+.form-grid input:focus, .form-grid select:focus { outline: 2px solid #147d7a; outline-offset: 1px; }
+.form-grid input.ng-invalid.ng-touched, .form-grid select.ng-invalid.ng-touched { border-color: #bd3b40; }
+.form-error { padding: 10px 12px; background: #fff0ef; color: #923137; border-radius: 8px; }
+.required-note { margin: 18px 0; color: #63747b; font-size: .82rem; }
+.wizard-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; border-top: 1px solid #dce6e6; padding-top: 18px; }
+@media (max-width: 540px) { .patient-dialog { width: auto; padding: 18px; } .form-grid { grid-template-columns: 1fr; } .steps li { font-size: .74rem; padding: 8px 4px; } }
+.naissance, .groupe { display: grid; gap: 8px; align-content: start; }
+.libelle { font-weight: 600; font-size: .9rem; }
+.bascule-naissance { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: #eef4f3; }
+.bascule-naissance label, .groupes label { flex-direction: row; justify-content: center; align-items: center; gap: 0; min-height: 34px;
+  border-radius: 8px; font-size: .82rem; color: #4b6264; cursor: pointer; transition: background .12s, color .12s; }
+.bascule-naissance input, .groupes input { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; pointer-events: none; }
+.bascule-naissance label.actif { background: #fff; color: #075e5a; box-shadow: 0 1px 4px #0f2b2a1f; }
+.bascule-naissance label:has(input:focus-visible), .groupes label:has(input:focus-visible) { outline: 2px solid #147d7a; }
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.avec-apercu { position: relative; display: block; }
+.apercu { position: absolute; right: 38px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border-radius: 99px;
+  background: #dff2ef; color: #075e5a; font-style: normal; font-size: .76rem; font-weight: 700; pointer-events: none; }
+.urgence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 14px; border: 1px solid #f3c9cf;
+  border-radius: 12px; background: linear-gradient(135deg, #fff6f7, #fff 60%); }
+.urgence legend { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-weight: 700; font-size: .88rem; color: #7d1626; }
+.urgence .pastille { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #b42335; color: #fff; font-size: .75rem; }
+.groupes { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+.groupes label { position: relative; border: 1px solid #d3e0dd; background: #fff; font-weight: 700; }
+.groupes label.actif { border-color: #b42335; background: #fde9ec; color: #8f1d2c; }
+.groupes label:first-child.actif { border-color: #147d7a; background: #dff2ef; color: #075e5a; }
+@media (max-width: 540px) { .urgence { grid-template-columns: 1fr; } .groupes { grid-template-columns: repeat(3, 1fr); } }
+.form-grid > label, .urgence > label { display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: start; column-gap: 4px; row-gap: 7px; }
+:is(.form-grid, .urgence) > label > :is(input, select, span.avec-apercu) { grid-column: 1 / -1; }
+.urgence > label span[aria-hidden], .form-grid > label > span[aria-hidden] { color: #b42335; }

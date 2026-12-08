@@ -1,0 +1,190 @@
+<main class="ui-page reeducation">
+  <header class="ui-heading">
+    <div><h1>Rééducation et kinésithérapie</h1><p>Planning des séances, programmes des patients et encaissements du centre.</p></div>
+    @if (peutCreer) {
+      <button class="ui-button primary" type="button" (click)="ouvrir()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau programme</button>
+    }
+    <app-guide cle="reeducation" />
+  </header>
+
+  @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  @if (!tableau) {
+    @if (!erreur) {
+      <div class="ui-squelette" aria-hidden="true"><div class="sq-grille"><div></div><div></div><div></div><div></div></div><div style="height: 16rem"></div></div>
+    }
+  } @else {
+    @let i = tableau.indicateurs;
+    <section class="indicateurs" aria-label="Chiffres du centre">
+      <div class="ind jour"><span>Séances aujourd’hui</span><strong>{{ i.seancesDuJour }}</strong>
+        <small>{{ i.realiseesDuJour }} faite(s) · {{ i.absentsDuJour }} absent(s)</small></div>
+      <div class="ind programmes"><span>Programmes en cours</span><strong>{{ i.programmesEnCours }}</strong>
+        <small>{{ tableau.aSuivre.length }} à surveiller</small></div>
+      <div class="ind mois"><span>Séances faites ce mois</span><strong>{{ i.realiseesDuMois }}</strong>
+        <small>{{ i.tauxPresence === null ? 'Présence : pas encore de données' : 'Présence ' + i.tauxPresence + ' %' }}</small></div>
+      <div class="ind caisse"><span>Encaissé ce mois</span><strong>{{ fcfa(i.encaisseDuMois) }}</strong>
+        <small [class.alerte]="i.resteAPayer > 0">{{ i.resteAPayer > 0 ? 'Reste dû : ' + fcfa(i.resteAPayer) : 'Aucun impayé' }}</small></div>
+    </section>
+
+    <nav class="ui-onglets onglets" aria-label="Vues du centre">
+      <button type="button" [class.actif]="onglet === 'planning'" [attr.aria-pressed]="onglet === 'planning'" (click)="changerOnglet('planning')">
+        <mat-icon aria-hidden="true">event_note</mat-icon> Planning</button>
+      <button type="button" [class.actif]="onglet === 'programmes'" [attr.aria-pressed]="onglet === 'programmes'" (click)="changerOnglet('programmes')">
+        <mat-icon aria-hidden="true">assignment</mat-icon> Programmes <em>{{ i.programmesEnCours }}</em></button>
+      <button type="button" [class.actif]="onglet === 'suivi'" [attr.aria-pressed]="onglet === 'suivi'" (click)="changerOnglet('suivi')">
+        <mat-icon aria-hidden="true">notification_important</mat-icon> À surveiller <em>{{ tableau.aSuivre.length }}</em></button>
+    </nav>
+
+    <!-- ================================================= Planning -->
+    @if (onglet === 'planning') {
+      <div class="outils">
+        <div class="navigation-jour">
+          <button class="ui-button icone" type="button" (click)="decaler(-1)" aria-label="Jour précédent"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
+          <input type="date" [(ngModel)]="jour" (change)="chargerPlanning()" aria-label="Jour affiché">
+          <button class="ui-button icone" type="button" (click)="decaler(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+          @if (!estAujourdhui) { <button class="ui-button" type="button" (click)="revenirAujourdhui()">Aujourd’hui</button> }
+        </div>
+        <label class="ui-field filtre-kine">
+          <select [(ngModel)]="therapeute" (change)="chargerPlanning()" aria-label="Kinésithérapeute">
+            <option [ngValue]="null">Tous les thérapeutes</option>
+            @for (t of therapeutes; track t.id) { <option [ngValue]="t.id">{{ t.nom }}</option> }
+          </select></label>
+        @if (estAujourdhui && tableau.charges.length) {
+          <div class="charges" aria-label="Séances par thérapeute aujourd’hui">
+            @for (c of tableau.charges; track c.therapeute) {
+              <span><strong>{{ c.therapeute }}</strong> {{ c.realisees }}/{{ c.seances }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      @if (chargementPlanning) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 10rem"></div></div>
+      } @else if (!planning.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">event_available</mat-icon>
+          <h3>Aucune séance {{ estAujourdhui ? 'aujourd’hui' : 'ce jour-là' }}</h3>
+          <p>Ouvrez un programme puis planifiez ses séances : elles s’affichent ici, heure par heure.</p></div>
+      } @else {
+        @if (estAujourdhui && aFaire) {
+          <p class="ui-info"><mat-icon aria-hidden="true">touch_app</mat-icon>
+            <span>À la fin de chaque séance, cliquez sur <strong>Faite</strong> pour noter les techniques et la douleur, ou sur <strong>Absent</strong>.</span></p>
+        }
+        <ol class="planning">
+          @for (s of planning; track s.id) {
+            <li [attr.data-statut]="s.statut" [class.maintenant]="enCoursMaintenant(s)" [class.en-retard]="passee(s)">
+              <span class="heure"><strong>{{ s.debut.slice(11, 16) }}</strong><small>{{ s.dureeMinutes }} min</small></span>
+              <a class="patient" [routerLink]="['/reeducation/programmes', s.programmeId]">
+                <strong>{{ s.patient.nom }}</strong>
+                <small>{{ s.indication }}</small>
+                <small>{{ specialites[s.specialite] }}@if (s.numero) { · séance {{ s.numero }}/{{ s.prevues }} }@if (s.therapeuteNom) { · {{ s.therapeuteNom }} }</small>
+              </a>
+              <span class="etat">
+                @if (passee(s)) { <span class="ui-tag warning">À renseigner</span> }
+                @else if (enCoursMaintenant(s)) { <span class="ui-tag">En cours</span> }
+                @else { <span class="ui-tag" [class.neutral]="s.statut === 'PLANIFIEE'" [class.danger]="s.statut === 'ABSENT'"
+                  [class.warning]="s.statut === 'ANNULEE'">{{ statutsSeance[s.statut] }}</span> }
+              </span>
+              <span class="actions">
+                @if (s.statut === 'PLANIFIEE' && peutCreer && s.statutProgramme === 'EN_COURS' && s.debut.slice(0, 10) <= tableau.jour) {
+                  <button class="ui-button primary" type="button" (click)="realiser(s)"><mat-icon aria-hidden="true">check</mat-icon> Faite</button>
+                  <button class="ui-button" type="button" (click)="absent(s)" [disabled]="action === s.id">Absent</button>
+                } @else {
+                  <a class="ui-button" [routerLink]="['/reeducation/programmes', s.programmeId]">Ouvrir</a>
+                }
+              </span>
+            </li>
+          }
+        </ol>
+      }
+    }
+
+    <!-- ================================================= Programmes -->
+    @if (onglet === 'programmes') {
+      <div class="outils">
+        <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
+          <input type="search" [(ngModel)]="recherche" (ngModelChange)="chercher()" placeholder="Patient, nº de dossier, téléphone, motif…"
+            aria-label="Rechercher un programme"></label>
+        <div class="ui-choix-groupe" role="radiogroup" aria-label="Filtrer par état">
+          <label class="ui-choix"><input type="radio" name="statut" [value]="null" [(ngModel)]="statut" (ngModelChange)="allerPage(0)"> Tous</label>
+          @for (s of listeStatuts; track s[0]) {
+            <label class="ui-choix"><input type="radio" name="statut" [value]="s[0]" [(ngModel)]="statut" (ngModelChange)="allerPage(0)"> {{ s[1] }}</label>
+          }
+        </div>
+      </div>
+
+      @if (!liste) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 12rem"></div></div>
+      } @else if (!liste.contenu.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">assignment</mat-icon><h3>Aucun programme</h3>
+          <p>{{ recherche ? 'Aucun programme ne correspond à la recherche.' : 'Créez le premier programme avec « Nouveau programme ».' }}</p></div>
+      } @else {
+        <div class="programmes">
+          @for (r of liste.contenu; track r.id) {
+            <a class="programme" [routerLink]="['/reeducation/programmes', r.id]" [attr.data-niveau]="pire(r)">
+              <header>
+                <span class="avatar" aria-hidden="true">{{ r.patient.nom.slice(0, 1) }}</span>
+                <span class="identite"><strong>{{ r.patient.nom }}</strong>
+                  <small>{{ r.patient.numeroDossier ?? 'Sans nº' }}@if (r.patient.age !== null) { · {{ r.patient.age }} ans }</small></span>
+                <span class="ui-tag" [class.neutral]="r.statut !== 'EN_COURS'" [class.warning]="r.statut === 'SUSPENDU'">{{ statutsProgramme[r.statut] }}</span>
+              </header>
+              <p class="motif">{{ r.indication }}<small>{{ specialites[r.specialite] }}@if (r.therapeuteNom) { · {{ r.therapeuteNom }} }</small></p>
+              <div class="barre" role="img" [attr.aria-label]="r.compteurs.realisees + ' séances faites sur ' + r.compteurs.prevues">
+                <span [style.width.%]="progression(r)"></span></div>
+              <dl>
+                <div><dt>Séances</dt><dd>{{ r.compteurs.realisees }} / {{ r.compteurs.prevues }}</dd></div>
+                <div><dt>Douleur</dt><dd>
+                  @if (r.douleurInitiale !== null) { {{ r.douleurInitiale }} → {{ r.douleurActuelle ?? '?' }}<small>/10</small> } @else { — }</dd></div>
+                <div><dt>Prochaine</dt><dd>{{ r.prochaineSeance ? (r.prochaineSeance | date:'EEE d MMM, HH:mm':'':'fr') : '—' }}</dd></div>
+              </dl>
+              @if (r.reste > 0) { <p class="du">Reste à payer : <strong>{{ fcfa(r.reste) }}</strong></p> }
+            </a>
+          }
+        </div>
+        @if (liste.pages > 1) {
+          <nav class="pages" aria-label="Pages">
+            <button class="ui-button" type="button" [disabled]="page === 0" (click)="allerPage(page - 1)">Précédente</button>
+            <span>Page {{ page + 1 }} sur {{ liste.pages }} · {{ liste.total }} programme(s)</span>
+            <button class="ui-button" type="button" [disabled]="page + 1 >= liste.pages" (click)="allerPage(page + 1)">Suivante</button>
+          </nav>
+        }
+      }
+    }
+
+    <!-- ================================================= À surveiller -->
+    @if (onglet === 'suivi') {
+      @if (!tableau.aSuivre.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">verified</mat-icon><h3>Rien à signaler</h3>
+          <p>Absences répétées, douleur qui ne baisse pas, fin de prescription et impayés s’afficheront ici.</p></div>
+      } @else {
+        <div class="ui-panel tableau">
+          <table>
+            <thead><tr><th>Patient</th><th>Programme</th><th>Séances</th><th>Points d’attention</th></tr></thead>
+            <tbody>
+              @for (r of tableau.aSuivre; track r.id) {
+                <tr class="cliquable" [routerLink]="['/reeducation/programmes', r.id]">
+                  <td><a [routerLink]="['/reeducation/programmes', r.id]">{{ r.patient.nom }}</a><small>{{ r.patient.telephone ?? r.patient.numeroDossier }}</small></td>
+                  <td>{{ r.indication }}<small>{{ r.therapeuteNom ?? 'Sans référent' }}</small></td>
+                  <td class="sans-coupure">{{ r.compteurs.realisees }} / {{ r.compteurs.prevues }}</td>
+                  <td>@for (a of r.alertes; track $index) { @if (a.niveau !== 'INFO') { <span class="puce" [attr.data-niveau]="a.niveau">{{ a.message }}</span> } }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</main>
+
+<app-modale [ouverte]="ouverture" titre="Nouveau programme de rééducation" icone="accessible_forward" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-programme" class="formulaire" (ngSubmit)="enregistrer()">
+    <app-choix-patient [patient]="patient" libelle="Patient" (patientChange)="patient = $event" />
+    <app-formulaire-programme [fiche]="fiche" [therapeutes]="therapeutes" />
+    @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-programme" [disabled]="occupe || !ficheValide">
+      {{ occupe ? 'Ouverture…' : 'Ouvrir le programme' }}</button>
+  </ng-container>
+</app-modale>

@@ -1,76 +1,113 @@
-<div class="main-container">
-    <h2>{{ isEditMode ? 'Modifier Patient' : 'Ajouter Patient' }}</h2>
-    <form [formGroup]="patientForm" (ngSubmit)="onSubmit()" class="patient-form">
-        <div class="form-group">
-            <label for="nom">Nom:</label>
-            <input id="nom" formControlName="nom" type="text" required />
-        </div>
+<div class="patient-dialog">
+  <header class="wizard-header">
+    <p class="eyebrow">Dossier patient · Étape {{ etape + 1 }} sur 3</p>
+    <h2>{{ isEditMode ? 'Modifier le patient' : 'Nouveau patient' }}</h2>
+    <p>{{ isEditMode && data?.numeroDossier ? 'Dossier nº ' + data.numeroDossier + '. ' : '' }}Identité, personne à prévenir, puis accès au portail patient.</p>
+    <ol class="steps" aria-label="Progression du formulaire">
+      <li [class.active]="etape === 0" [class.done]="etape > 0">1. Identité</li>
+      <li [class.active]="etape === 1" [class.done]="etape > 1">2. Contact et urgence</li>
+      <li [class.active]="etape === 2">3. Accès et compléments</li>
+    </ol>
+  </header>
 
-        <div class="form-group">
-            <label for="prenom">Prénom:</label>
-            <input id="prenom" formControlName="prenom" type="text" required />
+  <form [formGroup]="patientForm" (ngSubmit)="onSubmit()" class="patient-form">
+    <p *ngIf="erreur" class="form-error" role="alert">{{ erreur }}</p>
+    <section *ngIf="etape === 0" class="form-grid" aria-label="Identité du patient">
+      <label>Nom <span aria-hidden="true">*</span>
+        <input formControlName="nom" autocomplete="family-name" maxlength="100" required>
+      </label>
+      <label>Prénom <span aria-hidden="true">*</span>
+        <input formControlName="prenom" autocomplete="given-name" maxlength="100" required>
+      </label>
+      <label>Sexe <span aria-hidden="true">*</span>
+        <select formControlName="sexe" required>
+          <option value="">Sélectionner</option><option value="Homme">Homme</option>
+          <option value="Femme">Femme</option><option value="AUCUN">Non renseigné</option>
+        </select>
+      </label>
+      <div class="naissance">
+        <span class="libelle">Naissance <span aria-hidden="true">*</span></span>
+        <div class="bascule-naissance" role="radiogroup" aria-label="Date de naissance connue ou non">
+          <label [class.actif]="!dateEstimee"><input type="radio" formControlName="dateNaissanceEstimee" [value]="false"> Date connue</label>
+          <label [class.actif]="dateEstimee"><input type="radio" formControlName="dateNaissanceEstimee" [value]="true"> Âge approximatif</label>
         </div>
+        <label *ngIf="!dateEstimee" class="sans-titre">
+          <span class="cache">Date de naissance</span>
+          <span class="avec-apercu">
+            <input formControlName="dateNaissance" type="date" [max]="aujourdhui" required>
+            <em *ngIf="apercuAge" class="apercu">{{ apercuAge }}</em>
+          </span>
+        </label>
+        <label *ngIf="dateEstimee" class="sans-titre">
+          <span class="cache">Âge approximatif en années</span>
+          <span class="avec-apercu">
+            <input formControlName="age" type="number" min="0" max="130" inputmode="numeric" placeholder="Âge en années" required>
+            <em class="apercu">ans, environ</em>
+          </span>
+        </label>
+      </div>
+    </section>
 
-        <div class="form-group">
-            <label for="username">Username:</label>
-            <input id="username" formControlName="username" type="text" required />
-        </div>
+    <section *ngIf="etape === 1" class="form-grid" aria-label="Coordonnées du patient">
+      <label>Téléphone <span aria-hidden="true">*</span>
+        <input formControlName="phone" type="tel" autocomplete="tel" maxlength="30" required>
+      </label>
+      <label>Email <span aria-hidden="true">*</span>
+        <input formControlName="email" type="email" autocomplete="email" maxlength="150" required>
+      </label>
+      <label class="wide">Adresse <span aria-hidden="true">*</span>
+        <input formControlName="adresse" autocomplete="street-address" maxlength="255" required>
+      </label>
+      <label class="wide">Profession (facultatif)
+        <input formControlName="profession" maxlength="120" placeholder="Ex. : commerçante, élève, cultivateur…">
+      </label>
+      <fieldset class="wide urgence">
+        <legend><span class="pastille" aria-hidden="true">!</span> Personne à prévenir en cas d’urgence</legend>
+        <label>Nom complet<input formControlName="contactUrgenceNom" maxlength="120"></label>
+        <label>Téléphone<input formControlName="contactUrgenceTelephone" type="tel" maxlength="30"></label>
+        <label>Lien avec le patient
+          <input formControlName="contactUrgenceLien" maxlength="60" list="liens-urgence" placeholder="Mère, époux…">
+          <datalist id="liens-urgence"><option value="Mère"><option value="Père"><option value="Époux"><option value="Épouse">
+            <option value="Frère"><option value="Sœur"><option value="Enfant"><option value="Tuteur"></datalist>
+        </label>
+      </fieldset>
+    </section>
 
-        <div class="form-group">
-            <label for="motDePasse">Mot de passe:</label>
-            <input id="motDePasse" formControlName="motDePasse" type="password" required />
+    <section *ngIf="etape === 2" class="form-grid" aria-label="Accès et informations complémentaires">
+      <label>Identifiant du portail <span aria-hidden="true">*</span>
+        <input formControlName="username" autocomplete="username" maxlength="100" required>
+      </label>
+      <label *ngIf="!isEditMode || auth.isUserAdmin()">
+        {{ isEditMode ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe du portail *' }}
+        <input formControlName="motDePasse" type="password" autocomplete="new-password" minlength="7" [required]="!isEditMode">
+      </label>
+      <div class="wide groupe">
+        <span class="libelle">Groupe sanguin (facultatif)</span>
+        <div class="groupes" role="radiogroup" aria-label="Groupe sanguin">
+          <label [class.actif]="!patientForm.get('groupeSanguin')?.value"><input type="radio" formControlName="groupeSanguin" value=""> Inconnu</label>
+          <label *ngFor="let g of groupesSanguins" [class.actif]="patientForm.get('groupeSanguin')?.value === g">
+            <input type="radio" formControlName="groupeSanguin" [value]="g"> {{ g }}</label>
         </div>
+      </div>
+      <label>Poids (facultatif)
+        <input formControlName="poids" maxlength="30" placeholder="Ex. : 65 kg">
+      </label>
+      <label>Ethnie (facultatif)
+        <input formControlName="ethenie" maxlength="100">
+      </label>
+      <label class="wide">Photo du patient (facultative)
+        <input type="file" accept="image/png,image/jpeg" (change)="onFileSelected($event)">
+      </label>
+    </section>
 
-        <div class="form-group">
-            <label for="email">Email:</label>
-            <input id="email" formControlName="email" type="email" required />
-        </div>
-
-        <div class="form-group">
-            <label for="phone">Téléphone:</label>
-            <input id="phone" formControlName="phone" type="text" required />
-        </div>
-
-        <div class="form-group">
-            <label for="sexe">Sexe:</label>
-            <select id="sexe" formControlName="sexe" required>
-                <option value="">Sélectionner</option>
-                <option value="Homme">Homme</option>
-                <option value="Femme">Femme</option>
-                <option value="AUCUN">AUCUN</option>
-            </select>
-        </div>
-
-        <div class="form-group">
-            <label for="adresse">Adresse:</label>
-            <input id="adresse" formControlName="adresse" type="text" required />
-        </div>
-
-        <div class="form-group">
-            <label for="age">Âge:</label>
-            <input id="age" formControlName="age" type="number" required />
-        </div>
-
-        <div class="form-group">
-            <label for="poids">Poids:</label>
-            <input id="poids" formControlName="poids" type="text" required />
-        </div>
-
-        <div class="form-group">
-            <label for="ethnie">Ethnie:</label>
-            <input id="ethnie" formControlName="ethnie" type="text" required />
-        </div>
-
-        <div class="form-group">
-            <label for="photos">Photo:</label>
-            <input id="photos" type="file" (change)="onFileSelected($event)" />
-        </div>
-
-        <div class="button-container">
-            <button type="submit" [disabled]="patientForm.invalid">
-                {{ isEditMode ? 'Modifier Patient' : 'Ajouter Patient' }}
-            </button>
-            <button type="button" (click)="onCancel()">Annuler</button>
-        </div>
-    </form>
+    <p class="required-note">* Champs requis</p>
+    <footer class="wizard-actions">
+      <button type="button" class="ui-button" (click)="onCancel()" [disabled]="envoi">Annuler</button>
+      <button *ngIf="etape > 0" type="button" class="ui-button" (click)="precedent()" [disabled]="envoi">Précédent</button>
+      <button *ngIf="etape < 2" type="button" class="ui-button primary" (click)="suivant()">Suivant</button>
+      <button *ngIf="etape === 2" type="submit" class="ui-button primary" [disabled]="envoi">
+        {{ envoi ? 'Enregistrement…' : isEditMode ? 'Enregistrer les modifications' : 'Créer le patient' }}
+      </button>
+    </footer>
+  </form>
 </div>

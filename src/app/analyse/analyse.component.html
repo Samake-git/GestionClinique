@@ -1,90 +1,90 @@
-<div class="main-container">
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Analyses</h1><p>Enregistrez les analyses réalisées. L’encaissement se fait à la caisse, sur la facture de la visite.</p></div>
+    @if (peutCreer) {
+      <button class="ui-button primary" type="button" (click)="ouvrir(null)">
+        <mat-icon aria-hidden="true">add</mat-icon> Nouvelle analyse</button>
+    }
+    <app-guide cle="analyse" />
+      </header>
 
-  <h2 *ngIf="isMedecin()">Ajouter Analyse</h2>
+  <section class="ui-panel" aria-label="Liste des analyses">
+    <div class="ui-toolbar">
+      <label class="ui-field">Rechercher une analyse
+        <input class="ui-input" type="search" #filtre (input)="liste.filtrer(filtre.value)" placeholder="Patient, type, appareil ou nº">
+      </label>
+    </div>
+    @if (liste.premierChargement) { <p role="status">Chargement des analyses…</p> }
+    @if (liste.erreur) {
+      <p class="ui-alerte" role="alert">Impossible de charger les analyses.
+        <button class="ui-button" type="button" (click)="liste.charger()">Réessayer</button></p>
+    }
+    @if (!liste.premierChargement) {
+      <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
+        [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
+        label="Analyses"
+        [emptyLabel]="liste.recherche ? 'Aucune analyse ne correspond à « ' + liste.recherche + ' ».' : 'Aucune analyse enregistrée.'">
+        <table>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Analyse</th><th scope="col">Date</th>
+            <th scope="col">Paiement</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (a of pagination.rows; track a.id) {
+              <tr>
+                <td><span class="table-person">{{ a.patient.prenom }} {{ a.patient.nom }}</span>
+                  <span class="table-secondary">Analyse nº {{ a.id }}</span></td>
+                <td>{{ a.typeAnalyse.nom }}
+                  <span class="table-secondary">{{ a.categorieAnalyse && a.categorieAnalyse.nom ? a.categorieAnalyse.nom + ' · ' : '' }}{{ a.appareilUtilise }}</span></td>
+                <td>{{ a.dateAnalyse ? (a.dateAnalyse | date:'dd/MM/yyyy') : '—' }}</td>
+                <td>
+                  @if (a.estPaye) { <span class="ui-tag">Payée</span> }
+                  @else { <span class="ui-tag warning">{{ a.typeAnalyse.prix | number:'1.0-0' }} FCFA à payer</span> }
+                </td>
+                <td><div class="table-actions">
+                  @if (authService.hasPermission('CAISSE.READ') && a.estPaye) {
+                    <button class="ui-button ui-icone" type="button" title="Imprimer le reçu" (click)="imprimerRecu(a)"
+                            [attr.aria-label]="'Imprimer le reçu de l’analyse nº ' + a.id"><mat-icon aria-hidden="true">print</mat-icon></button>
+                  }
+                  @if (peutModifier) {
+                    <button class="ui-button ui-icone" type="button" title="Modifier" (click)="ouvrir(a)"
+                            [attr.aria-label]="'Modifier l’analyse nº ' + a.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                  }
+                  @if (authService.hasPermission('LABORATOIRE.DELETE')) {
+                    <button class="ui-button ui-icone danger" type="button" title="Supprimer" (click)="supprimer(a)" [disabled]="!!suppression"
+                            [attr.aria-label]="'Supprimer l’analyse nº ' + a.id"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                  }
+                </div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-pages>
+    }
+  </section>
+</main>
 
-  <div *ngIf="isMedecin()" class="form-container">
-    <form [formGroup]="analyseForm" (ngSubmit)="onSubmit()">
-      <mat-form-field>
-        <mat-label>Appareil Utilisé</mat-label>
-        <input matInput formControlName="appareilUtilise" placeholder="Appareil" />
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Type d'Analyse</mat-label>
-        <mat-select formControlName="typeAnalyse">
-          <mat-option *ngFor="let typeAnalyse of typeAnalyses" [value]="typeAnalyse">
-            {{ typeAnalyse.nom }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Patient</mat-label>
-        <mat-select formControlName="patient">
-          <mat-option *ngFor="let patient of patients" [value]="patient">
-            {{ patient.nom }} {{ patient.prenom }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Catégorie</mat-label>
-        <mat-select formControlName="categorieAnalyse">
-          <mat-option *ngFor="let categorie of categoriesAnalyse" [value]="categorie">
-            {{ categorie.nom }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <button mat-raised-button color="primary" type="submit" *ngIf="!selectedAnalyse">Ajouter</button>
-      <button mat-raised-button color="primary" (click)="onSubmit()" *ngIf="selectedAnalyse">Modifier</button>
-    </form>
-  </div>
-
-  <h2>Liste des Analyses</h2>
-
-  <div class="table-container">
-    <table mat-table [dataSource]="analyses" class="mat-elevation-z8">
-      <ng-container matColumnDef="appareil">
-        <th mat-header-cell *matHeaderCellDef>Appareil</th>
-        <td mat-cell *matCellDef="let analyse">{{ analyse.appareilUtilise }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="date">
-        <th mat-header-cell *matHeaderCellDef>Date</th>
-        <td mat-cell *matCellDef="let analyse">{{ analyse.dateAnalyse | date }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="typeAnalyse">
-        <th mat-header-cell *matHeaderCellDef>Type d'Analyse</th>
-        <td mat-cell *matCellDef="let analyse">{{ analyse.typeAnalyse.nom }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="patient">
-        <th mat-header-cell *matHeaderCellDef>Patient</th>
-        <td mat-cell *matCellDef="let analyse">{{ analyse.patient.nom }} {{ analyse.patient.prenom }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="action">
-        <th mat-header-cell *matHeaderCellDef>Action</th>
-        <td mat-cell *matCellDef="let analyse">
-          <button mat-icon-button color="primary" (click)="editAnalyse(analyse)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="deleteAnalyse(analyse.id)">
-            <mat-icon>delete</mat-icon>
-          </button>
-          <button mat-icon-button color="accent" (click)="payementAnalyse(analyse.id)">
-            <mat-icon>payment</mat-icon>
-          </button>
-          <button mat-icon-button color="accent" (click)="imprimerRecu(analyse)">
-            <mat-icon>print</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="['appareil', 'date', 'typeAnalyse', 'patient', 'action']"></tr>
-      <tr mat-row *matRowDef="let row; columns: ['appareil', 'date', 'typeAnalyse', 'patient', 'action'];"></tr>
-    </table>
-  </div>
-</div>
+<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier l’analyse nº ' + selection.id : 'Nouvelle analyse'"
+  icone="science" largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
+  <form id="form-analyse" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+    <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection" (patientChange)="patient = $event" />
+    <label class="ui-field">Type d’analyse
+      <select formControlName="typeAnalyseId" (change)="categorieDuType()">
+        <option [ngValue]="0" disabled>Choisir</option>
+        @for (t of typeAnalyses; track t.id) { <option [ngValue]="t.id">{{ t.nom }} · {{ t.prix | number:'1.0-0' }} FCFA</option> }
+      </select>
+    </label>
+    <label class="ui-field">Catégorie <small class="muted">(remplie selon l’examen)</small>
+      <select formControlName="categorieId">
+        <option [ngValue]="0">Aucune</option>
+        @for (c of categoriesAnalyse; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+      </select>
+    </label>
+    <label class="ui-field large">Appareil utilisé
+      <input formControlName="appareilUtilise" maxlength="120" placeholder="Ex. Automate d’hématologie"></label>
+  </form>
+  @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-analyse" [disabled]="enregistrement">
+      {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Enregistrer l’analyse' }}</button>
+  </ng-container>
+</app-modale>

@@ -1,26 +1,59 @@
-<div class="login-wrapper">
-  <div class="login-container">
-    <div class="login-left">
-      <img class="logo" src="assets/logo.svg" alt="KENEYASO Logo" />
-    </div>
-    <div class="login-right">
-      <h2>Bienvenue sur KENEYASO</h2>
-      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
-        <div class="form-group">
-          <label for="email">Email</label>
-          <input formControlName="email" class="form-control borderall" id="email" placeholder="Email" required />
-        </div>
-        <div class="form-group">
-          <label for="password">Mot de passe</label>
-          <input formControlName="password" type="password" class="form-control" id="password" placeholder="Mot de passe" required />
-        </div>
-        <div class="form-group remember-me">
-          <input type="checkbox" id="remember" />
-          <label for="remember">Se souvenir de Moi</label>
-        </div>
-        <button type="submit" class="btn-login" [disabled]="loginForm.invalid">Connexion</button>
-        <div *ngIf="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+<div class="acces">
+  <app-vitrine />
+
+  <main class="volet">
+    <section class="carte-acces" aria-labelledby="titre-connexion">
+      <header>
+        <h1 id="titre-connexion">Connexion</h1>
+        <p>{{ plateforme ? 'Espace réservé à l’équipe Keneyaso.' : 'Accédez à l’espace de votre établissement.' }}</p>
+      </header>
+
+      <fieldset class="bascule" [disabled]="isSubmitting">
+        <legend>Type d’espace</legend>
+        <label [class.actif]="!plateforme">
+          <input type="radio" name="espace" [checked]="!plateforme" (change)="plateforme = false">
+          <mat-icon aria-hidden="true">local_hospital</mat-icon>Établissement
+        </label>
+        <label [class.actif]="plateforme">
+          <input type="radio" name="espace" [checked]="plateforme" (change)="plateforme = true">
+          <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>Plateforme
+        </label>
+      </fieldset>
+      <p class="aide-espace">{{ plateforme ? 'Structures, modules, tarifs et abonnements.' : 'Patients, personnel et paramètres de votre structure.' }}</p>
+
+      <form class="formulaire" [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+        <label class="champ" for="email">Adresse e-mail
+          <span class="saisie">
+            <mat-icon aria-hidden="true">mail</mat-icon>
+            <input formControlName="email" id="email" type="email" autocomplete="username" placeholder="nom@etablissement.ml" required />
+          </span>
+        </label>
+        <label class="champ" for="password">Mot de passe
+          <span class="saisie">
+            <mat-icon aria-hidden="true">lock</mat-icon>
+            <input formControlName="password" id="password" [type]="voirMotDePasse ? 'text' : 'password'" autocomplete="current-password" required />
+            <button type="button" class="voir" (click)="voirMotDePasse = !voirMotDePasse"
+              [attr.aria-label]="voirMotDePasse ? 'Masquer le mot de passe' : 'Afficher le mot de passe'" [attr.aria-pressed]="voirMotDePasse">
+              <mat-icon aria-hidden="true">{{ voirMotDePasse ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </span>
+        </label>
+        @if (errorMessage) {
+          <p class="message erreur" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ errorMessage }}</p>
+        }
+        <button type="submit" class="bouton-principal" [disabled]="loginForm.invalid || isSubmitting">
+          {{ isSubmitting ? 'Connexion…' : 'Se connecter' }}
+          @if (!isSubmitting) { <mat-icon aria-hidden="true">arrow_forward</mat-icon> }
+        </button>
       </form>
-    </div>
-  </div>
+
+      @if (!plateforme) {
+        <div class="separateur">Nouvel établissement ?</div>
+        <a class="bouton-secondaire" routerLink="/inscription">
+          <mat-icon aria-hidden="true">add_business</mat-icon>Créer l’espace de mon établissement
+        </a>
+        <p class="mention">Gratuit à la création : vous choisissez ensuite les modules dont vous avez besoin.</p>
+      }
+    </section>
+  </main>
 </div>

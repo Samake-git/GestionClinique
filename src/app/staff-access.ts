@@ -1,0 +1,73 @@
+import { Component, inject } from '@angular/core';
+import { CanActivateFn, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { Permission } from './interfaces/permission.model';
+import { AuthService } from './service/auth.service';
+
+type StaffAccess = readonly Permission[] | 'ADMIN' | 'PLATEFORME';
+
+export const staffNavigation = [
+  {path: 'plateforme', label: 'Structures et abonnements', icon: 'domain', access: 'PLATEFORME'},
+  {path: 'plateforme/facturation', label: 'Facturation des abonnements', icon: 'receipt_long', access: 'PLATEFORME'},
+  {path: 'abonnement', label: 'Mon abonnement', icon: 'workspace_premium', access: 'ADMIN'},
+  {path: 'structure', label: 'Paramètres de la structure', icon: 'business', access: 'ADMIN'},
+  {path: 'dashboard', label: 'Tableau de bord', icon: 'dashboard', access: []},
+  {path: 'tickets', label: 'Accueil et tickets', icon: 'assignment', access: ['ACCUEIL.READ']},
+  {path: 'caisse', label: 'Facturation et caisse', icon: 'point_of_sale', access: ['CAISSE.READ']},
+  {path: 'patient', label: 'Patients', icon: 'people', access: ['PATIENTS.READ']},
+  {path: 'consultation', label: 'Consultations', icon: 'assignment_ind', access: ['CONSULTATIONS.READ']},
+  {path: 'prescription', label: 'Prescriptions', icon: 'local_hospital', access: ['PRESCRIPTIONS.READ']},
+  {path: 'analyse', label: 'Analyses', icon: 'science', access: ['LABORATOIRE.READ']},
+  {path: 'laboratoire', label: 'Demandes du laboratoire', icon: 'biotech', access: ['LABORATOIRE.READ']},
+  {path: 'pharmacie', label: 'Pharmacie et stock', icon: 'medication', access: ['PHARMACIE.READ']},
+  {path: 'hospitalisation', label: 'Hospitalisation et lits', icon: 'bed', access: ['HOSPITALISATION.READ']},
+  {path: 'soins', label: 'Soins infirmiers', icon: 'vaccines', access: ['SOINS.READ']},
+  {path: 'maternite', label: 'Maternité', icon: 'pregnant_woman', access: ['MATERNITE.READ']},
+  {path: 'reeducation', label: 'Rééducation et kinésithérapie', icon: 'accessible_forward', access: ['REEDUCATION.READ']},
+  {path: 'assurances', label: 'Assurances et tiers payant', icon: 'verified_user', access: ['ASSURANCES.READ']},
+  {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: ['LABORATOIRE.READ']},
+  {path: 'emplois', label: 'Rendez-vous et planning', icon: 'calendar_today', access: ['RENDEZ_VOUS.READ']},
+  {path: 'motifconsultation', label: 'Motifs de consultation', icon: 'assignment', access: ['ACCUEIL.READ']},
+  {path: 'categorie', label: 'Catégories d’analyse', icon: 'category', access: ['LABORATOIRE.READ']},
+  {path: 'typeAnalyse', label: 'Types d’analyse', icon: 'local_laundry_service', access: ['LABORATOIRE.READ']},
+  {path: 'departement', label: 'Départements', icon: 'account_balance', access: 'ADMIN'},
+  {path: 'utilisateurs', label: 'Comptes du personnel', icon: 'supervisor_account', access: 'ADMIN'},
+  {path: 'droits-acces', label: 'Droits d’accès', icon: 'admin_panel_settings', access: 'ADMIN'},
+] as const satisfies readonly {path: string; label: string; icon: string; access: StaffAccess}[];
+
+export function canAccess(auth: AuthService, access?: StaffAccess): boolean {
+  if (access === 'PLATEFORME') return auth.isPlatformAdmin();
+  if (auth.isPlatformAdmin()) return false;
+  return access === 'ADMIN' ? auth.isUserAdmin() : (access ?? []).every(permission => auth.hasPermission(permission));
+}
+
+export const requireStaffAccess: CanActivateFn = route => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.refreshPermissions().pipe(map(verified => {
+    if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+    if (verified && canAccess(auth, route.data['access'])) return true;
+    return router.createUrlTree(['/acces-indisponible']);
+  }));
+};
+
+export const onlyWhenSignedOut: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.isAuthenticated()) return true;
+  return auth.refreshPermissions().pipe(map(verified => verified
+    ? router.createUrlTree([auth.isPlatformAdmin() ? '/plateforme' : '/dashboard']) : true));
+};
+
+@Component({
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <section style="padding: 1.5rem">
+      <h1>Accès indisponible</h1>
+      <p>Cette page est inaccessible avec les droits actuels de votre compte ou vos droits n’ont pas pu être vérifiés.</p>
+      <a routerLink="/dashboard">Revenir au tableau de bord</a>
+    </section>
+  `,
+})
+export class AccessUnavailableComponent {}
