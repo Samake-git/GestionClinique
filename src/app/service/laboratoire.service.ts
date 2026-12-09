@@ -183,6 +183,20 @@ export interface ExamenCompteRendu {
   lignes: LigneCompteRendu[];
 }
 
+export interface CompteRenduAImprimer {
+  consultationId: number;
+  ticketId: number | null;
+  patient: string;
+  numeroDossier: string | null;
+  examens: string[];
+  /** Examens de la demande pas encore validés : le compte rendu sera partiel. */
+  enCours: number;
+  derniereValidation: string | null;
+  /** Dernière impression, seulement si elle suit la dernière validation (un rectificatif remet à imprimer). */
+  imprimeLe: string | null;
+  regle: boolean;
+}
+
 export interface CompteRendu {
   consultationId: number;
   ticketId: number | null;
@@ -364,6 +378,15 @@ export class LaboratoireService {
 
   contexte(id: number) {
     return this.http.get<ContexteSaisie>(`${this.url}/${id}/contexte`, this.options());
+  }
+
+  /** Comptes rendus validés un jour donné (aaaa-mm-jj), une ligne par demande, pour l’impression en lot. */
+  comptesRendusDuJour(jour: string) {
+    return this.http.get<CompteRenduAImprimer[]>('/api/laboratoire/comptes-rendus', {...this.options(), params: {jour}});
+  }
+
+  tracerImpression(consultationIds: number[]) {
+    return this.http.post<void>('/api/laboratoire/comptes-rendus/impressions', {consultationIds}, this.options());
   }
 
   compteRendu(consultationId: number) {

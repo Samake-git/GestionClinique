@@ -1,0 +1,79 @@
+<main class="ui-page lot-page report-page">
+  <div class="lot-ecran">
+    <header class="ui-heading">
+      <div><h1>Impression des résultats</h1>
+        <p>Comptes rendus validés de la journée : cochez-les et imprimez-les en une fois, une feuille par patient.</p></div>
+      <div class="table-actions">
+        <button class="ui-button primary" type="button" [disabled]="!choix.size || preparation" (click)="imprimer()">
+          <mat-icon aria-hidden="true">print</mat-icon>
+          {{ preparation ? 'Préparation…' : 'Imprimer la sélection (' + choix.size + ')' }}</button>
+        <app-guide cle="impression-resultats" />
+      </div>
+    </header>
+
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+    @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+
+    <section class="ui-panel" aria-label="Comptes rendus de la journée">
+      <div class="ui-toolbar">
+        <label class="ui-field">Validés le
+          <input type="date" [(ngModel)]="jour" (ngModelChange)="charger()" [disabled]="chargement"></label>
+        <div class="ui-onglets" role="group" aria-label="Filtre">
+          <button type="button" [class.actif]="filtre === 'aImprimer'" [attr.aria-pressed]="filtre === 'aImprimer'" (click)="filtre = 'aImprimer'">
+            À imprimer ({{ aImprimer }})</button>
+          <button type="button" [class.actif]="filtre === 'tous'" [attr.aria-pressed]="filtre === 'tous'" (click)="filtre = 'tous'">
+            Tous ({{ lignes.length }})</button>
+        </div>
+        <button class="ui-button" type="button" [disabled]="chargement" (click)="charger()">
+          <mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
+      </div>
+
+      @if (chargement) { <p role="status">Chargement…</p> }
+      @else if (!visibles.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">task_alt</mat-icon>
+          <h3>{{ lignes.length ? 'Tout est imprimé pour cette journée' : 'Aucun compte rendu validé ce jour-là' }}</h3>
+          <p>Les comptes rendus apparaissent ici dès que le biologiste valide un examen.</p></div>
+      } @else {
+        <div class="data-table-scroll">
+          <table>
+            <thead><tr>
+              <th scope="col"><input type="checkbox" [checked]="tousCoches" (change)="toutBasculer()" aria-label="Tout cocher"></th>
+              <th scope="col">Patient</th><th scope="col">Examens validés</th><th scope="col">État</th>
+              <th scope="col">Validé à</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              @for (l of visibles; track l.consultationId) {
+                <tr [class.choisi]="choix.has(l.consultationId)">
+                  <td><input type="checkbox" [checked]="choix.has(l.consultationId)" (change)="basculer(l)"
+                             [attr.aria-label]="'Imprimer le compte rendu de ' + l.patient"></td>
+                  <th scope="row">{{ l.patient }}<small>{{ l.numeroDossier || 'Sans nº de dossier' }} · demande nº {{ l.consultationId }}</small></th>
+                  <td>{{ l.examens.join(', ') }}</td>
+                  <td><div class="etats">
+                    @if (l.imprimeLe) { <span class="ui-tag neutral">Imprimé à {{ l.imprimeLe | date:'HH:mm' }}</span> }
+                    @else { <span class="ui-tag">À imprimer</span> }
+                    @if (l.enCours) { <span class="ui-tag warning">Partiel · {{ l.enCours }} en cours</span> }
+                    @if (!l.regle) { <span class="ui-tag alert-tag">Non réglé</span> }
+                  </div></td>
+                  <td>{{ l.derniereValidation | date:'HH:mm' }}</td>
+                  <td><div class="actions">
+                    <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', l.consultationId]">Aperçu</a>
+                    <button class="ui-button" type="button" [disabled]="preparation" (click)="imprimer([l.consultationId])">
+                      <mat-icon aria-hidden="true">print</mat-icon><span class="sr-only">Imprimer le compte rendu de {{ l.patient }}</span></button>
+                  </div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="lot-aide"><mat-icon aria-hidden="true">info</mat-icon>
+          Cochés d’office : les comptes rendus complets, réglés et pas encore imprimés. Un résultat non réglé ne se remet pas au patient ;
+          un compte rendu partiel sera complété à la validation des examens restants. Chaque impression est tracée dans le journal.</p>
+      }
+    </section>
+  </div>
+
+  <div class="lot-impression" aria-hidden="true">
+    @for (feuille of feuilles; track feuille.consultationId) {
+      <app-compte-rendu-papier class="lot-feuille" [compte]="feuille" [structure]="structure" [logoUrl]="logoUrl" [cachetUrl]="cachetUrl" />
+    }
+  </div>
+</main>

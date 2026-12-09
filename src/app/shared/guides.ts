@@ -170,6 +170,21 @@ export const GUIDES: Record<string, Guide> = {
       {libelle: 'Suivis critiques', route: '/laboratoire/suivis-critiques', icone: 'priority_high'}],
   },
 
+  'impression-resultats': {
+    titre: 'Imprimer les résultats', icone: 'print',
+    resume: 'Tous les comptes rendus validés d’une journée, imprimés en une fois : une feuille par patient, avec en-tête et cachet.',
+    prerequis: ['Les examens sont validés par le biologiste.'],
+    etapes: [
+      {titre: 'Choisissez la journée', texte: 'Par défaut, aujourd’hui. L’onglet « À imprimer » montre ce qui n’a pas encore été imprimé.'},
+      {titre: 'Vérifiez la sélection', texte: 'Sont cochés d’office les comptes rendus complets et réglés. « Non réglé » : ne remettez pas le résultat avant le passage à la caisse.'},
+      {titre: 'Imprimez', texte: '« Imprimer la sélection » : chaque patient sur sa propre feuille. Le bouton imprimante d’une ligne imprime un seul patient.'},
+      {titre: 'Classez ou remettez', texte: 'Une fois imprimé, le compte rendu passe en « Imprimé à hh:mm ». Un rectificatif le remet automatiquement à imprimer.'},
+    ],
+    automatique: ['Examens regroupés par discipline (hématologie, biochimie, parasitologie…) avec antériorités.',
+      'Chaque impression est tracée dans le journal de l’examen.'],
+    liens: [{libelle: 'Demandes et échantillons', route: '/laboratoire', icone: 'biotech'}],
+  },
+
   analyse: {
     titre: 'Enregistrer une analyse', icone: 'science',
     resume: 'Les analyses réalisées s’ajoutent à la facture de la visite ; l’encaissement se fait à la caisse.',
