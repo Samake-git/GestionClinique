@@ -30,6 +30,7 @@ export const menuLaboratoire: MenuService = {
   label: 'Laboratoire', icon: 'biotech', racines: ['laboratoire', 'analyse', 'resultatExamen', 'categorie', 'typeAnalyse'],
   enfants: [
     {rubrique: 'Activité', path: 'laboratoire', label: 'Demandes et échantillons', icon: 'colorize', access: lecture},
+    {path: 'laboratoire/comptes-rendus', label: 'Impression des résultats', icon: 'print', access: lecture},
     {path: 'resultatExamen', label: 'Résultats d’analyse', icon: 'list_alt', access: lecture},
     {path: 'analyse', label: 'Registre des analyses', icon: 'science', access: lecture},
     {path: 'laboratoire/suivis-critiques', label: 'Suivis critiques', icon: 'priority_high', access: lecture},
