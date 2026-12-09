@@ -27,11 +27,11 @@
     </section>
 
     <nav class="ui-onglets onglets" aria-label="Listes de la maternité">
-      <button type="button" [class.actif]="onglet === 'enCours'" [attr.aria-pressed]="onglet === 'enCours'" (click)="onglet = 'enCours'">
+      <button type="button" [class.actif]="onglet === 'enCours'" [attr.aria-pressed]="onglet === 'enCours'" (click)="afficher('enCours')">
         <mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesses en cours <em>{{ tableau.enCours.length }}</em></button>
-      <button type="button" [class.actif]="onglet === 'recentes'" [attr.aria-pressed]="onglet === 'recentes'" (click)="onglet = 'recentes'">
+      <button type="button" [class.actif]="onglet === 'recentes'" [attr.aria-pressed]="onglet === 'recentes'" (click)="afficher('recentes')">
         <mat-icon aria-hidden="true">child_friendly</mat-icon> Issues des 60 derniers jours</button>
-      <button type="button" [class.actif]="onglet === 'pf'" [attr.aria-pressed]="onglet === 'pf'" (click)="onglet = 'pf'">
+      <button type="button" [class.actif]="onglet === 'pf'" [attr.aria-pressed]="onglet === 'pf'" (click)="afficher('pf')">
         <mat-icon aria-hidden="true">event_repeat</mat-icon> Planification familiale <em>{{ tableau.pf.length }}</em></button>
     </nav>
 
@@ -40,10 +40,10 @@
         <input type="search" [(ngModel)]="recherche" placeholder="Patiente, nº de dossier, téléphone…" aria-label="Rechercher une patiente"></label>
       @if (onglet === 'enCours') {
         <div class="ui-choix-groupe" role="radiogroup" aria-label="Filtrer">
-          <label class="ui-choix"><input type="radio" name="filtre" value="toutes" [(ngModel)]="filtre"> Toutes</label>
-          <label class="ui-choix"><input type="radio" name="filtre" value="risque" [(ngModel)]="filtre"> Alertes graves</label>
-          <label class="ui-choix"><input type="radio" name="filtre" value="terme" [(ngModel)]="filtre"> Terme proche</label>
-          <label class="ui-choix"><input type="radio" name="filtre" value="manque" [(ngModel)]="filtre"> RDV manqué</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="toutes" [ngModel]="filtre" (ngModelChange)="afficher('enCours', $event)"> Toutes</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="risque" [ngModel]="filtre" (ngModelChange)="afficher('enCours', $event)"> Alertes graves</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="terme" [ngModel]="filtre" (ngModelChange)="afficher('enCours', $event)"> Terme proche</label>
+          <label class="ui-choix"><input type="radio" name="filtre" value="manque" [ngModel]="filtre" (ngModelChange)="afficher('enCours', $event)"> RDV manqué</label>
         </div>
       }
     </div>
