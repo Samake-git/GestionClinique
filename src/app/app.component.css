@@ -24,3 +24,26 @@
 .skip-link { position: absolute; left: 1rem; top: 0; padding: .75rem; background: white; z-index: 10; transform: translateY(-120%); }
 .skip-link:focus { transform: none; }
 @media (max-width: 760px) { .staff-profile { display: none; } }
+
+/* Services à sous-menus (laboratoire, maternité) */
+.nav-parent { display: flex; align-items: center; width: 100%; min-height: 44px; margin-block: 2px; padding: 0 12px 0 16px; border: 0; border-radius: 9px;
+  background: transparent; color: #e5f1ee; font: 500 .89rem/1.24 var(--title-font); text-align: left; cursor: pointer; }
+.nav-parent > mat-icon:first-child { color: #a8c5be; margin-right: 11px; }
+.nav-parent span { flex: 1; }
+.nav-parent .chevron { color: #a8c5be; transition: transform .18s ease; }
+.nav-parent[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.nav-parent:hover { background: #20403e; }
+.nav-parent:focus-visible { outline: 2px solid #9ae6ce; outline-offset: -3px; }
+.nav-parent.dans-menu { color: #f0fff9; font-weight: 700; }
+.nav-parent.dans-menu > mat-icon:first-child { color: #88e2c7; }
+.sous-menu { list-style: none; margin: 0 0 .4rem 1.55rem; padding: .1rem 0 .1rem .55rem; border-left: 1px solid #2f5b56; }
+.sous-menu .rubrique { margin: .55rem 0 .2rem .55rem; color: #7fa59c; font: 700 .62rem/1.3 var(--title-font); letter-spacing: .08em; text-transform: uppercase; }
+.sous-menu .rubrique:first-child { margin-top: .25rem; }
+.sous-menu a { display: flex; align-items: center; gap: .55rem; min-height: 34px; padding: .3rem .55rem; border-radius: 8px;
+  color: #cfe3de; font: 500 .82rem/1.25 var(--title-font); text-decoration: none; }
+.sous-menu a mat-icon { font-size: 17px; width: 17px; height: 17px; color: #8fb3aa; }
+.sous-menu a:hover { background: #20403e; color: #f0fff9; }
+.sous-menu a:focus-visible { outline: 2px solid #9ae6ce; outline-offset: -2px; }
+.sous-menu a.active { background: #23534d; color: #f0fff9; font-weight: 700; box-shadow: inset 3px 0 #88e2c7; }
+.sous-menu a.active mat-icon { color: #88e2c7; }
+@media (prefers-reduced-motion: reduce) { .nav-parent .chevron { transition: none; } }

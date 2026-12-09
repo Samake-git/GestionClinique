@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -36,6 +37,7 @@ export class LaboratoireComponent implements OnInit {
   appareilsSaisie: AppareilDisponible[] = [];
   appareilSaisie: number | null = null;
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly ficheElement = viewChild<ElementRef<HTMLElement>>('ficheElement');
@@ -121,6 +123,10 @@ export class LaboratoireComponent implements OnInit {
       this.chargerSuivis();
       this.chargerDelais();
     }
+    // Les outils du biologiste s’ouvrent aussi depuis le sous-menu « Laboratoire » (?outil=…).
+    if (!this.consultation) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => this.ouvrirOutil(parametres.get('outil')));
+    }
     const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
     if (demande > 0 && Number.isSafeInteger(demande)) {
       this.labo.fiche(demande).subscribe({
@@ -128,6 +134,17 @@ export class LaboratoireComponent implements OnInit {
         error: () => this.erreur = 'Impossible de retrouver la demande.',
       });
     }
+  }
+
+  private ouvrirOutil(outil: string | null): void {
+    if (!outil || !this.auth.hasPermission('LABORATOIRE.VALIDER')) return;
+    if (outil === 'serie') this.ouvrirSerie();
+    else if (outil === 'bilans') this.organisationOuverte = true;
+    else if (outil === 'references') this.ouvrirCatalogue();
+    else if (outil === 'catalogue') this.catalogueReferenceOuvert = true;
+    else return;
+    // L'outil est ouvert : on retire « ?outil » pour qu'un nouveau clic dans le menu le rouvre.
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {outil: null}, queryParamsHandling: 'merge', replaceUrl: true});
   }
 
   chargerTypes(): void {

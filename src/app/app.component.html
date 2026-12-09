@@ -28,13 +28,35 @@
           @if (group.items.some(canOpen)) {
             <div class="nav-group">
               <h2>{{ group.label }}</h2>
-              @for (item of group.items; track item.path) {
+              @for (item of group.items; track item.label) {
                 @if (canOpen(item)) {
-                  <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: item.path === 'plateforme'}" ariaCurrentWhenActive="page"
-                     (click)="compact() && drawer.close()">
-                    <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-                    <span matListItemTitle>{{ item.label }}</span>
-                  </a>
+                  @if (sousMenu(item); as item) {
+                    <button type="button" class="nav-parent" [class.dans-menu]="dansMenu(item)" [attr.aria-expanded]="estDeplie(item)"
+                            [attr.aria-controls]="'sous-menu-' + item.label" (click)="basculer(item)">
+                      <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+                      <span>{{ item.label }}</span>
+                      <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+                    </button>
+                    @if (estDeplie(item)) {
+                      <ul class="sous-menu" [id]="'sous-menu-' + item.label" [attr.aria-label]="item.label">
+                        @for (enfant of item.enfants; track enfant.label) {
+                          @if (canOpen(enfant)) {
+                            @if (enfant.rubrique) { <li class="rubrique" aria-hidden="true">{{ enfant.rubrique }}</li> }
+                            <li><a [routerLink]="'/' + enfant.path" [queryParams]="enfant.query ?? {}" [class.active]="estActif(enfant)"
+                                   [attr.aria-current]="estActif(enfant) ? 'page' : null" (click)="compact() && drawer.close()">
+                              <mat-icon aria-hidden="true">{{ enfant.icon }}</mat-icon><span>{{ enfant.label }}</span></a></li>
+                          }
+                        }
+                      </ul>
+                    }
+                  }
+                  @if (lien(item); as item) {
+                    <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: item.path === 'plateforme'}" ariaCurrentWhenActive="page"
+                       (click)="compact() && drawer.close()">
+                      <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                      <span matListItemTitle>{{ item.label }}</span>
+                    </a>
+                  }
                 }
               }
             </div>
