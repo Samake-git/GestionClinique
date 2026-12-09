@@ -94,3 +94,7 @@ td small { display: block; color: var(--muted); }
 .serie small { font-size: .78rem; }
 .mesures-serie { display: block; margin-top: .15rem; }
 .relecture { display: flex; gap: .5rem; align-items: flex-start; margin-top: .4rem; font-weight: 600; }
+.paiement { display: flex; align-items: center; gap: .4rem; flex-basis: 100%; margin: 0; }
+
+.scan-tube input { min-width: 15rem; font-family: ui-monospace, monospace; }
+.aide-scan { color: var(--text-secondary, #5b6b66); align-self: center; }

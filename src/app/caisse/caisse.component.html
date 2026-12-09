@@ -245,8 +245,8 @@
   </app-modale>
 
   <app-modale [ouverte]="modaleAnalyses" titre="Ajouter une analyse" icone="biotech" largeur="38rem"
-              sousTitre="Analyses validées pour cette visite et pas encore facturées." [occupee]="envoi" (fermee)="modaleAnalyses = false">
-    <p *ngIf="!analysesAAjouter.length" class="empty-state">{{ chargement ? 'Chargement…' : 'Aucune analyse validée à ajouter.' }}</p>
+              sousTitre="Analyses prescrites pour cette visite et pas encore facturées : à régler avant le prélèvement." [occupee]="envoi" (fermee)="modaleAnalyses = false">
+    <p *ngIf="!analysesAAjouter.length" class="empty-state">{{ chargement ? 'Chargement…' : 'Aucune analyse à ajouter : toutes les analyses prescrites sont déjà sur la facture.' }}</p>
     <ul *ngIf="analysesAAjouter.length" class="liste-analyses">
       <li *ngFor="let analyse of analysesAAjouter">
         <span><strong>{{ analyse.libelle }}</strong><small>{{ analyse.prixUnitaire | number:'1.0-0' }} FCFA</small></span>

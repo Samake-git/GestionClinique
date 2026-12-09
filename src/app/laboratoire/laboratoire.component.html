@@ -75,6 +75,12 @@
       }
       <button class="ui-button" type="button" [disabled]="chargement || envoi" (click)="charger(); chargerDelais()">
         <mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
+      @if (!consultation) {
+        <label class="ui-field scan-tube">Scanner un tube
+          <input type="search" [(ngModel)]="codeScanne" (keydown.enter)="scanner()" placeholder="Code-barres de l’étiquette"
+                 autocomplete="off" spellcheck="false" aria-describedby="aide-scan"></label>
+        <small id="aide-scan" class="aide-scan">{{ scanMessage || 'Douchette : le tube s’ouvre seul, sans recopier de nom.' }}</small>
+      }
     </div>
     @if (chargement) { <p role="status">Chargement des demandes…</p> }
     @if (!chargement && !demandes.length && !erreur) {
@@ -95,6 +101,9 @@
                   {{ demande.etape === 'PRELEVEE' && demande.codeEchantillon
                       ? (demande.recuLe ? 'À saisir' : 'À réceptionner') : etapes[demande.etape] }}
                 </span>
+                  @if (demande.etape === 'DEMANDEE' && demande.regle === false) {
+                    <span class="ui-tag" [class.alert-tag]="demande.priorite !== 'URGENT'">{{ demande.priorite === 'URGENT' ? 'Non réglée · urgence' : 'À régler à la caisse' }}</span>
+                  } @else if (demande.etape === 'DEMANDEE' && demande.regle) { <span class="ui-tag">Réglée</span> }
                   @if (demande.enRetard) { <span class="ui-tag alert-tag">En retard</span> }
                   @else if (demande.echeance && (demande.etape === 'PRELEVEE' || demande.etape === 'A_VALIDER')) {
                     <span class="table-secondary">à rendre avant {{ demande.echeance | date:'dd/MM HH:mm' }}</span> }
@@ -195,7 +204,15 @@
 
       <div class="actions-fiche">
         @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
-          @if (fiche.etape === 'DEMANDEE') {
+          @if (fiche.etape === 'DEMANDEE' && fiche.regle === false && fiche.priorite !== 'URGENT') {
+            <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
+              Analyse non réglée : envoyez le patient à la caisse (ticket nº {{ fiche.ticketId }}). Le prélèvement se fait après
+              le règlement ; seule une demande urgente peut être prélevée avant.</p>
+          } @else if (fiche.etape === 'DEMANDEE') {
+            @if (fiche.regle === false) {
+              <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">bolt</mat-icon>
+                Urgence non réglée : le prélèvement est autorisé et sera tracé pour régularisation à la caisse.</p>
+            }
             <button class="ui-button primary" type="button" [disabled]="envoi" (click)="preleverTout(fiche)">
               <mat-icon aria-hidden="true">colorize</mat-icon> Prélever toute la demande et imprimer les étiquettes</button>
             <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('prelever')">Prélever cet examen seul</button>
