@@ -226,6 +226,24 @@ export class LaboratoireComponent implements OnInit {
     this.reinitialiserClassement();
   }
 
+  codeScanne = '';
+  scanMessage = '';
+
+  /** Ouvre la fiche du tube scanné : l'identification passe par le code-barres, jamais par une saisie du nom. */
+  scanner(): void {
+    const code = this.codeScanne.trim();
+    if (!code) return;
+    this.labo.tube(code).subscribe({
+      next: examens => {
+        const fiche = examens.find(e => e.etape !== 'VALIDEE') ?? examens[0];
+        this.scanMessage = `Tube ${code} · ${fiche.patient} · ${examens.length} examen(s)`;
+        this.codeScanne = '';
+        this.ouvrirFiche(fiche);
+      },
+      error: erreur => this.scanMessage = erreur.error?.detail || 'Code inconnu : vérifiez l’étiquette.',
+    });
+  }
+
   ouvrirFiche(demande: DemandeAnalyse): void {
     this.choisir(demande);
     afterNextRender(() => this.ficheElement()?.nativeElement.focus(), {injector: this.injector});

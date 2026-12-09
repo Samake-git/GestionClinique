@@ -323,6 +323,8 @@ export interface DemandeAnalyse {
   appareilId?: number | null;
   appareil?: string | null;
   categorie?: string | null;
+  /** L'analyse est réglée à la caisse (null : information non calculée). Hors urgence, pas de prélèvement avant. */
+  regle?: boolean | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -403,6 +405,11 @@ export class LaboratoireService {
 
   prelevementGroupe(ids: number[]) {
     return this.http.post<Etiquette[]>(`${this.url}/prelever-lot`, {ids}, this.options());
+  }
+
+  /** Examens portés par un tube, retrouvés par le code-barres scanné. */
+  tube(code: string) {
+    return this.http.get<DemandeAnalyse[]>(`/api/laboratoire/echantillons/${encodeURIComponent(code.trim())}`, this.options());
   }
 
   recevoirTube(code: string, accepte: boolean, motif: string) {
