@@ -248,7 +248,12 @@ export interface DelaiExamen {
 export interface TableauDelais {
   enCours: number; aPrelever: number; urgentes: number; enRetard: number; retards: DemandeAnalyse[];
   valideesSur30Jours: number; pourcentageDansDelais: number | null; medianeMinutes: number | null; examens: DelaiExamen[];
+  /** Compteurs de la paillasse, dans l’ordre du travail. */
+  aReceptionner: number; aSaisir: number; aValider: number; aImprimer: number;
 }
+
+/** Les deux temps de l’étape « prélevée » à la paillasse. */
+export type FileLabo = 'reception' | 'saisie';
 
 /** Durée lisible : 45 min, 4 h, 1 h 30, 2 j. */
 export function duree(minutes: number | null | undefined): string {
@@ -346,8 +351,9 @@ export class LaboratoireService {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/laboratoire/demandes';
 
-  lister(page: number, consultation?: number, etape?: EtapeAnalyse, urgentes = false) {
+  lister(page: number, consultation?: number, etape?: EtapeAnalyse, urgentes = false, file?: FileLabo) {
     let params = new HttpParams().set('page', page);
+    if (file) params = params.set('file', file);
     if (urgentes) params = params.set('urgentes', true);
     if (consultation !== undefined) params = params.set('consultation', consultation);
     if (etape) params = params.set('etape', etape);

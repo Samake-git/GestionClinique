@@ -11,11 +11,7 @@ import { OrganisationLaboComponent } from './organisation-labo.component';
 import { PrescriptionLaboComponent } from './prescription-labo.component';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
-import {
-  ActionLabo, Anteriorite, classements, completerReference, parametreConnu, ContexteSaisie, DemandeAnalyse, DictionnaireLabo, duree, EtapeAnalyse,
-  LaboratoireService, libelleReference,
-  libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation,
-} from '../service/laboratoire.service';
+import { ActionLabo, Anteriorite, classements, completerReference, parametreConnu, ContexteSaisie, DemandeAnalyse, DictionnaireLabo, duree, EtapeAnalyse, LaboratoireService, libelleReference, libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation, FileLabo } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
 import { AppareilDisponible, etatsControle, QualiteLaboService } from '../service/qualite-labo.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
@@ -59,6 +55,10 @@ export class LaboratoireComponent implements OnInit {
   readonly duree = duree;
   consultation?: number;
   etape: EtapeAnalyse | '' = '';
+  /** Liste de travail de la paillasse (réception ou saisie), choisie depuis le parcours ou le menu. */
+  file: FileLabo | '' = '';
+  /** Code du bilan à proposer à l’ouverture de « Nouvelle demande » (prescription depuis la maternité). */
+  bilanPropose: string | null = null;
   page = 0;
   suite = false;
   demandes: DemandeAnalyse[] = [];
@@ -118,14 +118,35 @@ export class LaboratoireComponent implements OnInit {
       this.consultation = id;
     }
     this.chargerTypes();
-    this.charger();
+    // Hors consultation, la liste se charge à la lecture des paramètres d'URL (étape du parcours) : un seul appel.
+    if (this.consultation) this.charger();
     if (!this.consultation) {
       this.chargerSuivis();
       this.chargerDelais();
     }
-    // Les outils du biologiste s’ouvrent aussi depuis le sous-menu « Laboratoire » (?outil=…).
+    // Les outils du biologiste s’ouvrent aussi depuis le sous-menu « Laboratoire » (?outil=…),
+    // et les listes de travail de la paillasse depuis le parcours (?etape=…, ?file=…).
     if (!this.consultation) {
-      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => this.ouvrirOutil(parametres.get('outil')));
+      let premiereLecture = true;
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => {
+        const etape = parametres.get('etape');
+        const file = parametres.get('file');
+        const suivant: EtapeAnalyse | '' = etape && etape in this.etapes ? etape as EtapeAnalyse : '';
+        const fileSuivante: FileLabo | '' = file === 'reception' || file === 'saisie' ? file : '';
+        if (premiereLecture || suivant !== this.etape || fileSuivante !== this.file) {
+          premiereLecture = false;
+          this.etape = suivant;
+          this.file = fileSuivante;
+          this.urgentes = false;
+          this.selection = undefined;
+          this.charger(0);
+        }
+        this.ouvrirOutil(parametres.get('outil'));
+      });
+    } else if (this.route.snapshot.queryParamMap.get('prescrire')) {
+      // Prescription ouverte depuis un autre service (maternité) : la fenêtre s’ouvre avec le bilan proposé.
+      this.bilanPropose = this.route.snapshot.queryParamMap.get('prescrire');
+      if (this.auth.hasPermission('LABORATOIRE.CREATE')) this.ouvrirDemande();
     }
     const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
     if (demande > 0 && Number.isSafeInteger(demande)) {
@@ -134,6 +155,16 @@ export class LaboratoireComponent implements OnInit {
         error: () => this.erreur = 'Impossible de retrouver la demande.',
       });
     }
+  }
+
+  /** Étape du parcours de la paillasse (lien du bandeau ou du menu). */
+  filtrerEtape(etape: EtapeAnalyse | ''): void {
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {etape: etape || null, file: null}});
+  }
+
+  get etapeParcours(): string {
+    if (this.file) return this.file;
+    return this.etape === 'DEMANDEE' ? 'prelever' : this.etape === 'A_VALIDER' ? 'valider' : '';
   }
 
   private ouvrirOutil(outil: string | null): void {
@@ -209,12 +240,16 @@ export class LaboratoireComponent implements OnInit {
     });
   }
 
+  private requete = 0;
+
   charger(page = this.page): void {
+    const numero = ++this.requete;
     this.chargement = true;
     this.erreur = '';
-    this.labo.lister(page, this.consultation, this.etape || undefined, this.urgentes && !this.consultation)
+    this.labo.lister(page, this.consultation, this.etape || undefined, this.urgentes && !this.consultation, this.file || undefined)
       .pipe(finalize(() => this.chargement = false)).subscribe({
         next: ({items, suite}) => {
+          if (numero !== this.requete) return; // réponse d'un filtre déjà remplacé
           this.page = page;
           this.suite = suite;
           this.demandes = items;

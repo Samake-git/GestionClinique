@@ -179,3 +179,5 @@
 .mesures input, .mesures select { min-width: 0; }
 .repris { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .45rem .7rem; border-radius: 9px; background: #eef4f3; color: #2f5d57; font-size: .85rem; }
 .repris mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+
+.actions-bilan { display: flex; flex-wrap: wrap; gap: .5rem; }

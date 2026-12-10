@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import {
@@ -39,6 +39,28 @@ export class GrossesseComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly service = inject(MaterniteService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /** Le bilan ne peut pas partir au laboratoire sans visite ouverte : on propose l’accueil. */
+  sansVisite = false;
+  envoiLabo = false;
+
+  get peutPrescrireLabo(): boolean { return this.auth.hasPermission('LABORATOIRE.CREATE'); }
+
+  /** Prescrit le bilan prénatal au laboratoire sans quitter le suivi : la demande s’ouvre avec le bilan coché. */
+  prescrireLabo(): void {
+    if (!this.dossier || this.envoiLabo) return;
+    this.envoiLabo = true;
+    this.sansVisite = false;
+    this.erreur = '';
+    this.service.consultationLaboratoire(this.dossier.id).subscribe({
+      next: lien => void this.router.navigate(['/laboratoire/consultation', lien.consultationId], {queryParams: {prescrire: 'PRENATAL'}}),
+      error: erreur => {
+        this.envoiLabo = false;
+        this.erreur = erreur.error?.detail || 'Impossible d’ouvrir la prescription au laboratoire.';
+        this.sansVisite = erreur.status === 409;
+      },
+    });
+  }
   private readonly confirmations = inject(ConfirmationService);
   readonly sa = sa;
   readonly libelle = libelle;

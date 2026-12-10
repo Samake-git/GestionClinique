@@ -98,3 +98,20 @@ td small { display: block; color: var(--muted); }
 
 .scan-tube input { min-width: 15rem; font-family: ui-monospace, monospace; }
 .aide-scan { color: var(--text-secondary, #5b6b66); align-self: center; }
+
+/* Parcours de l'échantillon : les étapes de la paillasse, dans l'ordre */
+.parcours-labo ol { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; }
+.parcours-labo a { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "num nombre" "titre titre" "aide aide";
+  gap: .25rem .5rem; align-items: center; height: 100%; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; color: var(--ink); text-decoration: none; }
+.parcours-labo b { grid-area: num; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font: 700 .85rem/1 var(--title-font); }
+.parcours-labo strong { grid-area: nombre; justify-self: end; font: 700 1.45rem/1 var(--title-font); color: var(--accent); font-variant-numeric: tabular-nums; }
+.parcours-labo span { grid-area: titre; font: 700 .92rem/1.2 var(--title-font); }
+.parcours-labo small { grid-area: aide; color: var(--muted); font-size: .75rem; line-height: 1.25; }
+.parcours-labo a:hover { border-color: var(--accent); }
+.parcours-labo a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.parcours-labo a.actif { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); background: var(--accent-soft); }
+.parcours-labo a.actif b { background: var(--accent); color: #fff; }
+.lien-qc { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--muted); font-size: .85rem; }
+.lien-qc mat-icon { font-size: 18px; width: 18px; height: 18px; }

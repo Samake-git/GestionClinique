@@ -47,3 +47,8 @@
 .sous-menu a.active { background: #23534d; color: #f0fff9; font-weight: 700; box-shadow: inset 3px 0 #88e2c7; }
 .sous-menu a.active mat-icon { color: #88e2c7; }
 @media (prefers-reduced-motion: reduce) { .nav-parent .chevron { transition: none; } }
+
+.sous-menu .numero { display: grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 50%;
+  background: #2f5b56; color: #e5f1ee; font: 700 .68rem/1 var(--title-font); }
+.sous-menu a.active .numero { background: #88e2c7; color: #12302d; }
+.sous-menu li.sous-etape a { padding-left: 1.55rem; font-size: .78rem; }

@@ -221,6 +221,11 @@ export class MaterniteService {
   }
   tableau() { return this.http.get<TableauMaternite>(`${this.base}/tableau`, this.options()); }
   dossier(id: number) { return this.http.get<DossierGrossesse>(`${this.base}/grossesses/${id}`, this.options()); }
+  /** Consultation de la visite du jour où prescrire le bilan au laboratoire (créée si besoin sur le ticket ouvert). */
+  consultationLaboratoire(id: number) {
+    return this.http.post<{consultationId: number; ticketId: number | null; creee: boolean}>(
+      `${this.base}/grossesses/${id}/laboratoire`, {}, this.options());
+  }
   dePatiente(patientId: number) {
     return this.http.get<ResumeGrossesse[]>(`${this.base}/patients/${patientId}/grossesses`, this.options());
   }
