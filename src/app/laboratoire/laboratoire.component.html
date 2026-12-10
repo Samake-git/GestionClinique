@@ -34,13 +34,27 @@
   </header>
 
   @if (erreur && !action && !demandeOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
-  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}
+    @if (confirmation.includes('publié')) { <a routerLink="/laboratoire/comptes-rendus">Étape suivante : imprimer les résultats</a> }</p> }
 
   @if (!consultation && tableauDelais; as t) {
+    <nav class="parcours-labo" aria-label="Parcours de l’échantillon, dans l’ordre du travail">
+      <ol>
+        <li><a routerLink="/laboratoire" [queryParams]="{etape: 'DEMANDEE'}" [class.actif]="etapeParcours === 'prelever'">
+          <b>1</b><span>À prélever</span><strong>{{ t.aPrelever }}</strong><small>après règlement à la caisse</small></a></li>
+        <li><a routerLink="/laboratoire" [queryParams]="{file: 'reception'}" [class.actif]="etapeParcours === 'reception'">
+          <b>2</b><span>À réceptionner</span><strong>{{ t.aReceptionner }}</strong><small>scan du tube, accepter ou refuser</small></a></li>
+        <li><a routerLink="/laboratoire" [queryParams]="{file: 'saisie'}" [class.actif]="etapeParcours === 'saisie'">
+          <b>3</b><span>À saisir</span><strong>{{ t.aSaisir }}</strong><small>contrôle qualité du jour validé</small></a></li>
+        <li><a routerLink="/laboratoire" [queryParams]="{etape: 'A_VALIDER'}" [class.actif]="etapeParcours === 'valider'">
+          <b>4</b><span>À valider</span><strong>{{ t.aValider }}</strong><small>relecture du biologiste</small></a></li>
+        <li><a routerLink="/laboratoire/comptes-rendus">
+          <b>5</b><span>À imprimer</span><strong>{{ t.aImprimer }}</strong><small>comptes rendus du jour</small></a></li>
+      </ol>
+    </nav>
     <section class="ui-panel delais-bandeau" aria-label="Suivi des délais de rendu">
       <div class="indicateurs">
         <div><span>{{ t.enCours }}</span><small>en cours</small></div>
-        <div><span>{{ t.aPrelever }}</span><small>à prélever</small></div>
         <button type="button" class="indicateur-bouton" [class.alerte]="t.urgentes" (click)="urgentes = !urgentes; filtrerUrgentes()"
                 [attr.aria-pressed]="urgentes"><span>{{ t.urgentes }}</span><small>urgente(s)</small></button>
         <button type="button" class="indicateur-bouton" [class.alerte]="t.enRetard" (click)="retardsOuverts = !retardsOuverts"
@@ -65,7 +79,7 @@
     <div class="ui-toolbar">
       @if (!consultation) {
         <label class="ui-field">État de la demande
-          <select [(ngModel)]="etape" (ngModelChange)="page = 0; selection = undefined; urgentes = false; charger()" [disabled]="chargement">
+          <select [ngModel]="file ? '' : etape" (ngModelChange)="filtrerEtape($event)" [disabled]="chargement">
             <option value="">Tous les états</option>
             @for (item of etapes | keyvalue; track item.key) { <option [value]="item.key">{{ item.value }}</option> }
           </select>
@@ -210,6 +224,9 @@
             <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
               Analyse non réglée : envoyez le patient à la caisse (ticket nº {{ fiche.ticketId }}). Le prélèvement se fait après
               le règlement ; seule une demande urgente peut être prélevée avant.</p>
+            @if (auth.hasPermission('CAISSE.READ')) {
+              <a class="ui-button" [routerLink]="['/caisse', fiche.ticketId]"><mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser à la caisse</a>
+            }
           } @else if (fiche.etape === 'DEMANDEE') {
             @if (fiche.regle === false) {
               <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">bolt</mat-icon>
@@ -338,6 +355,10 @@
   <form id="form-action" class="pile" (ngSubmit)="executer($any(action))">
     @if (saisieEnChargement) { <p role="status">Chargement des références…</p> }
     @if (erreurSaisie) { <p class="ui-alerte" role="alert">{{ erreurSaisie }}</p> }
+    @if (action === 'saisir') {
+      <p class="lien-qc"><mat-icon aria-hidden="true">insights</mat-icon> Appareil bloqué ou contrôle du jour à passer ?
+        <a routerLink="/laboratoire/qualite">Ouvrir le contrôle qualité</a></p>
+    }
     @if (action === 'saisir' && appareilsSaisie.length) {
       <div class="appareil-saisie">
         <label class="ui-field">Appareil utilisé
@@ -486,7 +507,8 @@
 
 <!-- Prescription depuis une consultation : bilans, examens, priorité -->
 @if (consultation) {
-  <app-prescription-labo [ouvert]="demandeOuverte" [consultationId]="consultation" [types]="catalogue"
+  <app-prescription-labo [ouvert]="demandeOuverte" [consultationId]="consultation" [types]="catalogue" [bilanPropose]="bilanPropose"
+                         [renseignementsProposes]="bilanPropose === 'PRENATAL' ? 'Grossesse en cours : bilan prénatal.' : ''"
                          (fermee)="fermerDemande()" (prescrit)="prescrit($event)" />
 }
 

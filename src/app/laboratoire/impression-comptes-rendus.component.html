@@ -51,7 +51,10 @@
                     @if (l.imprimeLe) { <span class="ui-tag neutral">Imprimé à {{ l.imprimeLe | date:'HH:mm' }}</span> }
                     @else { <span class="ui-tag">À imprimer</span> }
                     @if (l.enCours) { <span class="ui-tag warning">Partiel · {{ l.enCours }} en cours</span> }
-                    @if (!l.regle) { <span class="ui-tag alert-tag">Non réglé</span> }
+                    @if (!l.regle) {
+                      @if (l.ticketId) { <a class="ui-tag alert-tag" [routerLink]="['/caisse', l.ticketId]" title="Ouvrir la facture à la caisse">Non réglé · caisse</a> }
+                      @else { <span class="ui-tag alert-tag">Non réglé</span> }
+                    }
                   </div></td>
                   <td>{{ l.derniereValidation | date:'HH:mm' }}</td>
                   <td><div class="actions">

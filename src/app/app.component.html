@@ -42,9 +42,11 @@
                         @for (enfant of item.enfants; track enfant.label) {
                           @if (canOpen(enfant)) {
                             @if (enfant.rubrique) { <li class="rubrique" aria-hidden="true">{{ enfant.rubrique }}</li> }
-                            <li><a [routerLink]="'/' + enfant.path" [queryParams]="enfant.query ?? {}" [class.active]="estActif(enfant)"
+                            <li [class.sous-etape]="enfant.sousEtape"><a [routerLink]="'/' + enfant.path" [queryParams]="enfant.query ?? {}" [class.active]="estActif(enfant)"
                                    [attr.aria-current]="estActif(enfant) ? 'page' : null" (click)="compact() && drawer.close()">
-                              <mat-icon aria-hidden="true">{{ enfant.icon }}</mat-icon><span>{{ enfant.label }}</span></a></li>
+                              @if (enfant.numero) { <b class="numero" [attr.aria-label]="'Étape ' + enfant.numero">{{ enfant.numero }}</b> }
+                              @else { <mat-icon aria-hidden="true">{{ enfant.icon }}</mat-icon> }
+                              <span>{{ enfant.label }}</span></a></li>
                           }
                         }
                       </ul>
