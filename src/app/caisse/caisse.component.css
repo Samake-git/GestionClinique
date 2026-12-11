@@ -86,3 +86,9 @@
 @media (max-width: 520px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .historique thead th { white-space: nowrap; }
+
+.etape-suivante { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin-top: .7rem; padding: .75rem .9rem;
+  border: 1px solid #e7b84a; border-radius: 14px; background: #fff8e6; }
+.etape-suivante strong { flex-basis: 100%; color: #6b4a00; }
+.analyses-oubliees { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; flex-basis: 100%; }
+.notice-warning { color: #6b4a00; background: #fff8e6; border-color: #e7b84a; }

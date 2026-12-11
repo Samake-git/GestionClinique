@@ -25,7 +25,7 @@
           <div class="bloc">
             <p><span>Nom :</span> <strong>{{ f.nom ?? f.patient }}</strong></p>
             <p><span>Prénom :</span> <strong>{{ f.prenom }}</strong></p>
-            <p class="double"><span><span>Âge :</span> {{ f.age != null ? f.age + ' ans' : '' }}</span><span><span>Sexe :</span> {{ f.sexe }}</span></p>
+            <p class="double"><span><span>Âge :</span> {{ f.age != null ? f.age + ' ans' : '' }}</span><span><span>Sexe :</span> {{ libelleSexe(f.sexe) }}</span></p>
           </div>
           <div class="bloc">
             <p class="double"><span><span>Profession :</span> {{ f.profession }}</span><span><span>Ethnie :</span> {{ f.ethnie }}</span></p>
