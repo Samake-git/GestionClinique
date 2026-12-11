@@ -270,6 +270,7 @@ export interface RapportLaboratoire {
   analyseId: number;
   revision: number;
   patientId: number;
+  numeroDossier?: string | null;
   patient: string;
   examen: string;
   codeEchantillon?: string;

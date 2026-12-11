@@ -1,3 +1,4 @@
+import { libelleSexe } from '../shared/identite';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -30,6 +31,7 @@ const JOUR = 86_400_000;
   styleUrl: './feuille-temperature.component.css',
 })
 export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
+  readonly libelleSexe = libelleSexe;
   private readonly service = inject(SoinsService);
   private readonly structures = inject(StructureService);
   private readonly route = inject(ActivatedRoute);

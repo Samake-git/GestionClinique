@@ -1,7 +1,8 @@
 <main class="laboratoire ui-page">
   <header class="ui-heading">
-    <div><h1>{{ consultation ? 'Analyses de la consultation nº ' + consultation : 'Laboratoire' }}</h1>
-      <p>Suivez les échantillons, les résultats à valider et les comptes rendus définitifs.</p></div>
+    <div><h1>{{ consultation ? (demandes[0]?.patient ? 'Analyses de ' + demandes[0].patient : 'Analyses de votre patient') : 'Laboratoire' }}</h1>
+      <p>{{ consultation ? 'Examens prescrits pendant cette consultation : paiement à la caisse, prélèvement, puis résultat validé.'
+        : 'Suivez les échantillons, les résultats à valider et les comptes rendus définitifs.' }}</p></div>
     <div class="table-actions">
       @if (consultation) {
         <a class="ui-button" routerLink="/consultation"><mat-icon aria-hidden="true">arrow_back</mat-icon> Consultations</a>
@@ -29,7 +30,7 @@
             <mat-icon aria-hidden="true">library_add</mat-icon> Catalogue de référence</button>
         }
       }
-      <app-guide cle="laboratoire" />
+      <app-guide [cle]="consultation ? 'laboratoire-consultation' : 'laboratoire'" />
     </div>
   </header>
 
@@ -109,7 +110,7 @@
           <tbody>
             @for (demande of demandes; track demande.id) {
               <tr [class.current-request]="selection?.id === demande.id">
-                <td><span class="table-person">{{ demande.patient }}</span><span class="table-secondary">Demande nº {{ demande.id }}</span></td>
+                <td><span class="table-person">{{ demande.patient }}</span><span class="table-secondary">Réf. labo {{ demande.id }}</span></td>
                 <td>{{ demande.examen }}
                   @if (demande.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
                   @if (demande.bilan) { <span class="table-secondary">{{ demande.bilan }}</span> }</td>
@@ -143,7 +144,7 @@
       <div class="fiche-tete">
         <span class="pastille" aria-hidden="true"><mat-icon>science</mat-icon></span>
         <div>
-          <h2 id="titre-fiche">{{ fiche.examen }} · Demande nº {{ fiche.id }}</h2>
+          <h2 id="titre-fiche">{{ fiche.examen }} · Réf. labo {{ fiche.id }}</h2>
           <p>{{ fiche.patient }} · Visite nº {{ fiche.ticketId }}</p>
         </div>
         @if (fiche.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }

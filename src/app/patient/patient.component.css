@@ -10,3 +10,4 @@ a.table-person:hover { color: var(--accent); text-decoration: underline; }
 .sang { color: #a11c2f; font-weight: 700; }
 .ui-button.dossier { border-color: var(--accent); color: var(--accent); }
 .ui-button.dossier mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+.personne app-fiche-identite { margin-left: .3rem; }

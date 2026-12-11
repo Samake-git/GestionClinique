@@ -41,3 +41,9 @@ h2 { margin: 0 0 6px; font-size: 1.5rem; }
 .form-grid > label, .urgence > label { display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: start; column-gap: 4px; row-gap: 7px; }
 :is(.form-grid, .urgence) > label > :is(input, select, span.avec-apercu) { grid-column: 1 / -1; }
 .urgence > label span[aria-hidden], .form-grid > label > span[aria-hidden] { color: #b42335; }
+
+.acces-auto { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .95rem; border-radius: 14px;
+  background: var(--accent-soft, #e6f4f1); border: 1px solid #bfe3d9; }
+.acces-auto p { margin: 0; line-height: 1.45; }
+.acces-auto mat-icon { flex: none; color: var(--accent, #0f766e); }
+.aide { display: block; margin-top: .25rem; color: var(--muted, #5b716d); font-weight: 400; }
