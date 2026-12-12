@@ -128,6 +128,22 @@ export const GUIDES: Record<string, Guide> = {
     liens: [{libelle: 'Prescriptions', route: '/prescription', icone: 'medication'}, {libelle: 'Assurances', route: '/assurances', icone: 'shield'}],
   },
 
+  'caisse-centrale': {
+    titre: 'Encaisser à la caisse', icone: 'point_of_sale',
+    resume: 'Tous les paiements de la structure passent par la caisse. Les services enregistrent ce qui est dû, la caisse encaisse et remet un reçu unique.',
+    etapes: [
+      {titre: 'Choisissez le patient dans la file', texte: 'La file montre chaque patient qui doit de l’argent, le plus ancien en premier : consultation, analyses, médicaments, séjour, kinésithérapie, maternité.'},
+      {titre: 'Vérifiez ce qu’il paie', texte: 'Tout est coché d’office. Décochez ce que le patient ne paie pas aujourd’hui ou réduisez un montant pour un paiement partiel.'},
+      {titre: 'Choisissez le mode de paiement', texte: 'Espèces : saisissez la somme remise, la monnaie à rendre s’affiche. Mobile Money ou virement : la référence de la transaction est obligatoire.'},
+      {titre: 'Encaissez et remettez le reçu', texte: 'Un seul reçu pour tout le passage, avec le détail par service. Imprimez-le et remettez-le au patient.'},
+      {titre: 'Clôturez la journée', texte: 'L’onglet « Reçus du jour » donne le total par mode de paiement, par service et par caissier, à rapprocher du tiroir-caisse.'},
+    ],
+    astuces: ['Le médecin, le laborantin, le pharmacien, la sage-femme et le kinésithérapeute n’encaissent jamais : ils voient seulement « réglé » ou « à régler à la caisse ».',
+      'Une analyse non réglée ne peut pas être prélevée (sauf urgence, tracée).',
+      'Annuler un reçu remet la dette dans la file. Ce droit n’est jamais donné à l’accueil.'],
+    liens: [{libelle: 'Factures des visites', route: '/caisse/visites', icone: 'receipt_long'}, {libelle: 'Accueil et tickets', route: '/tickets', icone: 'confirmation_number'}],
+  },
+
   caisse: {
     titre: 'Encaisser une visite', icone: 'point_of_sale',
     resume: 'Une facture par visite : consultation, analyses et actes. Le reçu s’imprime après chaque règlement.',
