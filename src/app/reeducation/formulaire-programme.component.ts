@@ -1,12 +1,13 @@
 import { Component, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { aujourdhui, FicheProgramme, libellesSpecialites, Specialite, Therapeute } from '../service/reeducation.service';
+import { aujourdhui, Cote, FicheProgramme, libellesCotes, libellesSpecialites, Specialite, Therapeute } from '../service/reeducation.service';
+import { ChoixDiagnosticComponent } from './choix-diagnostic.component';
 
 /** Champs d'un programme de rééducation (indication, prescription, séances, tarif), partagés par l'ouverture et la modification. */
 @Component({
   selector: 'app-formulaire-programme',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ChoixDiagnosticComponent],
   template: `
     @let f = fiche();
     <fieldset>
@@ -18,12 +19,22 @@ import { aujourdhui, FicheProgramme, libellesSpecialites, Specialite, Therapeute
           </select></label>
         <label class="ui-field"><span>Zone traitée <small class="facultatif">· facultatif</small></span>
           <input name="zone" [(ngModel)]="f.zone" maxlength="80" placeholder="Ex. genou gauche, rachis lombaire"></label>
+        <div class="ui-field large"><span>Diagnostic médical <small class="facultatif">· CIM-10 de l’OMS</small></span>
+          <app-choix-diagnostic [code]="f.diagnosticCode ?? null" [libelle]="diagnosticLibelle()" (choisi)="f.diagnosticCode = $event?.code ?? null; libelleChoisi = $event?.libelle ?? null" /></div>
+        <label class="ui-field">Côté atteint
+          <select name="cote" [(ngModel)]="f.cote">
+            <option [ngValue]="null">—</option>
+            @for (c of cotes; track c[0]) { <option [ngValue]="c[0]">{{ c[1] }}</option> }
+          </select></label>
         <label class="ui-field large">Motif de la rééducation
           <input name="indication" [(ngModel)]="f.indication" maxlength="300" required
             placeholder="Ex. entorse grave de la cheville droite, hémiplégie après AVC…"></label>
         <label class="ui-field large"><span>Objectifs <small class="facultatif">· facultatif</small></span>
           <textarea name="objectifs" [(ngModel)]="f.objectifs" maxlength="1000" rows="2"
             placeholder="Ex. marcher sans canne, reprendre le travail, retrouver 90° de flexion"></textarea></label>
+        <label class="ui-field large"><span>Précautions et contre-indications <small class="facultatif">· facultatif</small></span>
+          <input name="precautions" [(ngModel)]="f.precautions" maxlength="500"
+            placeholder="Ex. pas d’appui avant J45, HTA instable, ostéoporose, pas d’électrothérapie (pacemaker)"></label>
       </div>
     </fieldset>
 
@@ -104,6 +115,12 @@ export class FormulaireProgrammeComponent {
   readonly therapeutes = input<Therapeute[]>([]);
   readonly specialites = Object.entries(libellesSpecialites) as [Specialite, string][];
   readonly jour = aujourdhui();
+  readonly cotes = Object.entries(libellesCotes) as [Cote, string][];
+  /** Libellé du diagnostic déjà enregistré, affiché à la modification. */
+  readonly libelleInitial = input<string | null>(null);
+  libelleChoisi: string | null = null;
+
+  diagnosticLibelle(): string | null { return this.libelleChoisi ?? this.libelleInitial(); }
 
   role(r: string): string { return r === 'MEDECIN' ? 'médecin' : r === 'ADMIN' ? 'administrateur' : r.toLowerCase(); }
 
@@ -113,7 +130,7 @@ export class FormulaireProgrammeComponent {
 export function ficheProgrammeVide(): FicheProgramme {
   return {specialite: 'ORTHOPEDIQUE', indication: '', zone: null, prescripteur: null, prescriptionRecue: false, datePrescription: null,
     therapeuteId: null, objectifs: null, seancesPrevues: 10, seancesParSemaine: 3, dureeSeanceMinutes: 45, tarifSeance: null,
-    facturation: 'A_LA_SEANCE', montantForfait: null, dateDebut: aujourdhui()};
+    facturation: 'A_LA_SEANCE', montantForfait: null, dateDebut: aujourdhui(), diagnosticCode: null, cote: null, precautions: null};
 }
 
 export function ficheProgrammeValide(f: FicheProgramme): boolean {
@@ -128,6 +145,7 @@ export function ficheProgrammeValide(f: FicheProgramme): boolean {
 export function ficheProgrammeNettoyee(f: FicheProgramme): FicheProgramme {
   const t = (s: string | null) => s?.trim() || null;
   return {...f, indication: f.indication.trim(), zone: t(f.zone), prescripteur: t(f.prescripteur), objectifs: t(f.objectifs),
-    datePrescription: f.datePrescription || null, dateDebut: f.dateDebut || null,
+    datePrescription: f.datePrescription || null, dateDebut: f.dateDebut || null, precautions: t(f.precautions ?? null),
+    diagnosticCode: f.diagnosticCode || null, cote: f.cote ?? null,
     montantForfait: f.facturation === 'FORFAIT' ? f.montantForfait : null};
 }

@@ -1,0 +1,16 @@
+.lot-page { max-width: 72rem; }
+.ui-toolbar { flex-wrap: wrap; align-items: flex-end; gap: .8rem; }
+th small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
+.etats { display: flex; flex-wrap: wrap; gap: .3rem; }
+.actions { display: flex; gap: .4rem; justify-content: flex-end; }
+tr.choisi { background: var(--accent-soft); }
+.lot-aide { display: flex; gap: .5rem; align-items: flex-start; margin: .8rem 0 0; color: var(--muted); font-size: .85rem; }
+.lot-aide mat-icon { flex: none; font-size: 18px; width: 18px; height: 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lot-impression { display: none; }
+@media print {
+  .lot-ecran { display: none; }
+  .lot-impression { display: block; }
+  .lot-feuille { break-after: page; }
+  .lot-feuille:last-child { break-after: auto; }
+}

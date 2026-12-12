@@ -23,6 +23,8 @@ export interface FeuilleTemperature {
   sejourId: number; patientId: number; patient: string; numeroDossier: string | null; dateNaissance: string | null; sexe: string | null;
   unite: string; chambre: string; lit: string; motif: string; medecinReferent: string | null; entreeLe: string; sortieLe: string | null;
   constantes: Constante[]; lignes: LigneTraitement[];
+  nom: string | null; prenom: string | null; age: number | null; adresse: string | null; profession: string | null; ethnie: string | null;
+  poids: string | null; taille: number | null; groupeSanguin: string | null; allergies: string | null;
 }
 export interface Administration {
   id: number; ligneId: number; libelle: string; prevueLe: string | null; faiteLe: string; statut: StatutAdministration; quantite: number;

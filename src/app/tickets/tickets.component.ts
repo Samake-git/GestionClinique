@@ -16,11 +16,20 @@ import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
+import { MatDialog } from '@angular/material/dialog';
+import { Patient } from '../interfaces/patient.model';
+import { AjouterPatientComponent } from '../patient/ajouter-patient/ajouter-patient.component';
+import { AccesPortail, AccesPortailComponent, TitulaireAcces } from '../shared/acces-portail.component';
+import { FicheIdentiteComponent } from '../shared/fiche-identite.component';
+import { resumeIdentite } from '../shared/identite';
+
+/** Les trois étapes d'une visite, dans l'ordre où le patient les passe. */
+export type EtapeVisite = 'caisse' | 'triage' | 'consultation' | 'terminee';
 
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [GuideComponent, AccesPortailComponent, FicheIdentiteComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './tickets.component.html',
   styleUrls: ['./tickets.component.css'],
 })
@@ -37,7 +46,7 @@ export class TicketsComponent implements OnInit {
   readonly sourcePatients = (terme: string) => this.ticketService.rechercherPatients(terme).pipe(map(p => p.slice(0, 8)));
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    description: ['', [Validators.required, Validators.maxLength(255)]],
+    description: ['', Validators.maxLength(255)],
     tel: ['', [Validators.required, Validators.maxLength(30)]],
     motifConsultationId: [0, Validators.min(1)],
   });
@@ -49,12 +58,23 @@ export class TicketsComponent implements OnInit {
   enregistrement = false;
   suppression?: number;
   erreurFormulaire = '';
+  acces: AccesPortail | null = null;
+  titulaire: TitulaireAcces | null = null;
+  readonly resume = resumeIdentite;
+  private readonly dialog = inject(MatDialog);
 
   ngOnInit(): void {
     if (this.auth.hasPermission('ACCUEIL.CREATE') || this.auth.hasPermission('ACCUEIL.UPDATE')) {
       this.motifs.getAllmotifconsultations().subscribe({next: data => this.motifConsultation = data});
     }
     this.liste.charger();
+    // Arrivée depuis la fiche patient tout juste créée : le ticket s'ouvre avec ce patient déjà choisi.
+    const pour = (typeof history === 'undefined' ? null : history.state?.nouveauTicketPour) as PatientChoisi | null;
+    if (pour?.id && this.auth.hasPermission('ACCUEIL.CREATE')) {
+      this.nouveau();
+      this.choisirPatient(pour);
+      history.replaceState({...history.state, nouveauTicketPour: null}, '');
+    }
   }
 
   nouveau(): void {
@@ -77,6 +97,39 @@ export class TicketsComponent implements OnInit {
     if (patient?.phone && !this.form.controls.tel.value) this.form.patchValue({tel: patient.phone});
   }
 
+  /** Patient introuvable : sa fiche se crée sans quitter le ticket, puis il est choisi d'office. */
+  creerFiche(terme: string): void {
+    const chiffres = terme.replace(/\D/g, '');
+    const pre = chiffres.length >= 6 && chiffres.length >= terme.replace(/\s/g, '').length - 4 ? {phone: terme} : {nom: terme};
+    this.dialog.open(AjouterPatientComponent, {width: '720px', maxWidth: '95vw', data: {prefill: pre}})
+      .afterClosed().subscribe(cree => {
+        if (!cree || typeof cree !== 'object') return;
+        const p = cree as Patient;
+        this.choisirPatient({id: p.id, nom: p.nom, prenom: p.prenom, phone: p.phone, numeroDossier: p.numeroDossier, sexe: p.sexe,
+          age: p.ageActuel ?? p.age, dateNaissance: p.dateNaissance, dateNaissanceEstimee: p.dateNaissanceEstimee});
+        if (p.accesPortail) {
+          this.titulaire = {prenom: p.prenom, nom: p.nom, numeroDossier: p.numeroDossier};
+          this.acces = p.accesPortail;
+        }
+      });
+  }
+
+  fermerAcces(): void { this.acces = null; this.titulaire = null; }
+
+  /** Prochaine étape de la visite : caisse, puis triage, puis consultation (une analyse ajoutée renvoie à la caisse). */
+  etape(t: Ticket): EtapeVisite {
+    if (!t.patientAccueil) return 'terminee';
+    if (!t.estPaye) return 'caisse';
+    if (t.etat === 'Traiter' || t.consulte) return 'terminee';
+    return t.trie ? 'consultation' : 'triage';
+  }
+
+  etapeFaite(t: Ticket, e: 'caisse' | 'triage' | 'consultation'): boolean {
+    if (e === 'caisse') return !!t.estPaye;
+    if (e === 'triage') return !!t.trie;
+    return !!t.consulte || t.etat === 'Traiter';
+  }
+
   fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
 
   enregistrer(): void {
@@ -85,7 +138,7 @@ export class TicketsComponent implements OnInit {
     if (!this.selection && !this.patient) { this.erreurFormulaire = 'Choisissez le patient avant de créer le ticket.'; return; }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.erreurFormulaire = 'Renseignez la description, le téléphone et le motif.';
+      this.erreurFormulaire = 'Choisissez le motif et renseignez le téléphone.';
       return;
     }
     const valeurs = this.form.getRawValue();
@@ -103,10 +156,14 @@ export class TicketsComponent implements OnInit {
     this.enregistrement = true;
     (modification ? this.ticketService.updateTicket(corps) : this.ticketService.createTicket(corps))
       .pipe(finalize(() => this.enregistrement = false)).subscribe({
-        next: () => {
+        next: cree => {
           this.modaleOuverte = false;
-          this.snackBar.open(modification ? 'Ticket modifié.' : 'Ticket créé.', 'Fermer', {duration: 3000});
           this.liste.charger();
+          if (modification) { this.snackBar.open('Ticket modifié.', 'Fermer', {duration: 3000}); return; }
+          // Étape suivante proposée : la caisse (le patient règle avant le triage et la consultation).
+          const peutEncaisser = this.auth.hasPermission('CAISSE.READ') && !!cree?.id;
+          this.snackBar.open('Ticket créé. Étape suivante : la caisse.', peutEncaisser ? 'Aller à la caisse' : 'OK', {duration: 8000})
+            .onAction().subscribe(() => { if (peutEncaisser) void this.router.navigate(['/caisse', cree.id]); });
         },
         error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error
           ? erreur.error : modification ? 'Impossible de modifier le ticket.' : 'Impossible de créer le ticket.',

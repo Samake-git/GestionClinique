@@ -129,6 +129,21 @@ export class CaisseComponent implements OnInit, OnDestroy {
 
   ouvrir(): void { this.enregistrer('', {}, 'Facture ouverte.'); }
 
+  get totalAAjouter(): number {
+    return this.analysesAAjouter.reduce((somme, a) => somme + a.prixUnitaire * a.quantite, 0);
+  }
+
+  aDesAnalyses(facture: {lignes: LigneFacture[]}): boolean { return facture.lignes.some(l => !!l.analyseId); }
+
+  /** Toutes les analyses prescrites et pas encore facturées, l'une après l'autre (le serveur refuse les doublons). */
+  toutAjouter(): void {
+    const suivante = this.analysesAAjouter[0];
+    if (!suivante?.analyseId) return;
+    const restantes = this.analysesAAjouter.length;
+    this.enregistrer(`/analyses/${suivante.analyseId}`, {}, restantes > 1 ? 'Analyses ajoutées à la facture.' : 'Analyse ajoutée à la facture.',
+      () => { if (restantes > 1) setTimeout(() => this.toutAjouter()); else this.modaleAnalyses = false; });
+  }
+
   ajouterAnalyse(ligne: LigneFacture): void {
     if (ligne.analyseId) this.enregistrer(`/analyses/${ligne.analyseId}`, {}, 'Analyse ajoutée à la facture.');
   }

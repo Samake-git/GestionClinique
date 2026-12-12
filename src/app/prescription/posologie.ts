@@ -138,7 +138,7 @@ function jours(duree: string): number | null {
 }
 
 /** « Boîte de 20 », « Flacon de 100 ml » : nombre de boîtes ou de flacons à acheter. */
-function conditionnement(total: number, unite: string, presentation?: string | null): string {
+function conditionnementVendu(total: number, unite: string, presentation?: string | null): string {
   const p = /^\s*(\p{L}+)\D*?(\d+)\s*(ml)?/iu.exec(presentation ?? '');
   if (!p) return '';
   const contenant = p[1].toLowerCase();
@@ -150,25 +150,49 @@ function conditionnement(total: number, unite: string, presentation?: string | n
   return `${nombre} ${nom} de ${contenance}${enMl ? ' ml' : ''}`;
 }
 
+/** Conditionnement courant quand la pharmacie n’a pas indiqué le sien (même règle que le serveur). */
+function presentationParDefaut(unite: string, forme?: string | null): string {
+  if (['comprimé', 'gélule', 'capsule'].includes(unite)) return 'Plaquette de 10';
+  if (unite === 'sachet' || unite === 'suppositoire') return 'Boîte de 10';
+  if (unite === 'ovule') return 'Boîte de 6';
+  if (unite === 'ml') return normaliser(forme).includes('perfusion') ? '' : 'Flacon de 100 ml';
+  return '';
+}
+
+function conditionnement(total: number, unite: string, presentation?: string | null, forme?: string | null): string {
+  return conditionnementVendu(total, unite, presentation) || conditionnementVendu(total, unite, presentationParDefaut(unite, forme));
+}
+
+const UNITES_DOSE = ['comprimé', 'gélule', 'sachet', 'capsule', 'suppositoire', 'ampoule', 'ovule', 'ml',
+  'cuillère-mesure', 'cuillère à café', 'cuillère à soupe', 'cuillère', 'goutte', 'bouffée', 'application'];
+
+function compter(nombre: number, contenant: string): string {
+  const n = Math.max(1, Math.floor(nombre));
+  return `${n} ${contenant}${n > 1 ? 's' : ''}`;
+}
+
 /**
- * « 1 gélule », « 3 fois par jour », « 7 jours », « Boîte de 12 » → « 21 gélules, soit 2 boîtes de 12 ».
- * Vide quand le calcul n’a pas de sens (crème, si besoin…).
+ * Ce que le patient achète, toujours en conditionnements : « 21 gélules, soit 2 boîtes de 12 », « 3 plaquettes de 10 »,
+ * « 2 flacons de 100 ml », « 1 tube ». Sans conditionnement connu, un conditionnement courant ; « si besoin » : un seul.
  */
-export function quantiteCalculee(dose: string, frequence: string, duree: string, presentation?: string | null): string {
+export function quantiteCalculee(dose: string, frequence: string, duree: string, presentation?: string | null,
+                                 forme?: string | null): string {
   const m = NOMBRE.exec(dose ?? '');
-  if (!m) return '';
-  const unite = UNITES.find(u => m[2].trim().toLowerCase().startsWith(u));
+  let unite = m ? UNITES_DOSE.find(u => m[2].trim().toLowerCase().startsWith(u)) : undefined;
+  if (unite === 'cuillère') unite = 'cuillère-mesure';
+  let parPrise = m && unite ? valeur(m[1]) : 0;
+  if (!unite && forme) unite = uniteDeForme(forme);
   if (!unite) return '';
-  const parPrise = valeur(m[1]);
+  if (unite.startsWith('cuillère')) { parPrise *= unite === 'cuillère à soupe' ? 15 : 5; unite = 'ml'; }
   const prises = prisesParJour(frequence);
   const nbJours = jours(duree);
-  let total: number;
-  if (prises === 0) total = parPrise;
-  else if (prises === null || nbJours === null) return '';
-  else total = parPrise * prises * nbJours;
+  const total = parPrise <= 0 ? null : prises === 0 ? parPrise : prises === null || nbJours === null ? null : parPrise * prises * nbJours;
+  if (unite === 'goutte' || unite === 'bouffée') return compter(total === null ? 1 : Math.ceil(total / 200), 'flacon');
+  if (unite === 'application') return compter(nbJours === null ? 1 : Math.ceil(nbJours / 14), 'tube');
+  if (total === null) return conditionnement(1, unite, presentation, forme);
   const arrondi = Math.ceil(total);
   const quantite = `${arrondi} ${pluriel(unite, arrondi)}`;
-  const boites = conditionnement(arrondi, unite, presentation);
+  const boites = conditionnement(arrondi, unite, presentation, forme);
   return boites ? `${quantite}, soit ${boites}` : quantite;
 }
 
