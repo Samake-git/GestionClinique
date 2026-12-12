@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,8 +11,10 @@ import {
   Pagee, Recurrente, STATUTS_DEPENSE, StatutDepense, TableauDepenses,
 } from '../service/depenses.service';
 import { GuideComponent } from '../shared/guide.component';
+import { ModaleComponent } from '../shared/modale.component';
 
 type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fournisseurs' | 'categories';
+const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes', 'fournisseurs', 'categories'];
 
 /**
  * Dépenses de la structure : tableau de bord (budget, recettes − dépenses, espèces du jour), saisie avec pièce jointe,
@@ -19,7 +22,7 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
  */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, ModaleComponent],
   template: `
 <main class="ui-page depenses">
   <header class="ui-heading">
@@ -45,7 +48,6 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
   @if (erreur()) { <p class="notice erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon>{{ erreur() }}</p> }
   @if (message()) { <p class="notice succes" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ message() }}</p> }
 
-  <div class="zone" [class.avec-panneau]="panneau() !== null">
   <div class="contenu">
   @switch (onglet()) {
     @case ('tableau') {
@@ -79,7 +81,7 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
             <dl class="tresorerie">
               <div><dt>Entrées en espèces (reçus de caisse)</dt><dd class="pos">+ {{ fcfa(t.tresorerie.encaisseEspeces) }}</dd></div>
               <div><dt>Dépenses payées en espèces</dt><dd class="neg">− {{ fcfa(t.tresorerie.depenseEspeces) }}</dd></div>
-              <div class="total"><dt>Doit rester dans la caisse</dt><dd>{{ fcfa(t.tresorerie.solde) }}</dd></div>
+              <div class="total"><dt>Doit rester dans la caisse</dt><dd [class.neg]="t.tresorerie.solde < 0">{{ fcfa(t.tresorerie.solde) }}</dd></div>
             </dl>
             <p class="aide">À rapprocher du tiroir-caisse en fin de journée.</p>
           </section>
@@ -201,23 +203,6 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
         <div class="entete"><h2>Charges qui reviennent chaque mois</h2>
           @if (peutValider) { <button class="ui-button" type="button" (click)="editerRecurrente()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter une charge</button> }</div>
         <p class="aide">Loyer, salaires, internet, gardiennage… À l’échéance, un clic les enregistre pour le mois : elles suivent ensuite le circuit normal.</p>
-        @if (recurrenteEditee; as r) {
-          <form class="formulaire compact" (ngSubmit)="enregistrerRecurrente()">
-            <label class="large">Objet <input name="libelle" [(ngModel)]="r.libelle" required maxlength="200" placeholder="Ex. Loyer du bâtiment"></label>
-            <label>Catégorie <select name="categorieId" [(ngModel)]="r.categorieId" required>
-              @for (c of categoriesActives(); track c.id) { <option [ngValue]="c.id">{{ c.libelle }}</option> }</select></label>
-            <label>Fournisseur <select name="fournisseurId" [(ngModel)]="r.fournisseurId">
-              <option [ngValue]="null">—</option>
-              @for (f of fournisseursActifs(); track f.id) { <option [ngValue]="f.id">{{ f.nom }}</option> }</select></label>
-            <label>Montant (FCFA) <input type="number" name="montant" [(ngModel)]="r.montant" min="1" required></label>
-            <label>Service <select name="service" [(ngModel)]="r.service">
-              @for (s of services(); track s) { <option [value]="s">{{ service(s) }}</option> }</select></label>
-            <label>Jour d’échéance <input type="number" name="jour" [(ngModel)]="r.jour" min="1" max="28" required></label>
-            @if (r.id) { <label class="case"><input type="checkbox" name="actif" [(ngModel)]="r.actif"> Active</label> }
-            <div class="boutons"><button class="ui-button primary" type="submit" [disabled]="occupe()">Enregistrer</button>
-              <button class="ui-button" type="button" (click)="recurrenteEditee = null">Fermer</button></div>
-          </form>
-        }
         <table class="ui-table">
           <thead><tr><th>Jour</th><th>Charge</th><th>Catégorie</th><th class="num">Montant</th><th>Ce mois</th><th></th></tr></thead>
           <tbody>
@@ -250,19 +235,6 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
       <section class="ui-panel">
         <div class="entete"><h2>Fournisseurs et bénéficiaires</h2>
           @if (peutSaisir) { <button class="ui-button" type="button" (click)="editerFournisseur()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter un fournisseur</button> }</div>
-        @if (fournisseurEdite; as f) {
-          <form class="formulaire compact" (ngSubmit)="enregistrerFournisseur()">
-            <label class="large">Nom <input name="nom" [(ngModel)]="f.nom" required maxlength="120" placeholder="Ex. Grossiste, EDM, propriétaire"></label>
-            <label>Téléphone <input name="telephone" [(ngModel)]="f.telephone" maxlength="30"></label>
-            <label>NIF <input name="nif" [(ngModel)]="f.nif" maxlength="40"></label>
-            <label class="large">Adresse <input name="adresse" [(ngModel)]="f.adresse" maxlength="160"></label>
-            <label class="large">Compte bancaire ou n° Mobile Money <input name="comptePaiement" [(ngModel)]="f.comptePaiement" maxlength="80"></label>
-            <label class="large">Note <input name="note" [(ngModel)]="f.note" maxlength="300"></label>
-            @if (f.id) { <label class="case"><input type="checkbox" name="actif" [(ngModel)]="f.actif"> Actif</label> }
-            <div class="boutons"><button class="ui-button primary" type="submit" [disabled]="occupe()">Enregistrer</button>
-              <button class="ui-button" type="button" (click)="fournisseurEdite = null">Fermer</button></div>
-          </form>
-        }
         <table class="ui-table">
           <thead><tr><th>Nom</th><th>Téléphone</th><th>NIF</th><th>Compte de paiement</th><th></th></tr></thead>
           <tbody>
@@ -291,18 +263,6 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
         <div class="entete"><h2>Catégories de dépenses et budgets mensuels</h2>
           @if (peutValider) { <button class="ui-button" type="button" (click)="editerCategorie()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter une catégorie</button> }</div>
         <p class="aide">Les catégories suivent le plan comptable SYSCOHADA et ont été préparées selon les services de votre structure. Fixez un budget pour être alerté en cas de dépassement.</p>
-        @if (categorieEditee; as c) {
-          <form class="formulaire compact" (ngSubmit)="enregistrerCategorie()">
-            <label class="large">Nom <input name="libelle" [(ngModel)]="c.libelle" required maxlength="100"></label>
-            <label>Compte <input name="compte" [(ngModel)]="c.compte" maxlength="12" placeholder="Ex. 6052"></label>
-            <label>Famille <select name="groupe" [(ngModel)]="c.groupe">
-              @for (g of groupes; track g.cle) { <option [value]="g.cle">{{ g.libelle }}</option> }</select></label>
-            <label>Budget mensuel (FCFA) <input type="number" name="budget" [(ngModel)]="c.budgetMensuel" min="0"></label>
-            @if (c.id) { <label class="case"><input type="checkbox" name="actif" [(ngModel)]="c.actif"> Active</label> }
-            <div class="boutons"><button class="ui-button primary" type="submit" [disabled]="occupe()">Enregistrer</button>
-              <button class="ui-button" type="button" (click)="categorieEditee = null">Fermer</button></div>
-          </form>
-        }
         <table class="ui-table">
           <thead><tr><th>Compte</th><th>Catégorie</th><th>Famille</th><th class="num">Budget mensuel</th><th></th></tr></thead>
           <tbody>
@@ -318,131 +278,253 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
   }
   </div>
 
-  @if (panneau() !== null) {
-    <aside class="ui-panel panneau" aria-labelledby="titre-panneau">
-      <div class="entete">
-        <h2 id="titre-panneau">{{ panneau() === 'form' ? (formulaire.id ? 'Modifier la dépense' : 'Nouvelle dépense') : (courante()?.numero ?? '') }}</h2>
-        <button class="ui-button petit" type="button" (click)="fermer()" aria-label="Fermer"><mat-icon aria-hidden="true">close</mat-icon></button>
-      </div>
-
-      @if (panneau() === 'form') {
-        <form class="formulaire" (ngSubmit)="enregistrer()">
-          <label class="large">Objet de la dépense <input name="libelle" [(ngModel)]="formulaire.demande.libelle" required maxlength="200"
-                 placeholder="Ex. Facture d’électricité de novembre"></label>
-          <label>Montant (FCFA) <input type="number" name="montant" [(ngModel)]="formulaire.demande.montant" min="1" required></label>
-          <label>Date <input type="date" name="date" [(ngModel)]="formulaire.demande.dateDepense" required></label>
-          <label class="large">Catégorie <select name="categorie" [(ngModel)]="formulaire.demande.categorieId" required>
-            <option [ngValue]="null" disabled>Choisir…</option>
-            @for (c of categoriesActives(); track c.id) { <option [ngValue]="c.id">{{ c.libelle }}@if (c.compte) { ({{ c.compte }}) }</option> }
-          </select></label>
-          <label>Service concerné <select name="service" [(ngModel)]="formulaire.demande.service">
-            @for (s of services(); track s) { <option [value]="s">{{ service(s) }}</option> }</select></label>
-          <label>Fournisseur <select name="fournisseur" [(ngModel)]="formulaire.demande.fournisseurId">
-            <option [ngValue]="null">— Autre bénéficiaire —</option>
-            @for (f of fournisseursActifs(); track f.id) { <option [ngValue]="f.id">{{ f.nom }}</option> }</select></label>
-          @if (!formulaire.demande.fournisseurId) {
-            <label class="large">Bénéficiaire <input name="beneficiaire" [(ngModel)]="formulaire.demande.beneficiaire" maxlength="120" placeholder="Nom de la personne ou de l’entreprise payée"></label>
-          }
-          <label>N° de facture ou de bon <input name="piece" [(ngModel)]="formulaire.demande.pieceReference" maxlength="60"></label>
-          <label class="large">Facture ou reçu (photo ou PDF, 5 Mo max.) <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="fichierChoisi($event)"></label>
-          <label class="large">Note <textarea name="note" [(ngModel)]="formulaire.demande.note" maxlength="500" rows="2"></textarea></label>
-          @if (seuilInfo(); as info) { <p class="aide large">{{ info }}</p> }
-          <div class="boutons large"><button class="ui-button primary" type="submit" [disabled]="occupe()">
-            <mat-icon aria-hidden="true">save</mat-icon> {{ formulaire.id ? 'Enregistrer et renvoyer' : 'Enregistrer la dépense' }}</button></div>
-        </form>
-      }
-
-      @if (panneau() === 'detail' && courante(); as d) {
-        <div class="fiche">
-          <span class="statut" [class]="'statut ' + d.statut"><mat-icon aria-hidden="true">{{ statutsInfo[d.statut].icone }}</mat-icon>{{ statutsInfo[d.statut].libelle }}</span>
-          <p class="gros">{{ fcfa(d.montant) }}</p>
-          <p class="objet">{{ d.libelle }}</p>
-          <dl>
-            <div><dt>Date</dt><dd>{{ d.dateDepense | date:'dd/MM/yyyy' }}</dd></div>
-            <div><dt>Catégorie</dt><dd>{{ d.categorie }} @if (d.compte) { <small>({{ d.compte }})</small> }</dd></div>
-            <div><dt>Service</dt><dd>{{ service(d.service) }}</dd></div>
-            <div><dt>Payé à</dt><dd>{{ d.fournisseur || d.beneficiaire || '—' }}</dd></div>
-            @if (d.pieceReference) { <div><dt>Facture n°</dt><dd>{{ d.pieceReference }}</dd></div> }
-            @if (d.note) { <div><dt>Note</dt><dd>{{ d.note }}</dd></div> }
-          </dl>
-          <ol class="circuit">
-            <li class="fait"><strong>Saisie</strong> par {{ d.demandeurNom || '—' }} le {{ d.creeLe | date:'dd/MM/yyyy HH:mm' }}</li>
-            @if (d.valideLe) {
-              <li [class.fait]="d.statut !== 'REJETEE'" [class.refus]="d.statut === 'REJETEE'">
-                <strong>{{ d.statut === 'REJETEE' ? 'Rejetée' : 'Validée' }}</strong> {{ d.validationOffice ? 'd’office (petite dépense)' : 'par ' + d.valideParNom }}
-                le {{ d.valideLe | date:'dd/MM/yyyy HH:mm' }} @if (d.motifRejet) { <em>— {{ d.motifRejet }}</em> }</li>
-            } @else if (d.statut === 'A_VALIDER') { <li><strong>En attente de validation</strong></li> }
-            @if (d.payeLe) { <li class="fait"><strong>Payée</strong> par {{ d.payeParNom }} le {{ d.payeLe | date:'dd/MM/yyyy HH:mm' }} — {{ mode(d.modePaiement) }}
-              @if (d.referencePaiement) { <small>réf. {{ d.referencePaiement }}</small> }</li> }
-            @if (d.annuleLe) { <li class="refus"><strong>Annulée</strong> le {{ d.annuleLe | date:'dd/MM/yyyy HH:mm' }} — {{ d.motifAnnulation }}</li> }
-          </ol>
-
-          <div class="piece">
-            @if (d.justificatifNom) {
-              <button class="ui-button" type="button" (click)="voirPiece(d)"><mat-icon aria-hidden="true">attach_file</mat-icon> Voir la facture jointe</button>
-            } @else { <p class="aide"><mat-icon aria-hidden="true">warning_amber</mat-icon> Aucune facture jointe.</p> }
-            @if (d.statut !== 'ANNULEE' && peutSaisir) {
-              <label class="ui-button"><mat-icon aria-hidden="true">upload_file</mat-icon> {{ d.justificatifNom ? 'Remplacer' : 'Joindre' }} la pièce
-                <input type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" (change)="joindre(d, $event)"></label>
-            }
-          </div>
-
-          <div class="actions-fiche">
-            <a class="ui-button" [routerLink]="['/depenses', d.id, 'bon']"><mat-icon aria-hidden="true">print</mat-icon> Bon de dépense</a>
-            @if (modifiable(d)) { <button class="ui-button" type="button" (click)="modifier(d)"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button> }
-            @if (d.statut === 'A_VALIDER' && peutValider) {
-              <button class="ui-button primary" type="button" (click)="valider(d)" [disabled]="occupe()"><mat-icon aria-hidden="true">thumb_up</mat-icon> Valider</button>
-            }
-            @if (d.statut === 'VALIDEE' && peutPayer) {
-              <button class="ui-button primary" type="button" (click)="action.set('payer')"><mat-icon aria-hidden="true">payments</mat-icon> Payer</button>
-            }
-            @if ((d.statut === 'A_VALIDER' || d.statut === 'VALIDEE') && peutValider) {
-              <button class="ui-button" type="button" (click)="action.set('rejeter')"><mat-icon aria-hidden="true">block</mat-icon> Rejeter</button>
-            }
-            @if (d.statut !== 'ANNULEE' && peutValider && (d.statut !== 'PAYEE' || auth.isUserAdmin())) {
-              <button class="ui-button danger" type="button" (click)="action.set('annuler')"><mat-icon aria-hidden="true">cancel</mat-icon> Annuler</button>
-            }
-          </div>
-
-          @switch (action()) {
-            @case ('payer') {
-              <form class="formulaire compact sous-action" (ngSubmit)="payer(d)">
-                <fieldset class="modes large"><legend>Mode de paiement</legend>
-                  @for (m of modes; track m.cle) {
-                    <label [class.actif]="paiement.mode === m.cle"><input type="radio" name="mode" [value]="m.cle" [(ngModel)]="paiement.mode" hidden>
-                      <mat-icon aria-hidden="true">{{ m.icone }}</mat-icon>{{ m.libelle }}</label>
-                  }
-                </fieldset>
-                @if (paiement.mode !== 'ESPECES') {
-                  <label class="large">Référence (n° de chèque, de virement, de transaction) <input name="ref" [(ngModel)]="paiement.reference" required maxlength="80"></label>
-                }
-                <div class="boutons large"><button class="ui-button primary" type="submit" [disabled]="occupe()">Confirmer le paiement de {{ fcfa(d.montant) }}</button>
-                  <button class="ui-button" type="button" (click)="action.set(null)">Retour</button></div>
-              </form>
-            }
-            @case ('rejeter') {
-              <form class="formulaire compact sous-action" (ngSubmit)="rejeter(d)">
-                <label class="large">Motif du rejet <input name="motif" [(ngModel)]="motif" required maxlength="300" placeholder="Ex. Facture manquante, montant à revoir"></label>
-                <div class="boutons large"><button class="ui-button primary" type="submit" [disabled]="occupe()">Rejeter</button>
-                  <button class="ui-button" type="button" (click)="action.set(null)">Retour</button></div>
-              </form>
-            }
-            @case ('annuler') {
-              <form class="formulaire compact sous-action" (ngSubmit)="annuler(d)">
-                <label class="large">Motif de l’annulation <input name="motif" [(ngModel)]="motif" required maxlength="300"></label>
-                <div class="boutons large"><button class="ui-button danger" type="submit" [disabled]="occupe()">Annuler la dépense</button>
-                  <button class="ui-button" type="button" (click)="action.set(null)">Retour</button></div>
-              </form>
-            }
-          }
-        </div>
-      }
-    </aside>
-  }
-  </div>
 </main>
 
+<!-- Saisie ou modification d'une dépense -->
+<app-modale [ouverte]="modale() === 'form'" [titre]="formulaire.id ? 'Modifier la dépense' : 'Nouvelle dépense'" icone="request_quote" largeur="44rem"
+  [sousTitre]="formulaire.id ? 'Après modification, elle repart à la validation.' : 'Joignez la facture : la direction la verra pour valider.'"
+  [occupee]="occupe()" (fermee)="fermerModale()">
+  <form id="form-depense" class="ui-grille" (ngSubmit)="enregistrer()">
+    <label class="ui-field large">Objet de la dépense *
+      <input name="libelle" [(ngModel)]="formulaire.demande.libelle" required maxlength="200" placeholder="Ex. Facture d’électricité de novembre"></label>
+    <label class="ui-field">Montant (FCFA) *
+      <input type="number" name="montant" [(ngModel)]="formulaire.demande.montant" min="1" required inputmode="numeric"></label>
+    <label class="ui-field">Date de la dépense *
+      <input type="date" name="date" [(ngModel)]="formulaire.demande.dateDepense" required></label>
+    <label class="ui-field">Catégorie *
+      <select name="categorie" [(ngModel)]="formulaire.demande.categorieId" required>
+        <option [ngValue]="null" disabled>Choisir…</option>
+        @for (g of categoriesParGroupe(); track g.libelle) {
+          <optgroup [label]="g.libelle">
+            @for (c of g.categories; track c.id) { <option [ngValue]="c.id">{{ c.libelle }}@if (c.compte) { ({{ c.compte }}) }</option> }
+          </optgroup>
+        }
+      </select></label>
+    <label class="ui-field">Service concerné
+      <select name="service" [(ngModel)]="formulaire.demande.service">
+        @for (s of services(); track s) { <option [value]="s">{{ service(s) }}</option> }</select></label>
+    <label class="ui-field">Fournisseur
+      <select name="fournisseur" [(ngModel)]="formulaire.demande.fournisseurId">
+        <option [ngValue]="null">— Autre bénéficiaire —</option>
+        @for (f of fournisseursActifs(); track f.id) { <option [ngValue]="f.id">{{ f.nom }}</option> }</select></label>
+    @if (!formulaire.demande.fournisseurId) {
+      <label class="ui-field">Bénéficiaire
+        <input name="beneficiaire" [(ngModel)]="formulaire.demande.beneficiaire" maxlength="120" placeholder="Personne ou entreprise payée"></label>
+    } @else { <span></span> }
+    <label class="ui-field">N° de facture ou de bon
+      <input name="piece" [(ngModel)]="formulaire.demande.pieceReference" maxlength="60"></label>
+    <label class="ui-field depot large" [class.rempli]="fichier">
+      <mat-icon aria-hidden="true">{{ fichier ? 'task' : 'upload_file' }}</mat-icon>
+      <span>{{ fichier ? fichier.name : 'Joindre la facture ou le reçu (photo ou PDF, 5 Mo maximum)' }}</span>
+      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="fichierChoisi($event)"></label>
+    <label class="ui-field large">Note
+      <textarea name="note" [(ngModel)]="formulaire.demande.note" maxlength="500" rows="2"></textarea></label>
+    @if (seuilInfo(); as info) { <p class="ui-info large">{{ info }}</p> }
+    @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermerModale()" [disabled]="occupe()">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-depense" [disabled]="occupe()">
+      <mat-icon aria-hidden="true">save</mat-icon> {{ formulaire.id ? 'Enregistrer et renvoyer' : 'Enregistrer la dépense' }}</button>
+  </ng-container>
+</app-modale>
+
+<!-- Fiche d'une dépense -->
+<app-modale [ouverte]="modale() === 'detail'" [titre]="courante()?.numero ?? ''" [sousTitre]="courante()?.libelle ?? ''" icone="receipt_long"
+  largeur="48rem" (fermee)="fermerModale()">
+  @if (courante(); as d) {
+    <div class="fiche">
+      <div class="fiche-tete">
+        <span [class]="'statut ' + d.statut"><mat-icon aria-hidden="true">{{ statutsInfo[d.statut].icone }}</mat-icon>{{ statutsInfo[d.statut].libelle }}</span>
+        <strong class="gros">{{ fcfa(d.montant) }}</strong>
+      </div>
+      <dl class="details-fiche">
+        <div><dt>Date</dt><dd>{{ d.dateDepense | date:'dd/MM/yyyy' }}</dd></div>
+        <div><dt>Catégorie</dt><dd>{{ d.categorie }} @if (d.compte) { <small>({{ d.compte }})</small> }</dd></div>
+        <div><dt>Service</dt><dd>{{ service(d.service) }}</dd></div>
+        <div><dt>Payé à</dt><dd>{{ d.fournisseur || d.beneficiaire || '—' }}</dd></div>
+        @if (d.pieceReference) { <div><dt>Facture n°</dt><dd>{{ d.pieceReference }}</dd></div> }
+        @if (d.note) { <div class="large"><dt>Note</dt><dd>{{ d.note }}</dd></div> }
+      </dl>
+      <ol class="circuit">
+        <li class="fait"><strong>Saisie</strong> par {{ d.demandeurNom || '—' }} le {{ d.creeLe | date:'dd/MM/yyyy à HH:mm' }}</li>
+        @if (d.valideLe) {
+          <li [class.fait]="d.statut !== 'REJETEE'" [class.refus]="d.statut === 'REJETEE'">
+            <strong>{{ d.statut === 'REJETEE' ? 'Rejetée' : 'Validée' }}</strong> {{ d.validationOffice ? 'd’office (petite dépense)' : 'par ' + d.valideParNom }}
+            le {{ d.valideLe | date:'dd/MM/yyyy à HH:mm' }} @if (d.motifRejet) { <em>— {{ d.motifRejet }}</em> }</li>
+        } @else if (d.statut === 'A_VALIDER') { <li class="attente"><strong>En attente de validation</strong></li> }
+        @if (d.payeLe) {
+          <li class="fait"><strong>Payée</strong> par {{ d.payeParNom }} le {{ d.payeLe | date:'dd/MM/yyyy à HH:mm' }} — {{ mode(d.modePaiement) }}
+            @if (d.referencePaiement) { <small>réf. {{ d.referencePaiement }}</small> }</li>
+        } @else if (d.statut === 'VALIDEE') { <li class="attente"><strong>En attente de paiement</strong></li> }
+        @if (d.annuleLe) { <li class="refus"><strong>Annulée</strong> le {{ d.annuleLe | date:'dd/MM/yyyy à HH:mm' }} — {{ d.motifAnnulation }}</li> }
+      </ol>
+      <div class="piece">
+        @if (d.justificatifNom) {
+          <button class="ui-button" type="button" (click)="voirPiece(d)"><mat-icon aria-hidden="true">attach_file</mat-icon> Voir la facture jointe</button>
+        } @else { <p class="ui-alerte petit"><mat-icon aria-hidden="true">warning_amber</mat-icon> Aucune facture jointe.</p> }
+        @if (d.statut !== 'ANNULEE' && peutSaisir) {
+          <label class="ui-button"><mat-icon aria-hidden="true">upload_file</mat-icon> {{ d.justificatifNom ? 'Remplacer' : 'Joindre' }} la pièce
+            <input type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" (change)="joindre(d, $event)"></label>
+        }
+      </div>
+    </div>
+  }
+  <ng-container actions>
+    @if (courante(); as d) {
+      <a class="ui-button" [routerLink]="['/depenses', d.id, 'bon']"><mat-icon aria-hidden="true">print</mat-icon> Bon de dépense</a>
+      @if (modifiable(d)) { <button class="ui-button" type="button" (click)="modifier(d)"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button> }
+      @if (d.statut !== 'ANNULEE' && peutValider && (d.statut !== 'PAYEE' || auth.isUserAdmin())) {
+        <button class="ui-button danger" type="button" (click)="demander('annuler', d)"><mat-icon aria-hidden="true">cancel</mat-icon> Annuler</button>
+      }
+      @if ((d.statut === 'A_VALIDER' || d.statut === 'VALIDEE') && peutValider) {
+        <button class="ui-button" type="button" (click)="demander('rejeter', d)"><mat-icon aria-hidden="true">block</mat-icon> Rejeter</button>
+      }
+      @if (d.statut === 'A_VALIDER' && peutValider) {
+        <button class="ui-button primary" type="button" (click)="valider(d)" [disabled]="occupe()"><mat-icon aria-hidden="true">thumb_up</mat-icon> Valider</button>
+      }
+      @if (d.statut === 'VALIDEE' && peutPayer) {
+        <button class="ui-button primary" type="button" (click)="demander('payer', d)"><mat-icon aria-hidden="true">payments</mat-icon> Payer</button>
+      }
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Paiement -->
+<app-modale [ouverte]="modale() === 'payer'" titre="Payer la dépense" [sousTitre]="(courante()?.numero ?? '') + ' · ' + fcfa(courante()?.montant)"
+  icone="payments" [occupee]="occupe()" (fermee)="retourFiche()">
+  @if (courante(); as d) {
+    <form id="form-payer" class="ui-grille" (ngSubmit)="payer(d)">
+      <p class="large recap">{{ d.libelle }} — payé à <strong>{{ d.fournisseur || d.beneficiaire || '—' }}</strong></p>
+      <fieldset class="ui-choix-groupe large"><legend>Mode de paiement</legend>
+        @for (m of modes; track m.cle) {
+          <label class="ui-choix"><input type="radio" name="mode" [value]="m.cle" [(ngModel)]="paiement.mode">
+            <mat-icon aria-hidden="true">{{ m.icone }}</mat-icon>{{ m.libelle }}</label>
+        }
+      </fieldset>
+      @if (paiement.mode !== 'ESPECES') {
+        <label class="ui-field large">Référence (n° de chèque, de virement ou de transaction) *
+          <input name="ref" [(ngModel)]="paiement.reference" required maxlength="80"></label>
+      } @else if (tableau() && d.montant > tableau()!.tresorerie.solde) {
+        <p class="ui-alerte large">Attention : la caisse n’a que {{ fcfa(tableau()!.tresorerie.solde) }} en espèces aujourd’hui d’après les reçus.
+          Vérifiez le tiroir ou payez autrement.</p>
+      } @else { <p class="ui-info large">L’argent sort de la caisse du jour : il sera déduit des espèces à garder dans le tiroir.</p> }
+      @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (courante(); as d) {
+      <button class="ui-button" type="button" (click)="retourFiche()" [disabled]="occupe()">Retour</button>
+      <button class="ui-button primary" type="submit" form="form-payer" [disabled]="occupe()">
+        <mat-icon aria-hidden="true">check</mat-icon> Confirmer le paiement de {{ fcfa(d.montant) }}</button>
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Rejet ou annulation -->
+<app-modale [ouverte]="modale() === 'rejeter' || modale() === 'annuler'" ton="danger" [occupee]="occupe()" (fermee)="retourFiche()"
+  [titre]="modale() === 'rejeter' ? 'Rejeter la dépense' : 'Annuler la dépense'" [icone]="modale() === 'rejeter' ? 'block' : 'cancel'"
+  [sousTitre]="(courante()?.numero ?? '') + ' · ' + fcfa(courante()?.montant)">
+  @if (courante(); as d) {
+    <form id="form-motif" class="ui-grille" (ngSubmit)="modale() === 'rejeter' ? rejeter(d) : annuler(d)">
+      <p class="large recap">{{ modale() === 'rejeter'
+        ? 'Le demandeur verra le motif et pourra corriger puis renvoyer sa dépense.'
+        : (d.statut === 'PAYEE' ? 'Cette dépense est déjà payée : l’annulation reste tracée avec son motif.' : 'La dépense sortira du circuit ; l’annulation reste tracée.') }}</p>
+      <label class="ui-field large">Motif *
+        <textarea name="motif" [(ngModel)]="motif" required maxlength="300" rows="3"
+          [placeholder]="modale() === 'rejeter' ? 'Ex. Facture manquante, montant à revoir' : 'Ex. Saisie en double'"></textarea></label>
+      @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (courante(); as d) {
+      <button class="ui-button" type="button" (click)="retourFiche()" [disabled]="occupe()">Retour</button>
+      <button class="ui-button danger" type="submit" form="form-motif" [disabled]="occupe() || !motif.trim()">
+        {{ modale() === 'rejeter' ? 'Rejeter' : 'Annuler la dépense' }}</button>
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Charge mensuelle -->
+<app-modale [ouverte]="!!recurrenteEditee" [titre]="recurrenteEditee?.id ? 'Modifier la charge mensuelle' : 'Nouvelle charge mensuelle'" icone="event_repeat"
+  sousTitre="Elle sera proposée chaque mois à son échéance." largeur="40rem" [occupee]="occupe()" (fermee)="recurrenteEditee = null">
+  @if (recurrenteEditee; as r) {
+    <form id="form-recurrente" class="ui-grille" (ngSubmit)="enregistrerRecurrente()">
+      <label class="ui-field large">Objet * <input name="libelle" [(ngModel)]="r.libelle" required maxlength="200" placeholder="Ex. Loyer du bâtiment"></label>
+      <label class="ui-field">Catégorie *
+        <select name="categorieId" [(ngModel)]="r.categorieId" required>
+          @for (g of categoriesParGroupe(); track g.libelle) {
+            <optgroup [label]="g.libelle">@for (c of g.categories; track c.id) { <option [ngValue]="c.id">{{ c.libelle }}</option> }</optgroup>
+          }
+        </select></label>
+      <label class="ui-field">Fournisseur
+        <select name="fournisseurId" [(ngModel)]="r.fournisseurId">
+          <option [ngValue]="null">—</option>
+          @for (f of fournisseursActifs(); track f.id) { <option [ngValue]="f.id">{{ f.nom }}</option> }</select></label>
+      <label class="ui-field">Montant (FCFA) * <input type="number" name="montant" [(ngModel)]="r.montant" min="1" required></label>
+      <label class="ui-field">Jour d’échéance (1 à 28) * <input type="number" name="jour" [(ngModel)]="r.jour" min="1" max="28" required></label>
+      <label class="ui-field">Service
+        <select name="service" [(ngModel)]="r.service">@for (s of services(); track s) { <option [value]="s">{{ service(s) }}</option> }</select></label>
+      @if (r.id) { <label class="ui-choix"><input type="checkbox" name="actif" [(ngModel)]="r.actif"> Charge active</label> }
+      @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (recurrenteEditee; as r) {
+      <button class="ui-button" type="button" (click)="recurrenteEditee = null" [disabled]="occupe()">Annuler</button>
+      <button class="ui-button primary" type="submit" form="form-recurrente" [disabled]="occupe()">Enregistrer</button>
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Fournisseur -->
+<app-modale [ouverte]="!!fournisseurEdite" [titre]="fournisseurEdite?.id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'" icone="storefront"
+  largeur="40rem" [occupee]="occupe()" (fermee)="fournisseurEdite = null">
+  @if (fournisseurEdite; as f) {
+    <form id="form-fournisseur" class="ui-grille" (ngSubmit)="enregistrerFournisseur()">
+      <label class="ui-field large">Nom * <input name="nom" [(ngModel)]="f.nom" required maxlength="120" placeholder="Ex. Grossiste, EDM, propriétaire"></label>
+      <label class="ui-field">Téléphone <input name="telephone" [(ngModel)]="f.telephone" maxlength="30" inputmode="tel"></label>
+      <label class="ui-field">NIF <input name="nif" [(ngModel)]="f.nif" maxlength="40"></label>
+      <label class="ui-field large">Adresse <input name="adresse" [(ngModel)]="f.adresse" maxlength="160"></label>
+      <label class="ui-field large">Compte bancaire ou n° Mobile Money <input name="comptePaiement" [(ngModel)]="f.comptePaiement" maxlength="80"></label>
+      <label class="ui-field large">Note <input name="note" [(ngModel)]="f.note" maxlength="300"></label>
+      @if (f.id) { <label class="ui-choix"><input type="checkbox" name="actif" [(ngModel)]="f.actif"> Fournisseur actif</label> }
+      @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (fournisseurEdite; as f) {
+      <button class="ui-button" type="button" (click)="fournisseurEdite = null" [disabled]="occupe()">Annuler</button>
+      <button class="ui-button primary" type="submit" form="form-fournisseur" [disabled]="occupe()">Enregistrer</button>
+    }
+  </ng-container>
+</app-modale>
+
+<!-- Catégorie -->
+<app-modale [ouverte]="!!categorieEditee" [titre]="categorieEditee?.id ? 'Modifier la catégorie' : 'Nouvelle catégorie'" icone="category"
+  sousTitre="Un budget mensuel permet d’être alerté en cas de dépassement." [occupee]="occupe()" (fermee)="categorieEditee = null">
+  @if (categorieEditee; as c) {
+    <form id="form-categorie" class="ui-grille" (ngSubmit)="enregistrerCategorie()">
+      <label class="ui-field large">Nom * <input name="libelle" [(ngModel)]="c.libelle" required maxlength="100"></label>
+      <label class="ui-field">Compte SYSCOHADA <input name="compte" [(ngModel)]="c.compte" maxlength="12" placeholder="Ex. 6052"></label>
+      <label class="ui-field">Budget mensuel (FCFA) <input type="number" name="budget" [(ngModel)]="c.budgetMensuel" min="0"></label>
+      <label class="ui-field large">Famille
+        <select name="groupe" [(ngModel)]="c.groupe">@for (g of groupes; track g.cle) { <option [value]="g.cle">{{ g.libelle }}</option> }</select></label>
+      @if (c.id) { <label class="ui-choix"><input type="checkbox" name="actif" [(ngModel)]="c.actif"> Catégorie active</label> }
+      @if (erreurModale()) { <p class="ui-alerte large" role="alert">{{ erreurModale() }}</p> }
+    </form>
+  }
+  <ng-container actions>
+    @if (categorieEditee; as c) {
+      <button class="ui-button" type="button" (click)="categorieEditee = null" [disabled]="occupe()">Annuler</button>
+      <button class="ui-button primary" type="submit" form="form-categorie" [disabled]="occupe()">Enregistrer</button>
+    }
+  </ng-container>
+</app-modale>
+
+
 <ng-template #tableauDepenses let-elements let-actions="actions">
+  @if (elements.length || !actions) {
   <div class="defilement">
   <table class="ui-table">
     <thead><tr><th>Date</th><th>N°</th><th>Objet</th><th>Catégorie</th><th>Payé à</th><th class="num">Montant</th><th>Statut</th>
@@ -462,17 +544,18 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
           @if (actions === 'valider') {
             <td class="actions" (click)="$event.stopPropagation()">
               <button class="ui-button primary petit" type="button" (click)="valider(d)" [disabled]="occupe()">Valider</button>
-              <button class="ui-button petit" type="button" (click)="ouvrir(d); action.set('rejeter')">Rejeter</button></td>
+              <button class="ui-button petit" type="button" (click)="demander('rejeter', d)">Rejeter</button></td>
           }
           @if (actions === 'payer') {
             <td class="actions" (click)="$event.stopPropagation()">
-              <button class="ui-button primary petit" type="button" (click)="ouvrir(d); action.set('payer')">Payer</button></td>
+              <button class="ui-button primary petit" type="button" (click)="demander('payer', d)">Payer</button></td>
           }
         </tr>
       } @empty { @if (!actions) { <tr><td colspan="7" class="vide">Aucune dépense sur cette période.</td></tr> } }
     </tbody>
   </table>
   </div>
+  }
 </ng-template>
   `,
   styles: [`
@@ -480,10 +563,7 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
     .notice { display: flex; align-items: center; gap: .5rem; padding: .65rem .9rem; border-radius: 10px; border: 1px solid var(--line); margin: 0 0 .9rem; }
     .notice.erreur { color: #842637; background: #fff1f3; border-color: #ebbec7; }
     .notice.succes { color: #14564e; background: var(--accent-soft); border-color: #b5dcd1; }
-    .zone { display: grid; gap: 1rem; align-items: start; }
-    .zone.avec-panneau { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); }
     .contenu { display: grid; gap: 1rem; min-width: 0; }
-    .panneau { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
     h2 { margin: 0 0 .6rem; font: 700 1.08rem/1.3 var(--title-font); }
     h3 { margin: 1rem 0 .4rem; font-size: .9rem; }
     .entete { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .4rem; }
@@ -592,10 +672,29 @@ type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fourn
     .modes label.actif { border-color: var(--accent); background: var(--accent-soft); color: #14564e; }
     .ui-button.petit { padding: .3rem .6rem; min-height: 0; font-size: .8rem; }
     .ui-button.danger { color: #842637; border-color: #ebbec7; }
-    @media (max-width: 1100px) { .zone.avec-panneau { grid-template-columns: 1fr; } .panneau { position: static; max-height: none; } }
+    app-modale .ui-button.danger[type=submit] { background: #b42335; border-color: #b42335; color: #fff; }
+    .fiche-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .details-fiche { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .55rem 1.2rem; padding: .8rem 1rem; border-radius: 14px;
+      background: #f7faf9; border: 1px solid var(--line); }
+    .details-fiche div { display: grid; gap: .1rem; }
+    .details-fiche .large { grid-column: 1 / -1; }
+    .details-fiche dt { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+    .details-fiche dd { margin: 0; font-weight: 600; }
+    .circuit .attente { color: #7a4a00; }
+    .circuit .attente::marker { color: #d97706; }
+    .ui-alerte.petit { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .7rem; font-size: .85rem; }
+    .ui-alerte.petit mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+    .recap { margin: 0; color: var(--muted); }
+    .recap strong { color: var(--ink); }
+    .depot { display: flex !important; align-items: center; gap: .7rem; padding: .9rem 1rem; border: 2px dashed #b5dcd1; border-radius: 14px;
+      background: #f6fbf9; cursor: pointer; color: #14564e !important; font-weight: 600; position: relative; }
+    .depot:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .depot.rempli { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+    .depot input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .ui-choix mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
+    @media (max-width: 560px) { .details-fiche { grid-template-columns: 1fr; } }
     @media print {
-      .ui-heading .table-actions, .ui-onglets, .filtres, .pagination, .panneau, app-guide { display: none !important; }
-      .zone.avec-panneau { grid-template-columns: 1fr; }
+      .ui-heading .table-actions, .ui-onglets, .filtres, .pagination, app-guide { display: none !important; }
     }
   `],
 })
@@ -604,6 +703,7 @@ export class DepensesComponent implements OnInit {
   private readonly api = inject(DepensesService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly statutsInfo = STATUTS_DEPENSE;
   readonly statuts = (Object.keys(STATUTS_DEPENSE) as StatutDepense[]).map(cle => ({cle, libelle: STATUTS_DEPENSE[cle].libelle}));
@@ -627,13 +727,19 @@ export class DepensesComponent implements OnInit {
   readonly occupe = signal(false);
   readonly erreur = signal('');
   readonly message = signal('');
-  readonly panneau = signal<'form' | 'detail' | null>(null);
+  /** Fenêtre ouverte : saisie, fiche d'une dépense, ou une action sur elle. */
+  readonly modale = signal<'form' | 'detail' | 'payer' | 'rejeter' | 'annuler' | null>(null);
+  readonly erreurModale = signal('');
   readonly courante = signal<Depense | null>(null);
-  readonly action = signal<'payer' | 'rejeter' | 'annuler' | null>(null);
   readonly seuilValidation = signal(0);
 
   readonly categoriesActives = computed(() => this.categories().filter(c => c.actif));
   readonly fournisseursActifs = computed(() => this.fournisseurs().filter(f => f.actif));
+  /** Catégories rangées par famille, dans l'ordre du plan de charges. */
+  readonly categoriesParGroupe = computed(() => GROUPES_CATEGORIE
+    .map(g => ({libelle: g.libelle, categories: this.categoriesActives().filter(c => c.groupe === g.cle)
+      .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))}))
+    .filter(g => g.categories.length));
   readonly onglets = computed(() => {
     const t = this.tableau();
     const liste: {cle: Onglet; libelle: string; icone: string; compte?: number}[] = [
@@ -664,17 +770,33 @@ export class DepensesComponent implements OnInit {
     this.api.fournisseurs().subscribe({next: f => this.fournisseurs.set(f)});
     this.api.services().subscribe({next: s => this.services.set(s)});
     this.api.parametres().subscribe({next: p => { this.seuilValidation.set(p.seuilValidation); this.seuil = p.seuilValidation; }});
-    const onglet = this.route.snapshot.queryParamMap.get('onglet') as Onglet | null;
-    this.chargerTableau();
-    this.changer(onglet && ['tableau', 'liste', 'valider', 'payer', 'recurrentes', 'fournisseurs', 'categories'].includes(onglet) ? onglet : 'tableau');
-    const id = Number(this.route.snapshot.queryParamMap.get('depense'));
-    if (id) this.api.detail(id).subscribe({next: d => this.ouvrir(d)});
+    if (this.route.snapshot.queryParamMap.get('onglet') !== null) this.chargerTableau();
+    // Le sous-menu change seulement l'adresse : la page suit les paramètres sans se recharger.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const action = params.get('action');
+      const demande = params.get('onglet') as Onglet | null;
+      const onglet: Onglet = action === 'charges' ? 'recurrentes'
+        : demande && ONGLETS.includes(demande) ? demande : 'tableau';
+      const statut = params.get('statut') as StatutDepense | null;
+      if (onglet === 'liste') this.filtres.statut = statut && statut in STATUTS_DEPENSE ? statut : '';
+      this.afficher(onglet);
+      if (action === 'nouvelle' && this.peutSaisir) {
+        this.nouvelle();
+        this.router.navigate([], {queryParams: {action: null}, queryParamsHandling: 'merge', replaceUrl: true});
+      }
+      const id = Number(params.get('depense'));
+      if (id) this.api.detail(id).subscribe({next: d => this.ouvrir(d)});
+    });
   }
 
+  /** Change d'onglet en passant par l'adresse, comme le sous-menu. */
   changer(onglet: Onglet): void {
+    this.router.navigate([], {queryParams: {onglet: onglet === 'tableau' ? null : onglet, statut: null, action: null, depense: null}});
+  }
+
+  private afficher(onglet: Onglet): void {
     this.onglet.set(onglet);
     this.erreur.set('');
-    this.router.navigate([], {queryParams: {onglet: onglet === 'tableau' ? null : onglet}, queryParamsHandling: 'merge', replaceUrl: true});
     switch (onglet) {
       case 'tableau': this.chargerTableau(); break;
       case 'liste': this.chercher(0); break;
@@ -699,9 +821,8 @@ export class DepensesComponent implements OnInit {
   /** Après une action, tout ce qui peut avoir changé est rechargé. */
   private rafraichir(d?: Depense): void {
     if (d) this.courante.set(d);
-    this.chargerTableau();
-    const o = this.onglet();
-    if (o !== 'tableau') this.changer(o);
+    if (this.onglet() !== 'tableau') this.chargerTableau();
+    this.afficher(this.onglet());
   }
 
   // ----- Saisie -----
@@ -710,15 +831,16 @@ export class DepensesComponent implements OnInit {
     this.formulaire = {id: null, demande: this.vierge()};
     this.fichier = null;
     this.courante.set(null);
-    this.panneau.set('form');
-    this.message.set('');
+    this.erreurModale.set('');
+    this.modale.set('form');
   }
 
   modifier(d: Depense): void {
     this.formulaire = {id: d.id, demande: {dateDepense: d.dateDepense, categorieId: d.categorieId, fournisseurId: d.fournisseurId, beneficiaire: d.beneficiaire,
       libelle: d.libelle, montant: d.montant, service: d.service, pieceReference: d.pieceReference, note: d.note}};
     this.fichier = null;
-    this.panneau.set('form');
+    this.erreurModale.set('');
+    this.modale.set('form');
   }
 
   modifiable(d: Depense): boolean {
@@ -785,16 +907,28 @@ export class DepensesComponent implements OnInit {
 
   ouvrir(d: Depense): void {
     this.courante.set(d);
-    this.action.set(null);
-    this.motif = '';
-    this.paiement = {mode: 'ESPECES', reference: ''};
-    this.panneau.set('detail');
+    this.erreurModale.set('');
+    this.modale.set('detail');
   }
 
-  fermer(): void {
-    this.panneau.set(null);
-    this.courante.set(null);
-    this.action.set(null);
+  /** Ouvre la fenêtre d'une action (payer, rejeter, annuler) sur une dépense. */
+  demander(action: 'payer' | 'rejeter' | 'annuler', d: Depense): void {
+    this.courante.set(d);
+    this.motif = '';
+    this.paiement = {mode: 'ESPECES', reference: ''};
+    this.erreurModale.set('');
+    this.modale.set(action);
+  }
+
+  /** Depuis une action, revient à la fiche si elle était ouverte, sinon ferme. */
+  retourFiche(): void {
+    this.erreurModale.set('');
+    this.modale.set(this.courante() ? 'detail' : null);
+  }
+
+  fermerModale(): void {
+    this.modale.set(null);
+    this.erreurModale.set('');
   }
 
   valider(d: Depense): void { this.executer(this.api.valider(d.id), `${d.numero} validée : elle peut être payée.`); }
@@ -811,15 +945,16 @@ export class DepensesComponent implements OnInit {
   private executer(appel: Observable<Depense>, texte: string): void {
     this.occupe.set(true);
     this.erreur.set('');
+    this.erreurModale.set('');
     appel.pipe(finalize(() => this.occupe.set(false))).subscribe({
-      next: d => { this.message.set(texte); this.action.set(null); this.motif = ''; this.rafraichir(d); if (this.panneau() === 'detail') this.ouvrir(d); },
+      next: d => { this.message.set(texte); this.motif = ''; this.fermerModale(); this.rafraichir(d); },
       error: e => this.echec(e),
     });
   }
 
   // ----- Charges mensuelles, fournisseurs, catégories -----
 
-  editerRecurrente(r?: Recurrente): void {
+  editerRecurrente(r?: Recurrente): void { this.erreurModale.set('');
     this.recurrenteEditee = r ? {...r} : {libelle: '', categorieId: this.categoriesActives()[0]?.id, fournisseurId: null, montant: 0, service: 'GENERAL', jour: 5, actif: true};
   }
 
@@ -827,7 +962,7 @@ export class DepensesComponent implements OnInit {
     if (!this.recurrenteEditee) return;
     this.occupe.set(true);
     this.api.enregistrerRecurrente(this.recurrenteEditee).pipe(finalize(() => this.occupe.set(false))).subscribe({
-      next: () => { this.recurrenteEditee = null; this.message.set('Charge mensuelle enregistrée.'); this.changer('recurrentes'); this.chargerTableau(); },
+      next: () => { this.recurrenteEditee = null; this.message.set('Charge mensuelle enregistrée.'); this.afficher('recurrentes'); this.chargerTableau(); },
       error: e => this.echec(e),
     });
   }
@@ -840,24 +975,24 @@ export class DepensesComponent implements OnInit {
     });
   }
 
-  editerFournisseur(f?: Fournisseur): void { this.fournisseurEdite = f ? {...f} : {nom: '', actif: true}; }
+  editerFournisseur(f?: Fournisseur): void { this.erreurModale.set(''); this.fournisseurEdite = f ? {...f} : {nom: '', actif: true}; }
 
   enregistrerFournisseur(): void {
     if (!this.fournisseurEdite) return;
     this.occupe.set(true);
     this.api.enregistrerFournisseur(this.fournisseurEdite).pipe(finalize(() => this.occupe.set(false))).subscribe({
-      next: () => { this.fournisseurEdite = null; this.message.set('Fournisseur enregistré.'); this.changer('fournisseurs'); },
+      next: () => { this.fournisseurEdite = null; this.message.set('Fournisseur enregistré.'); this.afficher('fournisseurs'); },
       error: e => this.echec(e),
     });
   }
 
-  editerCategorie(c?: Categorie): void { this.categorieEditee = c ? {...c} : {libelle: '', compte: '', groupe: 'AUTRE', budgetMensuel: 0, actif: true}; }
+  editerCategorie(c?: Categorie): void { this.erreurModale.set(''); this.categorieEditee = c ? {...c} : {libelle: '', compte: '', groupe: 'AUTRE', budgetMensuel: 0, actif: true}; }
 
   enregistrerCategorie(): void {
     if (!this.categorieEditee) return;
     this.occupe.set(true);
     this.api.enregistrerCategorie(this.categorieEditee).pipe(finalize(() => this.occupe.set(false))).subscribe({
-      next: () => { this.categorieEditee = null; this.message.set('Catégorie enregistrée.'); this.changer('categories'); },
+      next: () => { this.categorieEditee = null; this.message.set('Catégorie enregistrée.'); this.afficher('categories'); },
       error: e => this.echec(e),
     });
   }
@@ -928,6 +1063,7 @@ export class DepensesComponent implements OnInit {
 
   private echec(e: {status?: number; error?: {detail?: string}}): void {
     this.message.set('');
-    this.erreur.set(e?.error?.detail ?? (e?.status === 403 ? 'Vous n’avez pas le droit de faire cette action.' : 'Une erreur est survenue. Réessayez.'));
+    const enFenetre = this.modale() !== null || !!this.recurrenteEditee || !!this.fournisseurEdite || !!this.categorieEditee;
+    (enFenetre ? this.erreurModale : this.erreur).set(e?.error?.detail ?? (e?.status === 403 ? 'Vous n’avez pas le droit de faire cette action.' : 'Une erreur est survenue. Réessayez.'));
   }
 }
