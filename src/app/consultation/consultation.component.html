@@ -50,6 +50,10 @@
                       <button class="ui-button" type="button" (click)="prescrire(c.id, c.patient)">
                         <mat-icon aria-hidden="true">medication</mat-icon> Prescrire</button>
                     }
+                    @if (auth.hasPermission('REEDUCATION.CREATE') && c.patient) {
+                      <button class="ui-button" type="button" (click)="prescrireReeducation(c)">
+                        <mat-icon aria-hidden="true">accessible_forward</mat-icon> Rééducation</button>
+                    }
                     @if (peutModifier) {
                       <button class="ui-button ui-icone" type="button" (click)="modifier(c)" title="Modifier"
                               [attr.aria-label]="'Modifier la consultation nº ' + c.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
@@ -95,3 +99,7 @@
       {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Enregistrer la consultation' }}</button>
   </ng-container>
 </app-modale>
+
+<app-prescription-kine [ouverte]="!!reeducation" [patientId]="reeducation ? reeducation.patient.id : null" [consultationId]="reeducation ? reeducation.id : null"
+  [patientNom]="reeducation ? reeducation.patient.prenom + ' ' + reeducation.patient.nom : ''"
+  (fermee)="reeducation = undefined" (envoyee)="reeducationEnvoyee()" />

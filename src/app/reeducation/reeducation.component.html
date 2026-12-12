@@ -1,6 +1,6 @@
 <main class="ui-page reeducation">
   <header class="ui-heading">
-    <div><h1>Rééducation et kinésithérapie</h1><p>Planning des séances, programmes des patients et encaissements du centre.</p></div>
+    <div><h1>Rééducation et kinésithérapie</h1><p>De la prescription du médecin à la sortie du patient : bilans selon la CIF de l’OMS, séances, objectifs et résultats du centre.</p></div>
     @if (peutCreer) {
       <button class="ui-button primary" type="button" (click)="ouvrir()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau programme</button>
     }
@@ -29,10 +29,16 @@
     <nav class="ui-onglets onglets" aria-label="Vues du centre">
       <button type="button" [class.actif]="onglet === 'planning'" [attr.aria-pressed]="onglet === 'planning'" (click)="changerOnglet('planning')">
         <mat-icon aria-hidden="true">event_note</mat-icon> Planning</button>
+      <button type="button" [class.actif]="onglet === 'prescriptions'" [attr.aria-pressed]="onglet === 'prescriptions'" (click)="changerOnglet('prescriptions')">
+        <mat-icon aria-hidden="true">inbox</mat-icon> Prescriptions @if (file?.enAttente?.length) { <em class="nouveau">{{ file!.enAttente.length }}</em> }</button>
       <button type="button" [class.actif]="onglet === 'programmes'" [attr.aria-pressed]="onglet === 'programmes'" (click)="changerOnglet('programmes')">
         <mat-icon aria-hidden="true">assignment</mat-icon> Programmes <em>{{ i.programmesEnCours }}</em></button>
       <button type="button" [class.actif]="onglet === 'suivi'" [attr.aria-pressed]="onglet === 'suivi'" (click)="changerOnglet('suivi')">
         <mat-icon aria-hidden="true">notification_important</mat-icon> À surveiller <em>{{ tableau.aSuivre.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'paiements'" [attr.aria-pressed]="onglet === 'paiements'" (click)="changerOnglet('paiements')">
+        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Paiements</button>
+      <button type="button" [class.actif]="onglet === 'resultats'" [attr.aria-pressed]="onglet === 'resultats'" (click)="changerOnglet('resultats')">
+        <mat-icon aria-hidden="true">insights</mat-icon> Résultats</button>
     </nav>
 
     <!-- ================================================= Planning -->
@@ -98,6 +104,118 @@
       }
     }
 
+    <!-- ================================================= Prescriptions des médecins -->
+    @if (onglet === 'prescriptions') {
+      @if (!file) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 12rem"></div></div>
+      } @else {
+        @if (!file.enAttente.length) {
+          <div class="ui-etat-vide"><mat-icon aria-hidden="true">inbox</mat-icon><h3>Aucune prescription en attente</h3>
+            <p>Quand un médecin clique sur « Rééducation » dans sa consultation, la prescription arrive ici. Un clic sur « Accueillir » ouvre le programme déjà rempli.</p></div>
+        } @else {
+          <div class="file">
+            @for (p of file.enAttente; track p.id) {
+              <article class="prescription" [class.prioritaire]="p.priorite === 'PRIORITAIRE'">
+                <header>
+                  <span class="avatar" aria-hidden="true">{{ p.patient.nom.slice(0, 1) }}</span>
+                  <span class="identite"><strong>{{ p.patient.nom }}</strong>
+                    <small>{{ p.patient.numeroDossier ?? 'Sans nº' }}@if (p.patient.age !== null) { · {{ p.patient.age }} ans }@if (p.patient.telephone) { · {{ p.patient.telephone }} }</small></span>
+                  @if (p.priorite === 'PRIORITAIRE') { <span class="ui-tag danger">Prioritaire</span> }
+                </header>
+                <p class="motif">{{ p.indication }}</p>
+                @if (p.diagnosticCode) { <p class="diag"><b>{{ p.diagnosticCode }}</b> {{ p.diagnosticLibelle }}</p> }
+                <dl>
+                  <div><dt>Domaine</dt><dd>{{ p.specialiteLibelle }}</dd></div>
+                  <div><dt>Séances</dt><dd>{{ p.seances ?? '—' }}@if (p.seancesParSemaine) { · {{ p.seancesParSemaine }}/sem. }</dd></div>
+                  @if (p.zone || (p.cote && p.cote !== 'SANS_OBJET')) { <div><dt>Zone</dt><dd>{{ p.zone ?? '' }}@if (p.cote && p.cote !== 'SANS_OBJET') { {{ cotesLibelles[p.cote].toLowerCase() }} }</dd></div> }
+                </dl>
+                @if (p.techniques.length) { <p class="techs">@for (t of p.techniques; track t) { <span>{{ techniquesLibelles[t] }}</span> }</p> }
+                @if (p.precautions) { <p class="precaution"><mat-icon aria-hidden="true">health_and_safety</mat-icon> {{ p.precautions }}</p> }
+                <footer>
+                  <small>{{ p.prescripteur ? 'Dr ' + p.prescripteur : 'Prescripteur' }} · {{ attente(p) }}</small>
+                  @if (peutCreer) {
+                    <span class="boutons">
+                      @if (auth.hasPermission('REEDUCATION.UPDATE')) { <button class="ui-button" type="button" (click)="refuser(p)">Refuser</button> }
+                      <button class="ui-button primary" type="button" (click)="accueillir(p)"><mat-icon aria-hidden="true">login</mat-icon> Accueillir</button>
+                    </span>
+                  }
+                </footer>
+              </article>
+            }
+          </div>
+        }
+        @if (file.traitees.length) {
+          <h3 class="sous-titre">Récemment traitées</h3>
+          <ul class="traitees">
+            @for (p of file.traitees; track p.id) {
+              <li><span><strong>{{ p.patient.nom }}</strong> · {{ p.indication }}</span>
+                <span [class.refusee]="p.statut !== 'ACCUEILLIE'">
+                  @if (p.statut === 'ACCUEILLIE' && p.programmeId) { <a [routerLink]="['/reeducation/programmes', p.programmeId]">Accueillie · voir le programme</a> }
+                  @else { {{ p.statut === 'REFUSEE' ? 'Refusée' : 'Annulée' }}@if (p.motifRefus) { : {{ p.motifRefus }} } }
+                </span></li>
+            }
+          </ul>
+        }
+      }
+    }
+
+    <!-- ================================================= Résultats du centre -->
+    @if (onglet === 'resultats') {
+      <div class="outils">
+        <div class="ui-choix-groupe" role="radiogroup" aria-label="Période">
+          @for (p of [30, 90, 365]; track p) {
+            <label class="ui-choix"><input type="radio" name="periode" [value]="p" [ngModel]="periode" (ngModelChange)="changerPeriode($event)">
+              {{ p === 365 ? '12 mois' : p + ' jours' }}</label>
+          }
+        </div>
+        @if (pilotage) { <small class="periode">Du {{ pilotage.du | date:'d MMM y':'':'fr' }} au {{ pilotage.au | date:'d MMM y':'':'fr' }}</small> }
+      </div>
+      @if (!pilotage) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 16rem"></div></div>
+      } @else {
+        @let p = pilotage;
+        <section class="kpi" aria-label="Ce que la rééducation apporte aux patients">
+          <article class="vert"><span>Patients améliorés ou guéris</span><strong>{{ p.tauxAmeliores ?? '—' }}@if (p.tauxAmeliores !== null) {<small>%</small>}</strong>
+            <small>sur {{ p.programmesClos }} prise(s) en charge terminée(s)</small></article>
+          <article><span>Objectifs atteints</span><strong>{{ p.tauxObjectifsAtteints ?? '—' }}@if (p.tauxObjectifsAtteints !== null) {<small>%</small>}</strong>
+            <small>{{ p.objectifsEvalues }} objectif(s) évalué(s)</small></article>
+          <article><span>Gain d’autonomie (Barthel)</span><strong>@if (p.gainBarthelMoyen !== null) { +{{ p.gainBarthelMoyen | number:'1.0-1':'fr' }}<small> pts</small> } @else { — }</strong>
+            <small>en moyenne · {{ p.patientsBarthel }} patient(s)</small></article>
+          <article><span>Baisse de la douleur</span><strong>@if (p.baisseDouleurMoyenne !== null) { −{{ p.baisseDouleurMoyenne | number:'1.0-1':'fr' }}<small>/10</small> } @else { — }</strong>
+            <small>en moyenne · {{ p.patientsDouleur }} patient(s)</small></article>
+        </section>
+        <section class="kpi secondaire" aria-label="Fonctionnement du centre">
+          <article><span>Nouveaux programmes</span><strong>{{ p.programmesOuverts }}</strong><small>{{ p.seancesFaites }} séance(s) faite(s)</small></article>
+          <article><span>Présence aux séances</span><strong>{{ p.tauxPresence ?? '—' }}@if (p.tauxPresence !== null) {<small>%</small>}</strong><small>absences comprises</small></article>
+          <article><span>Durée moyenne</span><strong>@if (p.dureeMoyenneJours !== null) { {{ p.dureeMoyenneJours | number:'1.0-0':'fr' }}<small> j</small> } @else { — }</strong>
+            <small>@if (p.seancesMoyennes !== null) { {{ p.seancesMoyennes | number:'1.0-1':'fr' }} séances par patient }</small></article>
+          <article><span>Bilan final fait</span><strong>{{ p.tauxBilanFinal ?? '—' }}@if (p.tauxBilanFinal !== null) {<small>%</small>}</strong><small>qualité du suivi</small></article>
+          <article><span>Délai d’accueil</span><strong>@if (p.delaiAccueilJours !== null) { {{ p.delaiAccueilJours | number:'1.0-1':'fr' }}<small> j</small> } @else { — }</strong>
+            <small>{{ p.prescriptionsEnAttente }} prescription(s) en attente</small></article>
+        </section>
+        <div class="repartitions">
+          <section class="ui-panel">
+            <h3>État des patients à la sortie</h3>
+            @for (r of repartition(p.etatsSortie, references?.etatsSortie); track r.libelle) {
+              <div class="barre-h"><span>{{ r.libelle }}</span><i><b [style.width.%]="r.pc"></b></i><em>{{ r.n }}</em></div>
+            } @empty { <p class="vide">Aucune sortie sur la période.</p> }
+          </section>
+          <section class="ui-panel">
+            <h3>Motifs de sortie</h3>
+            @for (r of repartition(p.motifsSortie, references?.motifsSortie); track r.libelle) {
+              <div class="barre-h"><span>{{ r.libelle }}</span><i><b [style.width.%]="r.pc"></b></i><em>{{ r.n }}</em></div>
+            } @empty { <p class="vide">Aucune sortie sur la période.</p> }
+          </section>
+          <section class="ui-panel">
+            <h3>Patients par domaine</h3>
+            @for (r of repartition(p.specialites); track r.libelle) {
+              <div class="barre-h"><span>{{ r.libelle }}</span><i><b [style.width.%]="r.pc"></b></i><em>{{ r.n }}</em></div>
+            } @empty { <p class="vide">Aucun programme sur la période.</p> }
+          </section>
+        </div>
+      }
+    }
+
     <!-- ================================================= Programmes -->
     @if (onglet === 'programmes') {
       <div class="outils">
@@ -150,6 +268,44 @@
       }
     }
 
+    <!-- ================================================= Paiements (caisse) -->
+    @if (onglet === 'paiements') {
+      @if (!aRegler) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 12rem"></div></div>
+      } @else if (!aRegler.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">task_alt</mat-icon><h3>Tout est réglé</h3>
+          <p>Aucun patient de la rééducation ne doit d’argent au centre.</p></div>
+      } @else {
+        <div class="ui-panel tableau paiements">
+          <header class="entete-paiements">
+            <div><h2>Reste à encaisser</h2><p>{{ aRegler.length }} patient(s) · le plus gros montant en premier.</p></div>
+            <strong>{{ fcfa(totalARegler) }}</strong>
+          </header>
+          <table>
+            <thead><tr><th>Patient</th><th>Programme</th><th>Séances faites</th><th class="montant">Reste à payer</th><th></th></tr></thead>
+            <tbody>
+              @for (r of aRegler; track r.id) {
+                <tr>
+                  <td><strong>{{ r.patient.nom }}</strong><small>{{ r.patient.numeroDossier ?? 'Sans nº' }}@if (r.patient.telephone) { · {{ r.patient.telephone }} }</small></td>
+                  <td>{{ r.indication }}<small>{{ statutsProgramme[r.statut] }}@if (r.therapeuteNom) { · {{ r.therapeuteNom }} }</small></td>
+                  <td class="sans-coupure">{{ r.compteurs.realisees }} / {{ r.compteurs.prevues }}</td>
+                  <td class="montant"><strong>{{ fcfa(r.reste) }}</strong></td>
+                  <td class="action">
+                    @if (peutEncaisser) {
+                      <a class="ui-button primary" [routerLink]="['/reeducation/programmes', r.id]" [queryParams]="{encaisser: 1}">
+                        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser</a>
+                    } @else {
+                      <a class="ui-button" [routerLink]="['/reeducation/programmes', r.id]">Voir</a>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
     <!-- ================================================= À surveiller -->
     @if (onglet === 'suivi') {
       @if (!tableau.aSuivre.length) {
@@ -176,15 +332,21 @@
   }
 </main>
 
-<app-modale [ouverte]="ouverture" titre="Nouveau programme de rééducation" icone="accessible_forward" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
+<app-modale [ouverte]="ouverture" [titre]="accueil ? 'Accueillir la prescription' : 'Nouveau programme de rééducation'" icone="accessible_forward"
+  largeur="46rem" [sousTitre]="accueil ? accueil.patient.nom + (accueil.prescripteur ? ' · prescrit par Dr ' + accueil.prescripteur : '') : ''"
+  [occupee]="occupe" (fermee)="fermer()">
   <form id="form-programme" class="formulaire" (ngSubmit)="enregistrer()">
-    <app-choix-patient [patient]="patient" libelle="Patient" (patientChange)="patient = $event" />
-    <app-formulaire-programme [fiche]="fiche" [therapeutes]="therapeutes" />
+    @if (accueil) {
+      <p class="ui-info"><mat-icon aria-hidden="true">auto_awesome</mat-icon> La prescription du médecin est reprise ; complétez le tarif, le kiné référent et la date de début.</p>
+    } @else {
+      <app-choix-patient [patient]="patient" libelle="Patient" (patientChange)="patient = $event" />
+    }
+    <app-formulaire-programme [fiche]="fiche" [therapeutes]="therapeutes" [libelleInitial]="accueil?.diagnosticLibelle ?? null" />
     @if (erreurModale) { <p class="ui-alerte" role="alert">{{ erreurModale }}</p> }
   </form>
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
     <button class="ui-button primary" type="submit" form="form-programme" [disabled]="occupe || !ficheValide">
-      {{ occupe ? 'Ouverture…' : 'Ouvrir le programme' }}</button>
+      {{ occupe ? 'Ouverture…' : accueil ? 'Accueillir et ouvrir le programme' : 'Ouvrir le programme' }}</button>
   </ng-container>
 </app-modale>
