@@ -52,7 +52,8 @@ export class LoginComponent {
           }
           this.auth.startSession(response);
           // Le kinésithérapeute arrive directement sur ses séances du jour.
-          const accueil = this.plateforme ? '/plateforme' : response.roleType?.nom === 'KINESITHERAPEUTE' ? '/reeducation' : '/dashboard';
+          const accueil = this.plateforme ? '/plateforme' : response.roleType?.nom === 'KINESITHERAPEUTE' ? '/reeducation'
+            : response.roleType?.nom === 'CAISSIER' ? '/caisse' : response.roleType?.nom === 'PHARMACIEN' ? '/pharmacie' : '/dashboard';
           void this.router.navigate([accueil]);
         },
         error: error => {

@@ -1,3 +1,4 @@
+import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,12 +31,14 @@ export const VAT_DELAIS = ['au premier contact', '≥ 4 semaines après VAT 1', 
 /** Dossier d'une grossesse : CPN, bilans, PTME, accouchement, suites de couches (6 h), CPoN et planification familiale. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
+  imports: [SituationCaisseComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
     CourbesGrossesseComponent, SalleNaissanceComponent],
   templateUrl: './grossesse.component.html',
   styleUrl: './grossesse.component.css',
 })
 export class GrossesseComponent implements OnInit {
+  /** Relit l'état du paiement à la caisse après chaque enregistrement (CPN, accouchement…). */
+  versionCaisse = 0;
   readonly auth = inject(AuthService);
   private readonly service = inject(MaterniteService);
   private readonly route = inject(ActivatedRoute);
@@ -114,7 +117,7 @@ export class GrossesseComponent implements OnInit {
     if (!Number.isSafeInteger(id) || id < 1) { this.introuvable = true; return; }
     this.service.referentiels().subscribe({next: r => this.ref = r});
     this.service.dossier(id).subscribe({
-      next: d => { this.dossier = d; this.onglet = d.statut === 'ACCOUCHEE' ? 'accouchement' : 'prenatal'; },
+      next: d => { this.dossier = d; this.versionCaisse++; this.onglet = d.statut === 'ACCOUCHEE' ? 'accouchement' : 'prenatal'; },
       error: e => { this.introuvable = true; this.erreur = e.status === 404 ? 'Cette grossesse n’existe pas.' : 'Impossible de charger le dossier.'; },
     });
   }
@@ -538,7 +541,7 @@ export class GrossesseComponent implements OnInit {
     this.erreur = '';
     requete.subscribe({
       next: () => this.service.dossier(this.dossier!.id).subscribe(d => {
-        this.occupe = false; this.dossier = d; this.modale = null; this.onglet = 'pf'; this.confirmation = message;
+        this.occupe = false; this.dossier = d; this.versionCaisse++; this.modale = null; this.onglet = 'pf'; this.confirmation = message;
       }),
       error: e => { this.occupe = false; this.erreur = messageErreur(e, 'L’opération n’a pas pu être enregistrée.'); },
     });
@@ -618,7 +621,7 @@ export class GrossesseComponent implements OnInit {
     requete.subscribe({
       next: d => {
         this.occupe = false;
-        this.dossier = d;
+        this.dossier = d; this.versionCaisse++;
         this.modale = null;
         if (onglet) this.onglet = onglet;
         this.confirmation = message;

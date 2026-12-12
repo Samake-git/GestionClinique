@@ -133,9 +133,10 @@
           @if (!dossier.facturation.total) {
             <p class="vide">Rien à facturer pour l’instant : le montant se calcule à chaque délivrance, au prix du référentiel.</p>
           }
-          @if (dossier.facturation.reste > 0 && auth.hasPermission('CAISSE.CREATE')) {
-            <button class="ui-button primary" type="button" [disabled]="occupe" (click)="ouvrirEncaissement()">
-              <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser {{ fcfa(dossier.facturation.reste) }}</button>
+          @if (dossier.facturation.total > 0) {
+            <!-- Tout se paie à la caisse : la pharmacie voit seulement « réglé / à régler à la caisse ». -->
+            <app-situation-caisse [patientId]="dossier.patientId" source="PHARMACIE" [sourceId]="dossier.id"
+              [version]="dossier.facturation.total + dossier.facturation.encaisse" />
           }
           @if (dossier.facturation.paiements.length) {
             <ul class="historique">
