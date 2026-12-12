@@ -292,8 +292,8 @@
                   <td class="montant"><strong>{{ fcfa(r.reste) }}</strong></td>
                   <td class="action">
                     @if (peutEncaisser) {
-                      <a class="ui-button primary" [routerLink]="['/reeducation/programmes', r.id]" [queryParams]="{encaisser: 1}">
-                        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser</a>
+                      <a class="ui-button primary" routerLink="/caisse" [queryParams]="{patient: r.patient.id}">
+                        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser à la caisse</a>
                     } @else {
                       <a class="ui-button" [routerLink]="['/reeducation/programmes', r.id]">Voir</a>
                     }

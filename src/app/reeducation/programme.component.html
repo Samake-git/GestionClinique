@@ -296,11 +296,10 @@
     <section class="ui-panel bloc facturation" [class.masque-ecran]="onglet !== 'caisse'">
       <div class="bloc-tete">
         <h2>Paiements</h2>
-        @if (peutEncaisser && f.encaissable > 0) {
-          <button class="ui-button primary no-print" type="button" (click)="ouvrirEncaissement()"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
-            {{ f.reste > 0 ? 'Encaisser' : 'Encaisser une avance' }}</button>
-        }
       </div>
+      <!-- Les séances se paient à la caisse : le kinésithérapeute voit seulement si c'est réglé. -->
+      <div class="no-print"><app-situation-caisse [patientId]="d.patient.id" source="REEDUCATION" [sourceId]="d.id"
+        [version]="f.du + f.encaisse" /></div>
       <dl class="totaux">
         <div><dt>{{ f.mode === 'FORFAIT' ? 'Forfait' : 'Tarif par séance' }}</dt><dd>{{ fcfa(f.mode === 'FORFAIT' ? f.forfait ?? 0 : f.tarifSeance) }}</dd></div>
         <div><dt>Total prévu</dt><dd>{{ fcfa(f.totalPrevu) }}</dd></div>

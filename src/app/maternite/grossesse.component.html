@@ -42,6 +42,9 @@
       </div>
     </header>
 
+    <!-- CPN, accouchement, CPoN, PF : se paient à la caisse ; la maternité voit seulement si c'est réglé. -->
+    <app-situation-caisse [patientId]="d.patientId" source="PRESTATION" [version]="versionCaisse" />
+
     @if (d.alertes.length) {
       <section class="alertes" aria-label="Points d’attention">
         @for (a of d.alertes; track $index) {

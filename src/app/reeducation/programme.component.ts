@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { ModeReglement } from '../service/caisse.service';
+import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import {
   aujourdhui, Bilan, DossierProgramme, FicheBilan, FicheObjectif, FicheProgramme, FicheSortie, Horizon, Jour, libellesBilans, libellesHorizons,
   libellesJours, libellesSpecialites, libellesStatutsProgramme, libellesStatutsSeance, libellesTechniques, messageErreur, Objectif, Recu,
@@ -25,7 +26,7 @@ type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier
 /** Programme de rééducation d'un patient : séances, bilans, progression de la douleur et encaissements. */
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
+  imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
     BilanFormulaireComponent, EvolutionKineComponent],
   templateUrl: './programme.component.html',
   styleUrl: './programme.component.css',
@@ -216,7 +217,7 @@ export class ProgrammeComponent implements OnInit {
         const params = this.route.snapshot.queryParamMap;
         const seance = d.seances.find(s => s.id === Number(params.get('seance')));
         if (seance?.statut === 'PLANIFIEE' && this.peutSaisir) this.ouvrirRealisation(seance);
-        else if (params.get('encaisser') && this.peutEncaisser && d.facturation.encaissable > 0) { this.onglet = 'caisse'; this.ouvrirEncaissement(); }
+        else if (params.get('encaisser') && this.peutEncaisser) { void this.router.navigate(['/caisse'], {queryParams: {patient: d.patient.id}}); return; }
         else if (params.get('nouveau')) this.confirmation = 'Programme ouvert. Faites le bilan initial puis planifiez les séances.';
         if (params.keys.length) this.router.navigate([], {queryParams: {}, replaceUrl: true});
       },

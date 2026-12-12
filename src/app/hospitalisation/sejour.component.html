@@ -88,11 +88,10 @@
     <section class="facturation" aria-labelledby="titre-facturation">
       <div class="titre-ligne">
         <h2 id="titre-facturation"><mat-icon aria-hidden="true">receipt_long</mat-icon> Facturation du séjour</h2>
-        @if (peutEncaisser && sejour.facturation.reste > 0) {
-          <button class="ui-button primary" type="button" (click)="ouvrir('encaissement')">
-            <mat-icon aria-hidden="true">point_of_sale</mat-icon> {{ sejour.enCours ? 'Encaisser un acompte' : 'Encaisser le solde' }}</button>
-        }
       </div>
+      <!-- Acompte ou solde : tout se paie à la caisse, le service voit seulement l'état du paiement. -->
+      <app-situation-caisse [patientId]="sejour.patientId" source="SEJOUR" [sourceId]="sejour.id"
+        [version]="sejour.facturation.total + sejour.facturation.encaisse" />
       <dl class="totaux">
         <div><dt>Nuitées</dt><dd>{{ fcfa(sejour.facturation.nuitees) }}</dd></div>
         <div><dt>Actes</dt><dd>{{ fcfa(sejour.facturation.actes) }}</dd></div>
