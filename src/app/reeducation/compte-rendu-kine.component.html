@@ -1,0 +1,86 @@
+<div class="barre-outils no-print">
+  <a class="ui-button" [routerLink]="dossier ? ['/reeducation/programmes', dossier.id] : ['/reeducation']"><mat-icon aria-hidden="true">arrow_back</mat-icon> Programme</a>
+  <button class="ui-button primary" type="button" (click)="imprimer()" [disabled]="!dossier"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
+</div>
+
+@if (erreur) {
+  <div class="ui-etat-vide"><mat-icon aria-hidden="true">search_off</mat-icon><h3>Compte rendu indisponible</h3><p>{{ erreur }}</p></div>
+} @else if (!dossier) {
+  <div class="ui-squelette feuille" aria-hidden="true"><div style="height: 40rem"></div></div>
+} @else {
+  @let d = dossier;
+  <article class="feuille">
+    <header class="entete">
+      @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
+      <div class="structure">
+        <strong>{{ structure?.nom }}</strong>
+        <span>Service de kinésithérapie et de rééducation</span>
+        <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
+      </div>
+      <div class="date">Le {{ imprimeLe | date:'d MMMM y':'':'fr' }}</div>
+    </header>
+
+    <h1>{{ clos ? 'Compte rendu de fin de rééducation' : 'Compte rendu de rééducation (en cours)' }}</h1>
+    <p class="destinataire">À l’attention de {{ d.prescripteur ? 'Dr ' + d.prescripteur : 'Monsieur ou Madame le médecin prescripteur' }}@if (d.datePrescription) {, suite à votre prescription du {{ d.datePrescription | date:'d MMMM y':'':'fr' }}}.</p>
+
+    <section class="identite">
+      <div><span>Patient</span><strong>{{ d.patient.nom }}</strong>
+        <small>{{ d.patient.numeroDossier ?? '' }}@if (d.patient.age !== null) { · {{ d.patient.age }} ans }@if (d.patient.sexe) { · {{ d.patient.sexe }} }</small></div>
+      <div><span>Motif</span><strong>{{ d.indication }}</strong>
+        <small>@if (d.diagnosticCode) { CIM-10 {{ d.diagnosticCode }} · {{ d.diagnosticLibelle }} · }{{ d.specialiteLibelle }}@if (d.zone) { · {{ d.zone }} }@if (d.coteLibelle && d.cote !== 'SANS_OBJET') { · {{ d.coteLibelle }} }</small></div>
+      <div><span>Prise en charge</span><strong>{{ d.compteurs.realisees }} séance(s) sur {{ d.compteurs.prevues }} prescrites</strong>
+        <small>@if (periode.debut) { du {{ periode.debut | date:'d MMM y':'':'fr' }} }@if (periode.fin) { au {{ periode.fin | date:'d MMM y':'':'fr' }} }
+          @if (d.assiduite !== null) { · assiduité {{ d.assiduite }} % }@if (d.therapeuteNom) { · {{ d.therapeuteNom }} }</small></div>
+    </section>
+
+    @if (d.sortie) {
+      <section class="sortie" [attr.data-etat]="d.sortie.etat">
+        <div><span>Motif de fin</span><strong>{{ d.sortie.motifLibelle }}</strong></div>
+        @if (d.sortie.etatLibelle) { <div><span>État à la sortie</span><strong>{{ d.sortie.etatLibelle }}</strong></div> }
+        @if (d.sortie.orientation) { <div><span>Orienté vers</span><strong>{{ d.sortie.orientation }}</strong></div> }
+      </section>
+    }
+
+    <h2>Résultats</h2>
+    <app-evolution-kine [evolution]="d.evolution" [masquerVides]="true" />
+
+    @if (initial?.synthese || final?.synthese || initial?.attentesPatient) {
+      <h2>Diagnostic kinésithérapique</h2>
+      @if (initial?.attentesPatient) { <p class="attentes">Attentes du patient : « {{ initial?.attentesPatient }} »</p> }
+      @if (initial?.synthese) { <p><b>Au départ :</b> {{ initial?.synthese }}</p> }
+      @if (final?.synthese && final !== initial) { <p><b>À la fin :</b> {{ final?.synthese }}</p> }
+    }
+
+    @if (d.objectifsSuivis.length) {
+      <h2>Objectifs</h2>
+      <table class="objectifs">
+        <thead><tr><th>Objectif</th><th>Échéance</th><th>Résultat</th></tr></thead>
+        <tbody>
+          @for (o of d.objectifsSuivis; track o.id) {
+            <tr><td>{{ o.libelle }}@if (o.codeCif) { <small>{{ o.codeCif }} · niveau {{ o.qualificatifInitial ?? '?' }} → {{ o.qualificatifCible ?? '?' }}@if (o.qualificatifAtteint !== null) {, obtenu {{ o.qualificatifAtteint }} }</small> }</td>
+              <td>{{ o.echeance ? (o.echeance | date:'d MMM y':'':'fr') : horizon(o.horizon) }}</td>
+              <td><b>{{ o.statutLibelle }}</b>@if (o.gas !== null) { <small>GAS {{ o.gas > 0 ? '+' : '' }}{{ o.gas }}</small> }</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (techniques.length) {
+      <h2>Techniques utilisées</h2>
+      <p class="techniques">@for (t of techniques; track t.libelle; let last = $last) { {{ t.libelle }} <small>({{ t.n }})</small>@if (!last) {, } }</p>
+    }
+
+    @if (d.conclusion) { <h2>Conclusion</h2><p>{{ d.conclusion }}</p> }
+    @if (d.sortie?.programmeDomicile) { <h2>Programme d’exercices à poursuivre à la maison</h2><p class="pre">{{ d.sortie?.programmeDomicile }}</p> }
+    @if (d.sortie?.recommandations) { <h2>Recommandations</h2><p class="pre">{{ d.sortie?.recommandations }}</p> }
+
+    <p class="reference">Fonctionnement coté selon la Classification internationale du fonctionnement (CIF) de l’OMS : 0 aucun problème, 1 léger, 2 modéré,
+      3 grave, 4 total. Autonomie : indice de Barthel sur 100. Objectifs cotés selon l’échelle d’atteinte des objectifs (GAS), score T de 50 = atteints comme prévu.</p>
+
+    <footer class="signature">
+      <div><span>Le kinésithérapeute</span><strong>{{ d.therapeuteNom ?? '' }}</strong></div>
+      <div class="cachet">Signature et cachet</div>
+    </footer>
+    @if (structure?.piedDePage) { <p class="pied">{{ structure?.piedDePage }}</p> }
+  </article>
+}

@@ -13,12 +13,14 @@
         <small class="surtitre no-print">Programme de rééducation nº {{ d.id }}</small>
         <h1>{{ d.patient.nom }}</h1>
         <p>{{ d.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (d.patient.age !== null) { · {{ d.patient.age }} ans }@if (d.patient.telephone) { · {{ d.patient.telephone }} }</p>
-        <p class="indication">{{ d.indication }}@if (d.zone) { <span> · {{ d.zone }}</span> }</p>
+        <p class="indication">{{ d.indication }}@if (d.zone) { <span> · {{ d.zone }}</span> }@if (d.coteLibelle && d.cote !== 'SANS_OBJET') { <span> · {{ d.coteLibelle }}</span> }</p>
+        @if (d.diagnosticCode) { <p class="diagnostic"><b>{{ d.diagnosticCode }}</b> {{ d.diagnosticLibelle }}</p> }
         <div class="etiquettes">
           <span class="ui-tag">{{ d.specialiteLibelle }}</span>
           <span class="ui-tag" [class.neutral]="!actif" [class.warning]="d.statut === 'SUSPENDU'">{{ statutsProgramme[d.statut] }}</span>
           <span class="ui-tag" [class.neutral]="d.prescriptionRecue" [class.warning]="!d.prescriptionRecue">
             {{ d.prescriptionRecue ? 'Prescription reçue' : 'Prescription non reçue' }}</span>
+          @if (d.assiduite !== null) { <span class="ui-tag neutral">Assiduité {{ d.assiduite }} %</span> }
         </div>
       </div>
       <div class="avancement" [attr.data-statut]="d.statut">
@@ -34,7 +36,15 @@
         <div><dt>Début</dt><dd>{{ d.dateDebut ? (d.dateDebut | date:'d MMM y':'':'fr') : '—' }}@if (d.dateFin) { <small>fin le {{ d.dateFin | date:'d MMM y':'':'fr' }}</small> }</dd></div>
         <div><dt>Prochaine séance</dt><dd>{{ prochaine ? (prochaine.debut | date:'EEE d MMM, HH:mm':'':'fr') : '—' }}</dd></div>
       </dl>
-      @if (d.objectifs) { <p class="objectifs"><strong>Objectifs :</strong> {{ d.objectifs }}</p> }
+      @if (d.precautions) { <p class="precautions"><mat-icon aria-hidden="true">health_and_safety</mat-icon><span><strong>Précautions :</strong> {{ d.precautions }}</span></p> }
+      @if (d.objectifs) { <p class="objectifs"><strong>Objectifs du prescripteur :</strong> {{ d.objectifs }}</p> }
+      @if (d.sortie) {
+        <div class="sortie-resume">
+          <mat-icon aria-hidden="true">{{ d.sortie.etat === 'GUERI' ? 'verified' : 'logout' }}</mat-icon>
+          <span><strong>Sortie : {{ d.sortie.motifLibelle }}</strong>@if (d.sortie.etatLibelle) { · patient {{ d.sortie.etatLibelle | lowercase }} }
+            @if (d.sortie.orientation) { <small>Orienté vers : {{ d.sortie.orientation }}</small> }</span>
+        </div>
+      }
       @if (d.conclusion || d.motifStatut) {
         <p class="objectifs"><strong>{{ d.conclusion ? 'Conclusion' : 'Motif' }} :</strong> {{ d.conclusion ?? d.motifStatut }}</p>
       }
@@ -49,10 +59,10 @@
           } @else {
             <button class="ui-button" type="button" (click)="ouvrirStatut('EN_COURS')"><mat-icon aria-hidden="true">play_arrow</mat-icon> Reprendre</button>
           }
-          <button class="ui-button" type="button" (click)="ouvrirStatut('TERMINE')"><mat-icon aria-hidden="true">task_alt</mat-icon> Terminer</button>
+          <button class="ui-button primary" type="button" (click)="ouvrirSortie()"><mat-icon aria-hidden="true">task_alt</mat-icon> Fin de prise en charge</button>
           <button class="ui-button" type="button" (click)="ouvrirStatut('ABANDONNE')"><mat-icon aria-hidden="true">block</mat-icon> Abandon</button>
         }
-        <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Compte rendu</button>
+        <button class="ui-button" type="button" (click)="compteRendu()"><mat-icon aria-hidden="true">description</mat-icon> Compte rendu</button>
         <app-guide cle="reeducation-programme" />
       </div>
     </header>
@@ -73,6 +83,8 @@
         <mat-icon aria-hidden="true">event_note</mat-icon> Séances <em>{{ d.seances.length }}</em></button>
       <button type="button" [class.actif]="onglet === 'bilans'" [attr.aria-pressed]="onglet === 'bilans'" (click)="changerOnglet('bilans')">
         <mat-icon aria-hidden="true">monitoring</mat-icon> Bilans et progrès <em>{{ d.bilans.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'objectifs'" [attr.aria-pressed]="onglet === 'objectifs'" (click)="changerOnglet('objectifs')">
+        <mat-icon aria-hidden="true">flag</mat-icon> Objectifs <em>{{ d.objectifsSuivis.length }}</em></button>
       <button type="button" [class.actif]="onglet === 'caisse'" [attr.aria-pressed]="onglet === 'caisse'" (click)="changerOnglet('caisse')">
         <mat-icon aria-hidden="true">point_of_sale</mat-icon> Paiements
         @if (d.facturation.reste > 0) { <em class="du">{{ fcfa(d.facturation.reste) }}</em> }</button>
@@ -169,28 +181,95 @@
 
       @if (!d.bilans.length) {
         <div class="ui-etat-vide"><mat-icon aria-hidden="true">monitoring</mat-icon><h3>Aucun bilan</h3>
-          <p>Le bilan initial (douleur, amplitude, force, autonomie, marche) sert de point de départ pour montrer les progrès au patient et au prescripteur.</p></div>
+          <p>Le bilan initial (douleur, autonomie de Barthel, marche, articulations, force, fonctionnement selon la CIF de l’OMS) sert de point de départ
+            pour montrer les progrès au patient et au prescripteur.</p></div>
       } @else {
-        <div class="tableau">
-          <table class="bilans">
-            <thead><tr><th>Mesure</th>@for (b of d.bilans; track b.id) { <th>{{ nomBilan(b) }}<small>{{ b.faitLe | date:'d MMM y':'':'fr' }}</small></th> }<th>Évolution</th></tr></thead>
-            <tbody>
-              <tr><td>Douleur (0–10)</td>@for (b of d.bilans; track b.id) { <td>{{ b.douleur ?? '—' }}</td> }
-                <td>@if (evolution('douleur'); as e) { <span [class.mieux]="e.fin < e.debut" [class.moins-bien]="e.fin > e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
-              <tr><td>Amplitude (°)</td>@for (b of d.bilans; track b.id) { <td>{{ b.amplitude ?? '—' }}</td> }
-                <td>@if (evolution('amplitude'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }}° → {{ e.fin }}°</span> }</td></tr>
-              <tr><td>Force (0–5)</td>@for (b of d.bilans; track b.id) { <td>{{ b.force ?? '—' }}</td> }
-                <td>@if (evolution('force'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
-              <tr><td>Autonomie (0–100)</td>@for (b of d.bilans; track b.id) { <td>{{ b.autonomie ?? '—' }}</td> }
-                <td>@if (evolution('autonomie'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }}</span> }</td></tr>
-              <tr><td>Marche (m)</td>@for (b of d.bilans; track b.id) { <td>{{ b.perimetreMarche ?? '—' }}</td> }
-                <td>@if (evolution('perimetreMarche'); as e) { <span [class.mieux]="e.fin > e.debut" [class.moins-bien]="e.fin < e.debut">{{ e.debut }} → {{ e.fin }} m</span> }</td></tr>
-              <tr class="texte"><td>Test et remarques</td>@for (b of d.bilans; track b.id) {
-                <td>@if (b.testFonctionnel) { <strong>{{ b.testFonctionnel }}</strong> }@if (b.commentaire) { <small>{{ b.commentaire }}</small> }
-                  @if (b.auteur) { <small class="auteur">{{ b.auteur }}</small> }</td> }<td></td></tr>
-            </tbody>
-          </table>
+        <app-evolution-kine [evolution]="d.evolution" />
+        <h3 class="sous-titre">Bilans enregistrés</h3>
+        <ul class="bilans-liste">
+          @for (b of d.bilans; track b.id) {
+            <li [attr.data-type]="b.type">
+              <div class="b-tete">
+                <strong>{{ nomBilan(b) }}</strong>
+                <small>{{ b.faitLe | date:'d MMM y':'':'fr' }}@if (b.auteur) { · {{ b.auteur }} }@if (b.modifieLe) { · corrigé }</small>
+              </div>
+              <div class="b-chiffres">
+                @if (b.douleur !== null) { <span><b>{{ b.douleur }}</b>/10 douleur</span> }
+                @if (b.barthel !== null) { <span><b>{{ b.barthel }}</b>/100 Barthel</span> }
+                <span><b>{{ objetCompte(b.mesures) }}</b> mesure(s)</span>
+                <span><b>{{ b.cotations.length }}</b> CIF</span>
+              </div>
+              @if (b.synthese) { <p>{{ b.synthese }}</p> }
+              @if (b.attentesPatient) { <p class="attentes">« {{ b.attentesPatient }} »</p> }
+              @if (!clos && peutSaisir) {
+                <button class="ui-button no-print" type="button" (click)="corrigerBilan(b)"><mat-icon aria-hidden="true">edit</mat-icon> Corriger</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- ================================================= Objectifs -->
+    <section class="ui-panel bloc" [class.masque-ecran]="onglet !== 'objectifs'">
+      <div class="bloc-tete">
+        <h2>Objectifs de rééducation</h2>
+        @if (!clos && peutSaisir) {
+          <button class="ui-button primary no-print" type="button" (click)="ouvrirObjectif()" [disabled]="objectifsEnCours.length >= 10">
+            <mat-icon aria-hidden="true">add</mat-icon> Objectif</button>
+        }
+      </div>
+      <p class="aide">Des objectifs précis, mesurables et datés, fixés avec le patient. À l’échéance, cotez le résultat sur l’échelle
+        d’atteinte des objectifs (GAS) : −2 bien moins que prévu, 0 atteint, +2 bien au-delà.</p>
+      @if (d.evolution.objectifs.total) {
+        @let o = d.evolution.objectifs;
+        <div class="gas-resume">
+          <div class="anneau" [style.--p]="o.tauxAtteinte ?? 0"><strong>{{ o.tauxAtteinte ?? '—' }}@if (o.tauxAtteinte !== null) {<small>%</small>}</strong><span>atteints</span></div>
+          <dl>
+            <div><dt>Atteints</dt><dd>{{ o.atteints }}</dd></div>
+            <div><dt>Partiellement</dt><dd>{{ o.partiels }}</dd></div>
+            <div><dt>Non atteints</dt><dd>{{ o.nonAtteints }}</dd></div>
+            <div><dt>En cours</dt><dd>{{ o.total - o.evalues }}</dd></div>
+            @if (o.scoreT !== null) { <div title="Score T de Kiresuk : 50 = objectifs atteints comme prévu"><dt>Score GAS (T)</dt><dd>{{ o.scoreT }}</dd></div> }
+          </dl>
         </div>
+      }
+      @if (!d.objectifsSuivis.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">flag</mat-icon><h3>Aucun objectif</h3>
+          <p>Ex. « Marcher 200 m sans canne d’ici 4 semaines » ou « Monter seul les escaliers de la maison ». Après le bilan initial,
+            choisissez une catégorie CIF cotée : le niveau de départ est repris automatiquement.</p></div>
+      } @else {
+        <ul class="objectifs-liste">
+          @for (o of d.objectifsSuivis; track o.id) {
+            <li [attr.data-statut]="o.statut" [class.echu]="o.echu">
+              <div class="o-corps">
+                <strong>{{ o.libelle }}</strong>
+                <small>
+                  @if (o.codeCif) { <b class="code">{{ o.codeCif }}</b> {{ o.libelleCif }} · }
+                  @if (o.qualificatifInitial !== null) { niveau {{ o.qualificatifInitial }} → {{ o.qualificatifCible ?? '?' }} · }
+                  @if (o.horizon) { {{ horizonLibelle(o.horizon) }} }
+                  @if (o.echeance) { · pour le {{ o.echeance | date:'d MMM y':'':'fr' }} }
+                </small>
+                @if (o.commentaire) { <small class="commentaire">{{ o.commentaire }}</small> }
+              </div>
+              <div class="o-etat">
+                <span class="statut">{{ o.echu && o.statut === 'EN_COURS' ? 'Échéance dépassée' : o.statutLibelle }}</span>
+                @if (o.gas !== null) { <span class="gas" [attr.data-gas]="o.gas">GAS {{ o.gas > 0 ? '+' : '' }}{{ o.gas }}</span> }
+              </div>
+              @if (!clos && peutSaisir) {
+                <div class="o-actions no-print">
+                  @if (o.statut === 'EN_COURS') {
+                    <button class="ui-button primary" type="button" (click)="ouvrirEvaluation(o)">Évaluer</button>
+                    <button class="ui-button" type="button" (click)="ouvrirObjectif(o)" aria-label="Modifier l’objectif"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                    <button class="ui-button" type="button" (click)="abandonnerObjectif(o)" aria-label="Abandonner l’objectif"><mat-icon aria-hidden="true">close</mat-icon></button>
+                  } @else {
+                    <button class="ui-button" type="button" (click)="rouvrirObjectif(o)">Rouvrir</button>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ul>
       }
     </section>
 
@@ -348,38 +427,157 @@
   </ng-container>
 </app-modale>
 
-<app-modale [ouverte]="modale === 'bilan'" [titre]="bilansLibelles[bilan.type]" icone="monitoring" largeur="40rem" [occupee]="occupe" (fermee)="fermer()">
+<app-modale [ouverte]="modale === 'bilan'" [titre]="(bilanEdite ? 'Corriger le ' : '') + (bilanEdite ? bilansLibelles[bilan.type].toLowerCase() : bilansLibelles[bilan.type])"
+  icone="monitoring" largeur="68rem" [sousTitre]="dossier ? dossier.patient.nom + ' · ' + bilanResume : ''" [occupee]="occupe" (fermee)="fermer()">
   <form id="form-bilan" class="formulaire" (ngSubmit)="enregistrerBilan()">
-    <div class="ui-choix-groupe" role="radiogroup" aria-label="Type de bilan">
-      <label class="ui-choix"><input type="radio" name="type" value="INITIAL" [(ngModel)]="bilan.type" [disabled]="aBilanInitial"> Initial</label>
-      <label class="ui-choix"><input type="radio" name="type" value="INTERMEDIAIRE" [(ngModel)]="bilan.type"> Intermédiaire</label>
-      <label class="ui-choix"><input type="radio" name="type" value="FINAL" [(ngModel)]="bilan.type"> Final</label>
-    </div>
-    <div class="ui-grille mesures">
-      <label class="ui-field">Douleur (0–10) <input type="number" name="douleur" [(ngModel)]="bilan.douleur" min="0" max="10"></label>
-      <label class="ui-field">Amplitude (degrés) <input type="number" name="amplitude" [(ngModel)]="bilan.amplitude" min="0" max="360"></label>
-      <label class="ui-field">Force (0–5) <input type="number" name="force" [(ngModel)]="bilan.force" min="0" max="5"></label>
-      <label class="ui-field">Autonomie (0–100) <input type="number" name="autonomie" [(ngModel)]="bilan.autonomie" min="0" max="100"></label>
-      <label class="ui-field">Marche (mètres) <input type="number" name="marche" [(ngModel)]="bilan.perimetreMarche" min="0" max="100000"></label>
-      <label class="ui-field"><span>Test fonctionnel <small class="facultatif">· facultatif</small></span>
-        <input name="test" [(ngModel)]="bilan.testFonctionnel" maxlength="200" placeholder="Ex. Timed Up and Go : 14 s"></label>
-    </div>
-    <p class="aide">Ne remplissez que les mesures utiles à ce patient : elles seront comparées d’un bilan à l’autre. Force : 0 aucune contraction, 3 contre la pesanteur, 5 normale.</p>
-    <label class="ui-field"><span>Commentaire <small class="facultatif">· facultatif</small></span>
-      <textarea name="commentaire" [(ngModel)]="bilan.commentaire" maxlength="1000" rows="3"
-        placeholder="Ex. boiterie à la marche, appréhension à l’appui, objectifs du patient"></textarea></label>
+    @if (!bilanEdite) {
+      <div class="ui-choix-groupe" role="radiogroup" aria-label="Type de bilan">
+        <label class="ui-choix"><input type="radio" name="type" value="INITIAL" [(ngModel)]="bilan.type" [disabled]="!peutTypeBilan('INITIAL')"> Initial</label>
+        <label class="ui-choix"><input type="radio" name="type" value="INTERMEDIAIRE" [(ngModel)]="bilan.type"> Intermédiaire</label>
+        <label class="ui-choix"><input type="radio" name="type" value="FINAL" [(ngModel)]="bilan.type" [disabled]="!peutTypeBilan('FINAL')"> Final</label>
+      </div>
+    }
+    @if (references) {
+      <app-bilan-formulaire [references]="references" [fiche]="bilan" />
+    } @else {
+      <div class="ui-squelette" aria-hidden="true"><div style="height: 20rem"></div></div>
+    }
     @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   </form>
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-bilan" [disabled]="occupe || !bilanValide">Enregistrer le bilan</button>
+    <button class="ui-button primary" type="submit" form="form-bilan" [disabled]="occupe || !bilanValide">
+      {{ bilanValide ? (bilanEdite ? 'Enregistrer la correction' : 'Enregistrer le bilan') : 'Renseignez au moins une mesure' }}</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'objectif'" [titre]="objectifEdite ? 'Modifier l’objectif' : 'Nouvel objectif'" icone="flag" largeur="38rem"
+  [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-objectif" class="formulaire" (ngSubmit)="enregistrerObjectif()">
+    @if (categoriesCotees.length) {
+      <fieldset>
+        <legend>Problème visé (cotations CIF du dernier bilan)</legend>
+        <div class="puces-choix">
+          @for (c of categoriesCotees; track c.code) {
+            <button type="button" [class.choisi]="objectif.codeCif === c.code" (click)="choisirCategorie(objectif.codeCif === c.code ? null : c.code)">
+              <b>{{ c.code }}</b> {{ c.libelle }} · {{ c.qualificatif }}</button>
+          }
+        </div>
+      </fieldset>
+    }
+    <label class="ui-field">Objectif, dans des mots simples
+      <input name="libelle" [(ngModel)]="objectif.libelle" maxlength="300" required placeholder="Ex. Marcher 200 m sans canne jusqu’au marché"></label>
+    @if (objectif.codeCif) {
+      <div class="niveaux">
+        <span>Niveau de difficulté actuel</span>
+        <div class="qualifs-choix">@for (q of qualifs; track q) {
+          <button type="button" [class.choisi]="objectif.qualificatifInitial === q" [attr.data-q]="q" (click)="objectif.qualificatifInitial = q">{{ q }}</button> }</div>
+        <span>Niveau visé</span>
+        <div class="qualifs-choix">@for (q of qualifs; track q) {
+          <button type="button" [class.choisi]="objectif.qualificatifCible === q" [attr.data-q]="q" (click)="objectif.qualificatifCible = q">{{ q }}</button> }</div>
+        <small>0 aucune difficulté · 1 légère · 2 modérée · 3 grave · 4 totale</small>
+      </div>
+    }
+    <div class="ui-grille">
+      <label class="ui-field">Horizon
+        <select name="horizon" [(ngModel)]="objectif.horizon">
+          @for (h of horizons; track h[0]) { <option [ngValue]="h[0]">{{ h[1] }}</option> }
+        </select></label>
+      <label class="ui-field"><span>Échéance <small class="facultatif">· facultatif</small></span>
+        <input type="date" name="echeance" [(ngModel)]="objectif.echeance" [min]="jour"></label>
+    </div>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-objectif" [disabled]="occupe || !objectifValide">Enregistrer</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'evaluer'" titre="Évaluer l’objectif" icone="fact_check" largeur="36rem" [sousTitre]="cibleObjectif?.libelle ?? ''"
+  [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-evaluer" class="formulaire" (ngSubmit)="enregistrerEvaluation()">
+    <fieldset>
+      <legend>Résultat obtenu (échelle GAS)</legend>
+      <div class="gas-choix" role="radiogroup" aria-label="Résultat GAS">
+        @for (g of references?.gas ?? []; track g.valeur) {
+          <button type="button" role="radio" [attr.aria-checked]="evaluation.gas === g.valeur" [class.choisi]="evaluation.gas === g.valeur"
+            [attr.data-gas]="g.valeur" (click)="evaluation.gas = g.valeur"><b>{{ g.valeur > 0 ? '+' : '' }}{{ g.valeur }}</b><span>{{ g.libelle }}</span></button>
+        }
+      </div>
+    </fieldset>
+    @if (cibleObjectif?.codeCif) {
+      <fieldset>
+        <legend>Niveau CIF constaté ({{ cibleObjectif?.codeCif }}, visé : {{ cibleObjectif?.qualificatifCible ?? '—' }})</legend>
+        <div class="qualifs-choix">@for (q of qualifs; track q) {
+          <button type="button" [class.choisi]="evaluation.qualificatifAtteint === q" [attr.data-q]="q"
+            (click)="evaluation.qualificatifAtteint = evaluation.qualificatifAtteint === q ? null : q">{{ q }}</button> }</div>
+      </fieldset>
+    }
+    <label class="ui-field"><span>Commentaire <small class="facultatif">· facultatif</small></span>
+      <input name="commentaire" [(ngModel)]="evaluation.commentaire" maxlength="500" placeholder="Ex. marche 150 m avec une canne"></label>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-evaluer" [disabled]="occupe || evaluation.gas === null">Enregistrer l’évaluation</button>
+  </ng-container>
+</app-modale>
+
+<app-modale [ouverte]="modale === 'sortie'" titre="Fin de prise en charge" icone="task_alt" largeur="46rem"
+  [sousTitre]="dossier ? dossier.patient.nom + ' · ' + dossier.compteurs.realisees + ' séance(s) faite(s)' : ''" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-sortie" class="formulaire" (ngSubmit)="enregistrerSortie()">
+    <fieldset>
+      <legend>Motif de sortie</legend>
+      <div class="puces-choix">
+        @for (m of references?.motifsSortie ?? []; track m.code) {
+          <button type="button" [class.choisi]="sortie.motif === m.code" (click)="sortie.motif = m.code">{{ m.libelle }}</button>
+        }
+      </div>
+    </fieldset>
+    @if (manquesSortie.length) {
+      <div class="manques" role="status">
+        <mat-icon aria-hidden="true">checklist</mat-icon>
+        <div><strong>Avant cette sortie, il reste à :</strong>
+          <ul>@for (m of manquesSortie; track m) { <li>{{ m }}</li> }</ul></div>
+      </div>
+    }
+    <fieldset>
+      <legend>État du patient à la sortie</legend>
+      <div class="etats">
+        @for (e of references?.etatsSortie ?? []; track e.code) {
+          <button type="button" [class.choisi]="sortie.etat === e.code" [attr.data-etat]="e.code" (click)="sortie.etat = $any(e.code)">{{ e.libelle }}</button>
+        }
+      </div>
+    </fieldset>
+    @if (sortie.motif === 'ORIENTATION' || sortie.motif === 'TRANSFERT') {
+      <label class="ui-field">Orienté vers
+        <input name="orientation" [(ngModel)]="sortie.orientation" maxlength="300" placeholder="Ex. chirurgien orthopédiste, CHU du Point G, orthoprothésiste"></label>
+    }
+    <label class="ui-field"><span>Conclusion pour le médecin @if (!motifSortie?.bilanFinalExige) { <small class="facultatif">· facultatif</small> }</span>
+      <textarea name="conclusion" [(ngModel)]="sortie.conclusion" maxlength="1000" rows="3"
+        placeholder="Ex. Marche autonome sans aide technique, flexion du genou 120°, reprise du travail aux champs."></textarea></label>
+    <div class="ui-grille">
+      <label class="ui-field"><span>Programme d’exercices à la maison <small class="facultatif">· facultatif</small></span>
+        <textarea name="domicile" [(ngModel)]="sortie.programmeDomicile" maxlength="1500" rows="3"
+          placeholder="Ex. 3 × 10 montées sur marche, matin et soir ; étirements des ischio-jambiers 3 × 30 s."></textarea></label>
+      <label class="ui-field"><span>Recommandations <small class="facultatif">· facultatif</small></span>
+        <textarea name="recommandations" [(ngModel)]="sortie.recommandations" maxlength="1000" rows="3"
+          placeholder="Ex. éviter le port de charges lourdes 1 mois ; revoir le médecin si la douleur revient."></textarea></label>
+    </div>
+    <p class="aide">Les séances encore planifiées seront annulées. Le compte rendu de fin de rééducation est prêt à imprimer juste après.</p>
+    @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  </form>
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Retour</button>
+    <button class="ui-button primary" type="submit" form="form-sortie" [disabled]="occupe || !sortieValide">Clôturer la prise en charge</button>
   </ng-container>
 </app-modale>
 
 <app-modale [ouverte]="modale === 'modifier'" titre="Modifier le programme" icone="edit" largeur="46rem" [occupee]="occupe" (fermee)="fermer()">
   @if (edition) {
     <form id="form-modifier" class="formulaire" (ngSubmit)="enregistrerModification()">
-      <app-formulaire-programme [fiche]="edition" [therapeutes]="therapeutes" />
+      <app-formulaire-programme [fiche]="edition" [therapeutes]="therapeutes" [libelleInitial]="dossier?.diagnosticLibelle ?? null" />
       @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
     </form>
   }
