@@ -128,6 +128,21 @@ export const GUIDES: Record<string, Guide> = {
     liens: [{libelle: 'Prescriptions', route: '/prescription', icone: 'medication'}, {libelle: 'Assurances', route: '/assurances', icone: 'shield'}],
   },
 
+  depenses: {
+    titre: 'Gérer les dépenses de la structure', icone: 'request_quote',
+    resume: 'Chaque sortie d’argent suit le même circuit : saisie avec la facture, validation par la direction, paiement tracé. Le tableau de bord montre le budget, les recettes et le résultat du mois.',
+    etapes: [
+      {titre: 'Saisissez la dépense', texte: '« Nouvelle dépense » : objet, montant, catégorie, service concerné, fournisseur. Joignez la photo ou le PDF de la facture.'},
+      {titre: 'La direction valide', texte: 'Onglet « À valider » : la direction vérifie et valide ou rejette avec un motif. Les petites dépenses sous le seuil fixé sont validées d’office.'},
+      {titre: 'Payez et tracez', texte: 'Onglet « À payer » : choisissez le mode (espèces, Mobile Money, chèque, virement) et notez la référence. Imprimez le bon de dépense et faites-le signer.'},
+      {titre: 'Enregistrez les charges du mois', texte: 'Loyer, salaires, internet… : déclarez-les une fois dans « Charges mensuelles », puis un clic chaque mois suffit.'},
+      {titre: 'Suivez le budget', texte: 'Fixez un budget mensuel par catégorie. Le tableau de bord signale les dépassements et compare recettes et dépenses sur 12 mois.'},
+    ],
+    astuces: ['On ne valide jamais une dépense qu’on a saisie soi-même (sauf l’administrateur).',
+      'Les catégories suivent le plan comptable SYSCOHADA et sont adaptées aux services de votre structure ; vous pouvez les modifier.',
+      'Le cadre « Espèces de la caisse aujourd’hui » donne ce qui doit rester dans le tiroir après les dépenses payées en espèces.',
+      'Une dépense payée ne s’annule que par l’administrateur, avec un motif.'],
+  },
   'caisse-centrale': {
     titre: 'Encaisser à la caisse', icone: 'point_of_sale',
     resume: 'Tous les paiements de la structure passent par la caisse. Les services enregistrent ce qui est dû, la caisse encaisse et remet un reçu unique.',

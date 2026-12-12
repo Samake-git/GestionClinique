@@ -21,7 +21,10 @@ const libellesRoles: Record<string, string> = {
   KINESITHERAPEUTE: 'Kinésithérapeute',
   CAISSIER: 'Caissier',
   PHARMACIEN: 'Pharmacien',
+  COMPTABLE: 'Comptable',
 };
+
+const ROLES_SANS_CAISSE = ['MEDECIN', 'INFIRMIER', 'SAGE_FEMME', 'KINESITHERAPEUTE', 'LABORANTIN', 'PHARMACIEN'];
 
 @Component({
   standalone: true,
@@ -123,9 +126,10 @@ export class DroitsAccesComponent implements OnInit {
     return `${profil.prenom?.trim().charAt(0) ?? ''}${profil.nom?.trim().charAt(0) ?? ''}`.toLocaleUpperCase('fr');
   }
 
-  /** Même règle que le serveur : un réceptionniste n'annule jamais un encaissement. */
+  /** Même règle que le serveur : le réceptionniste n'annule pas un encaissement ; les rôles de soins ne manient pas l'argent. */
   interditesPour(role?: string | null): Permission[] {
-    return role === 'RECEPTIONNISTE' ? ['CAISSE.UPDATE'] : [];
+    if (role === 'RECEPTIONNISTE') return ['CAISSE.UPDATE'];
+    return role && ROLES_SANS_CAISSE.includes(role) ? ['CAISSE.CREATE', 'CAISSE.UPDATE', 'CAISSE.FACTURER', 'DEPENSES.PAYER'] : [];
   }
 
   get modifiable(): boolean {
