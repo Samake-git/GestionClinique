@@ -33,10 +33,11 @@ export class PatientService {
     // Ajouter les champs patient au FormData
     formData.append('nom', patient.nom);
     formData.append('prenom', patient.prenom);
-    formData.append('email', patient.email);
+    formData.append('email', patient.email ?? '');
     formData.append('phone', patient.phone);
-    formData.append('username', patient.username);
-    formData.append('motDePasse', patient.motDePasse);
+    // Identifiant (= téléphone) et mot de passe provisoire sont créés par le serveur quand ils ne sont pas fournis.
+    if (patient.username) formData.append('username', patient.username);
+    if (patient.motDePasse) formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
     this.ajouterIdentite(formData, patient);
@@ -70,9 +71,9 @@ export class PatientService {
     // Ajouter les champs patient au FormData
     formData.append('nom', patient.nom);
     formData.append('prenom', patient.prenom);
-    formData.append('email', patient.email);
+    formData.append('email', patient.email ?? '');
     formData.append('phone', patient.phone);
-    formData.append('username', patient.username);
+    formData.append('username', patient.username ?? '');
     if (patient.motDePasse) formData.append('motDePasse', patient.motDePasse);
     formData.append('sexe', patient.sexe);
     formData.append('adresse', patient.adresse);
@@ -96,6 +97,12 @@ export class PatientService {
     for (const champ of ['groupeSanguin', 'profession', 'contactUrgenceNom', 'contactUrgenceTelephone', 'contactUrgenceLien'] as const) {
       formData.append(champ, patient[champ] ?? '');
     }
+  }
+
+  /** Nouveau mot de passe provisoire (patient qui l'a oublié) : à changer à la prochaine connexion. */
+  reinitialiserAcces(patientId: number): Observable<{identifiant: string; motDePasse: string}> {
+    return this.http.post<{identifiant: string; motDePasse: string}>(`${this.baseUrl}/${patientId}/acces-portail`, {},
+      { headers: this.getAuthHeaders() });
   }
 
   // Supprimer un patient

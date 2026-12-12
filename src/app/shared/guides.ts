@@ -156,18 +156,32 @@ export const GUIDES: Record<string, Guide> = {
     resume: 'Du prélèvement au compte rendu validé : chaque étape est tracée dans l’historique de la demande.',
     prerequis: ['Le catalogue d’analyses est importé ou vos examens sont créés avec leurs normes.'],
     etapes: [
-      {titre: 'Prélevez', texte: 'Ouvrez la demande « À prélever », vérifiez l’identité du patient, puis enregistrez le prélèvement. Les examens d’un même tube partagent un code.'},
-      {titre: 'Imprimez les étiquettes', texte: 'Code-barres 50×30 mm ou planche A4, à coller sur les tubes.'},
+      {titre: 'Prélevez et étiquetez', texte: 'Ouvrez la demande « À prélever » (réglée à la caisse), vérifiez l’identité du patient, enregistrez le prélèvement et collez les étiquettes code-barres. Les examens d’un même tube partagent un code.'},
       {titre: 'Réceptionnez l’échantillon', texte: 'Acceptez-le ou refusez-le avec un motif (hémolysé, insuffisant…). Le délai de rendu démarre à la réception.'},
-      {titre: 'Saisissez les résultats', texte: 'La norme du patient (sexe, âge, grossesse) est choisie toute seule ; les paramètres calculés se remplissent.'},
+      {titre: 'Saisissez les résultats', texte: 'Le contrôle qualité du jour de l’appareil doit être passé. La norme du patient (sexe, âge, grossesse) est choisie toute seule ; les paramètres calculés se remplissent.'},
       {titre: 'Faites valider par le biologiste', texte: 'Il relit, compare à l’antériorité, puis valide ou renvoie pour correction.'},
-      {titre: 'Remettez le compte rendu', texte: 'Imprimez-le. Le patient le télécharge sur son téléphone dès que l’analyse est réglée.'},
+      {titre: 'Imprimez et remettez les résultats', texte: 'Depuis « Impression des résultats », imprimez ceux du jour en une fois. Le patient le télécharge sur son téléphone dès que l’analyse est réglée.'},
     ],
     automatique: ['Valeurs critiques signalées et suivies jusqu’à l’appel du prescripteur.',
       'Contrôle qualité Westgard : un appareil en échec ne peut pas servir à la saisie.',
       '« Valider en série » publie d’un coup les résultats entièrement normaux, après relecture.'],
     liens: [{libelle: 'Qualité et appareils', route: '/laboratoire/qualite', icone: 'verified'},
       {libelle: 'Suivis critiques', route: '/laboratoire/suivis-critiques', icone: 'priority_high'}],
+  },
+
+  'impression-resultats': {
+    titre: 'Imprimer les résultats', icone: 'print',
+    resume: 'Tous les comptes rendus validés d’une journée, imprimés en une fois : une feuille par patient, avec en-tête et cachet.',
+    prerequis: ['Les examens sont validés par le biologiste.'],
+    etapes: [
+      {titre: 'Choisissez la journée', texte: 'Par défaut, aujourd’hui. L’onglet « À imprimer » montre ce qui n’a pas encore été imprimé.'},
+      {titre: 'Vérifiez la sélection', texte: 'Sont cochés d’office les comptes rendus complets et réglés. « Non réglé » : ne remettez pas le résultat avant le passage à la caisse.'},
+      {titre: 'Imprimez', texte: '« Imprimer la sélection » : chaque patient sur sa propre feuille. Le bouton imprimante d’une ligne imprime un seul patient.'},
+      {titre: 'Classez ou remettez', texte: 'Une fois imprimé, le compte rendu passe en « Imprimé à hh:mm ». Un rectificatif le remet automatiquement à imprimer.'},
+    ],
+    automatique: ['Examens regroupés par discipline (hématologie, biochimie, parasitologie…) avec antériorités.',
+      'Chaque impression est tracée dans le journal de l’examen.'],
+    liens: [{libelle: 'Demandes et échantillons', route: '/laboratoire', icone: 'biotech'}],
   },
 
   analyse: {
@@ -294,11 +308,38 @@ export const GUIDES: Record<string, Guide> = {
   },
 
   emplois: {
-    titre: 'Planifier les rendez-vous', icone: 'event',
-    resume: 'Publiez les créneaux des médecins ; les rendez-vous s’y rattachent.',
+    titre: 'Rendez-vous et planning', icone: 'event',
+    resume: 'Les rendez-vous se prennent sur les créneaux de consultation : publiez d’abord les créneaux, puis ouvrez-en un pour voir ou ajouter ses rendez-vous.',
     etapes: [
-      {titre: 'Publiez un créneau', texte: 'Médecin, jour, heure de début et de fin.'},
-      {titre: 'Suivez les rendez-vous', texte: 'Chaque créneau montre les patients attendus.'},
+      {titre: 'Publiez un créneau', texte: 'Bouton « Nouveau créneau » : jour, heure de début et de fin.'},
+      {titre: 'Ouvrez ses rendez-vous', texte: 'Bouton « Rendez-vous » sur la ligne du créneau : la liste des patients attendus, et l’ajout d’un rendez-vous.'},
+      {titre: 'Le jour venu, créez le ticket', texte: 'À l’arrivée du patient, l’accueil crée son ticket comme pour toute visite.', lien: {libelle: 'Accueil et tickets', route: '/tickets'}},
+    ],
+  },
+  motifs: {
+    titre: 'Motifs de consultation et tarifs', icone: 'assignment',
+    resume: 'Chaque motif a un tarif : c’est lui que la caisse encaisse quand l’accueil crée un ticket avec ce motif.',
+    etapes: [
+      {titre: 'Créez un motif par type de visite', texte: 'Ex. « Consultation générale », « Consultation prénatale », « Pansement ». Un nom ne peut servir qu’une fois.'},
+      {titre: 'Indiquez le tarif en FCFA', texte: 'Un montant entier. Il est repris tel quel sur la facture de la visite.'},
+      {titre: 'Utilisez-le à l’accueil', texte: 'Le motif se choisit dans « Nouveau ticket ».', lien: {libelle: 'Accueil et tickets', route: '/tickets'}},
+    ],
+  },
+  departements: {
+    titre: 'Départements de la structure', icone: 'domain',
+    resume: 'Les services de votre structure (médecine générale, pédiatrie, maternité…) : chaque membre du personnel y est rattaché.',
+    etapes: [
+      {titre: 'Créez vos services', texte: 'Un nom par service, sans doublon.'},
+      {titre: 'Rattachez le personnel', texte: 'À la création d’un compte, choisissez son département.', lien: {libelle: 'Personnel', route: '/utilisateurs'}},
+    ],
+  },
+  'laboratoire-consultation': {
+    titre: 'Analyses de votre patient', icone: 'biotech',
+    resume: 'Les examens prescrits pendant cette consultation et où ils en sont : paiement, prélèvement, résultat.',
+    etapes: [
+      {titre: 'Prescrivez', texte: 'Bouton « Nouvelle demande » : choisissez l’examen. Il s’ajoute d’office à la facture de la visite.'},
+      {titre: 'Envoyez le patient à la caisse', texte: 'Tant que l’examen porte « À régler à la caisse », le laboratoire ne prélève pas (sauf urgence).'},
+      {titre: 'Lisez le résultat validé', texte: 'Quand l’examen est « Validée », ouvrez-le pour lire le compte rendu du biologiste.'},
     ],
   },
 

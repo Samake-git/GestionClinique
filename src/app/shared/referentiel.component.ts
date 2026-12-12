@@ -7,6 +7,7 @@ import { finalize, Observable } from 'rxjs';
 import { ConfirmationService } from './confirmation.service';
 import { ModaleComponent } from './modale.component';
 import { TablePagesComponent } from './table-pages.component';
+import { GuideComponent } from './guide.component';
 
 export interface ChampReferentiel {
   cle: string;
@@ -30,6 +31,10 @@ export interface ConfigReferentiel<T extends {id?: number}> {
   /** Pour les boutons : « Nouveau département ». */
   nouveau: string;
   icone: string;
+  /** Clé du guide de la page (bouton « Guide »). */
+  guide?: string;
+  /** Champ qui ne peut pas se répéter (ex. le nom d'un motif) : un doublon est refusé avant l'envoi. */
+  unique?: string;
   champs: ChampReferentiel[];
   lister: () => Observable<T[]>;
   creer?: (valeur: Partial<T>) => Observable<unknown>;
@@ -44,7 +49,7 @@ export interface ConfigReferentiel<T extends {id?: number}> {
 @Component({
   selector: 'app-referentiel',
   standalone: true,
-  imports: [DecimalPipe, ReactiveFormsModule, MatIconModule, ModaleComponent, TablePagesComponent],
+  imports: [DecimalPipe, ReactiveFormsModule, MatIconModule, ModaleComponent, TablePagesComponent, GuideComponent],
   template: `
     @let c = config();
     <main class="ui-page">
@@ -54,6 +59,7 @@ export interface ConfigReferentiel<T extends {id?: number}> {
           <button class="ui-button primary" type="button" (click)="ouvrir(null)">
             <mat-icon aria-hidden="true">add</mat-icon> {{ c.nouveau }}</button>
         }
+        @if (c.guide) { <app-guide [cle]="c.guide" /> }
       </header>
       <section class="ui-panel" [attr.aria-label]="c.titre">
         <div class="ui-toolbar">
@@ -221,6 +227,14 @@ export class ReferentielComponent<T extends {id?: number}> implements OnInit {
       if (typeof v === 'string') (valeur as Record<string, unknown>)[champ.cle] = v.trim();
     }
     const selection = this.selection();
+    if (c.unique) {
+      const cle = c.unique, normal = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('fr');
+      const nouveau = normal((valeur as unknown as Record<string, unknown>)[cle]);
+      if (nouveau && this.elements().some(e => e.id !== selection?.id && normal((e as unknown as Record<string, unknown>)[cle]) === nouveau)) {
+        this.erreurFormulaire.set(`Ce nom existe déjà : modifiez ${c.element} existant plutôt que d’en créer un second.`);
+        return;
+      }
+    }
     const requete = selection?.id != null ? c.modifier?.(selection.id, valeur) : c.creer?.(valeur);
     if (!requete) return;
     this.erreurFormulaire.set('');

@@ -8,6 +8,8 @@
       }
       <button class="ui-button primary" type="button" [disabled]="!etiquettes.length" (click)="imprimer()">
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer {{ feuilles.length }} étiquette(s)</button>
+      <a class="ui-button" routerLink="/laboratoire" [queryParams]="{file: 'reception'}">
+        Étape suivante : réception <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
     </div>
   </header>
 

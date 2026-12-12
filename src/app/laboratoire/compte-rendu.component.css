@@ -1,3 +1,4 @@
+:host { display: block; }
 .cr-page { max-width: 64rem; }
 .cr-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .7rem; margin-bottom: 1rem; }
 .cr-actions .ui-button { display: inline-flex; align-items: center; gap: .35rem; }

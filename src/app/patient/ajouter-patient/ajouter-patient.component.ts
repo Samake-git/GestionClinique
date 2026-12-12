@@ -15,6 +15,7 @@ import { AuthService } from '../../service/auth.service';
 import { Patient } from '../../interfaces/patient.model';
 import { finalize } from 'rxjs';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { emailVisible } from '../../shared/identite';
 
 /** Une date de naissance ne peut être ni future ni antérieure à 130 ans. */
 function dateNonFuture(controle: AbstractControl): ValidationErrors | null {
@@ -70,17 +71,20 @@ export class AjouterPatientComponent {
   ngOnInit(): void {
     this.isEditMode = Boolean(this.data?.id);
     this.initForm();
+    // Création depuis l'accueil : ce qui a été tapé dans la recherche pré-remplit la fiche.
+    if (!this.isEditMode && this.data?.prefill) this.patientForm.patchValue(this.data.prefill);
 
     if (this.isEditMode) {
       const patient = this.data as Patient;
       const estimee = !!patient.dateNaissanceEstimee || !patient.dateNaissance;
       this.patientForm.patchValue({
         ...patient, motDePasse: '',
+        email: emailVisible(patient.email),
+        username: /\.invalid$/i.test(patient.username ?? '') ? '' : patient.username,
         dateNaissanceEstimee: estimee,
         dateNaissance: estimee ? '' : patient.dateNaissance,
         age: estimee ? (patient.ageActuel ?? patient.age ?? null) : null,
       });
-      if (!this.auth.isUserAdmin()) this.patientForm.get('motDePasse')?.disable();
     }
     this.appliquerModeNaissance();
     this.patientForm.get('dateNaissanceEstimee')?.valueChanges.subscribe(() => this.appliquerModeNaissance());
@@ -125,9 +129,9 @@ export class AjouterPatientComponent {
     this.patientForm = this.fb.group({
       nom: ['', Validators.required],
       prenom: ['', Validators.required],
-      username: ['', Validators.required],
-      motDePasse: ['', this.isEditMode ? Validators.minLength(7) : [Validators.required, Validators.minLength(7)]],
-      email: ['', [Validators.required, Validators.email]],
+      username: ['', Validators.maxLength(100)],
+      motDePasse: [''],
+      email: ['', [Validators.email, Validators.maxLength(150)]],
       phone: ['', Validators.required],
       sexe: ['', Validators.required],
       adresse: ['', Validators.required],
@@ -196,19 +200,26 @@ export class AjouterPatientComponent {
             this.dialogRef.close(true);
           },
           error => {
-            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : error.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : 'Modification impossible. Vérifiez les données et la connexion.';
+            this.erreur = this.message(error, 'Modification impossible. Vérifiez les données et la connexion.');
           }
         );
       } else {
         this.patientService.addPatient(patient, this.selectedFile).pipe(finalize(() => this.envoi = false)).subscribe(
-          () => {
-            this.dialogRef.close(true);
+          cree => {
+            // La fiche d'accès (identifiant + mot de passe provisoire) s'affiche sur la liste, prête à imprimer.
+            this.dialogRef.close(cree ?? true);
           },
           error => {
-            this.erreur = error.status === 409 ? 'Cet email ou cet identifiant est déjà utilisé.' : error.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : 'Création impossible. Vérifiez les données et la connexion.';
+            this.erreur = this.message(error, 'Création impossible. Vérifiez les données et la connexion.');
           }
         );
       }
+  }
+
+  private message(error: any, defaut: string): string {
+    if (typeof error?.error === 'string' && error.error && error.status < 500) return error.error;
+    return error?.status === 409 ? 'Cet e-mail ou cet identifiant est déjà utilisé.'
+      : error?.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : defaut;
   }
 
   onCancel(): void {

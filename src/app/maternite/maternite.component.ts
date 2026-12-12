@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../service/auth.service';
 import {
   FicheGrossesse, FichePf, libellesModes, libellesRisques, libellesStatuts, MaterniteService, messageErreur, Referentiels, RendezVousPf,
@@ -27,6 +27,8 @@ export class MaterniteComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly service = inject(MaterniteService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   readonly sa = sa;
   readonly risques = libellesRisques;
   readonly modes = libellesModes;
@@ -66,7 +68,28 @@ export class MaterniteComponent implements OnInit {
     return (this.tableau?.pf ?? []).filter(r => !terme || `${r.patiente} ${r.numeroDossier ?? ''} ${r.telephone ?? ''}`.toLowerCase().includes(terme));
   }
 
-  ngOnInit(): void { this.charger(); }
+  ngOnInit(): void {
+    this.charger();
+    // Le sous-menu « Maternité » choisit la liste (?onglet=, ?filtre=) ou ouvre une nouvelle grossesse (?action=nouvelle).
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => {
+      const onglet = parametres.get('onglet');
+      const filtre = parametres.get('filtre');
+      this.onglet = onglet === 'recentes' || onglet === 'pf' ? onglet : 'enCours';
+      this.filtre = filtre === 'risque' || filtre === 'terme' || filtre === 'manque' ? filtre : 'toutes';
+      if (parametres.get('action') === 'nouvelle') {
+        if (this.peutCreer) this.ouvrir();
+        void this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
+      }
+    });
+  }
+
+  /** Onglets et filtres passent par l’adresse : le sous-menu reste synchronisé et la vue peut être mise en favori. */
+  afficher(onglet: 'enCours' | 'recentes' | 'pf', filtre: Filtre = 'toutes'): void {
+    const queryParams: Record<string, string> = {};
+    if (onglet !== 'enCours') queryParams['onglet'] = onglet;
+    else if (filtre !== 'toutes') queryParams['filtre'] = filtre;
+    void this.router.navigate([], {relativeTo: this.route, queryParams, replaceUrl: true});
+  }
 
   charger(): void {
     this.service.tableau().subscribe({

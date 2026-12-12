@@ -27,28 +27,37 @@
         [emptyLabel]="liste.recherche ? 'Aucun ticket ne correspond à « ' + liste.recherche + ' ».' : 'Aucun ticket pour le moment.'">
         <table>
           <thead><tr><th scope="col">Patient</th><th scope="col">Motif</th><th scope="col">Téléphone</th>
-            <th scope="col">État</th><th scope="col">Actions</th></tr></thead>
+            <th scope="col">Étapes</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             @for (t of pagination.rows; track t.id) {
               <tr>
-                <td><span class="table-person">{{ t.patientAccueil ? t.patientAccueil.prenom + ' ' + t.patientAccueil.nom : 'Patient à associer' }}</span>
+                <td><span class="table-person">{{ t.patientAccueil ? t.patientAccueil.prenom + ' ' + t.patientAccueil.nom : 'Patient à associer' }}
+                    @if (t.patientAccueil) { <app-fiche-identite [patientId]="t.patientAccueil.id" [nom]="t.patientAccueil.prenom + ' ' + t.patientAccueil.nom" /> }</span>
+                  @if (t.patientAccueil) { <span class="table-secondary">{{ resume(t.patientAccueil) }}</span> }
                   <span class="table-secondary">Ticket nº {{ t.id }}{{ t.dateCreation ? ' · ' + (t.dateCreation | date:'dd/MM HH:mm') : '' }}</span></td>
                 <td>{{ t.motifConsultation.nom || '—' }}<span class="table-secondary">{{ t.description }}</span></td>
                 <td>{{ t.tel }}</td>
                 <td>
-                  <span class="ui-tag" [class.warning]="t.etat === 'En Attente' || t.etat === 'Attente'" [class.neutral]="t.etat === 'Traiter'">{{ etat(t) }}</span>
-                  @if (t.estPaye) { <span class="ui-tag paye">Payé</span> }
+                  @if (t.patientAccueil) {
+                    <ol class="parcours" [attr.aria-label]="'Étapes de la visite du ticket nº ' + t.id">
+                      <li [class.fait]="etapeFaite(t, 'caisse')" [class.suivante]="etape(t) === 'caisse'">1. Caisse{{ t.consulte && !t.estPaye ? ' (reste à payer)' : '' }}</li>
+                      <li [class.fait]="etapeFaite(t, 'triage')" [class.suivante]="etape(t) === 'triage'">2. Triage</li>
+                      <li [class.fait]="etapeFaite(t, 'consultation')" [class.suivante]="etape(t) === 'consultation'">3. Consultation</li>
+                    </ol>
+                  } @else {
+                    <span class="ui-tag warning">{{ etat(t) }}</span>
+                  }
                 </td>
                 <td>
                   <div class="table-actions">
+                    @if (auth.hasPermission('CAISSE.READ') && t.patientAccueil && !t.estPaye) {
+                      <a class="ui-button" [class.primary]="etape(t) === 'caisse'" [routerLink]="['/caisse', t.id]">1. Caisse</a>
+                    }
                     @if (t.patientAccueil && auth.hasPermission('TRIAGE.READ')) {
-                      <button class="ui-button" type="button" (click)="ouvrirTriage(t)">Triage</button>
+                      <button class="ui-button" [class.primary]="etape(t) === 'triage'" type="button" (click)="ouvrirTriage(t)">2. Triage</button>
                     }
                     @if (t.patientAccueil && t.etat !== 'Traiter' && auth.hasPermission('CONSULTATIONS.READ') && auth.hasPermission('CONSULTATIONS.CREATE')) {
-                      <button class="ui-button" type="button" (click)="ouvrirConsultation(t)">Consultation</button>
-                    }
-                    @if (auth.hasPermission('CAISSE.READ') && t.patientAccueil && !t.estPaye) {
-                      <a class="ui-button" [routerLink]="['/caisse', t.id]">Caisse</a>
+                      <button class="ui-button" [class.primary]="etape(t) === 'consultation'" type="button" (click)="ouvrirConsultation(t)">3. Consultation</button>
                     }
                     @if (auth.hasPermission('CAISSE.READ') && t.estPaye) {
                       <button class="ui-button ui-icone" type="button" (click)="imprimerRecu(t)" title="Imprimer le reçu"
@@ -78,14 +87,15 @@
   largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-ticket" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
     <app-choix-patient class="large" libelle="Rechercher le patient" [patient]="patient" [source]="sourcePatients"
-                       [verrouille]="!!selection?.patientAccueil" (patientChange)="choisirPatient($event)" />
+                       [verrouille]="!!selection?.patientAccueil" (patientChange)="choisirPatient($event)"
+                       [peutCreer]="auth.hasPermission('PATIENTS.CREATE')" (creerFiche)="creerFiche($event)" [focusAuto]="!selection" />
     <label class="ui-field large">Motif de consultation
       <select formControlName="motifConsultationId">
         <option [ngValue]="0" disabled>Choisir un motif</option>
         @for (m of motifConsultation; track m.id) { <option [ngValue]="m.id">{{ m.nom }}{{ m.prix ? ' · ' + m.prix + ' FCFA' : '' }}</option> }
       </select>
     </label>
-    <label class="ui-field">Description
+    <label class="ui-field">Description (facultative)
       <input formControlName="description" maxlength="255" placeholder="Ex. fièvre depuis 2 jours">
     </label>
     <label class="ui-field">Téléphone
@@ -99,3 +109,4 @@
       {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Créer le ticket' }}</button>
   </ng-container>
 </app-modale>
+<app-acces-portail [acces]="acces" [titulaire]="titulaire" (fermee)="fermerAcces()" />
