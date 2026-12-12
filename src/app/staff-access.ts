@@ -13,7 +13,7 @@ export const staffNavigation = [
   {path: 'structure', label: 'Paramètres de la structure', icon: 'business', access: 'ADMIN'},
   {path: 'dashboard', label: 'Tableau de bord', icon: 'dashboard', access: []},
   {path: 'tickets', label: 'Accueil et tickets', icon: 'assignment', access: ['ACCUEIL.READ']},
-  {path: 'caisse', label: 'Facturation et caisse', icon: 'point_of_sale', access: ['CAISSE.READ']},
+  {path: 'caisse', label: 'Caisse (tous les paiements)', icon: 'point_of_sale', access: ['CAISSE.READ']},
   {path: 'patient', label: 'Patients', icon: 'people', access: ['PATIENTS.READ']},
   {path: 'consultation', label: 'Consultations', icon: 'assignment_ind', access: ['CONSULTATIONS.READ']},
   {path: 'prescription', label: 'Prescriptions', icon: 'local_hospital', access: ['PRESCRIPTIONS.READ']},

@@ -42,6 +42,9 @@
       </div>
     </header>
 
+    <!-- CPN, accouchement, CPoN, PF : se paient à la caisse ; la maternité voit seulement si c'est réglé. -->
+    <app-situation-caisse [patientId]="d.patientId" source="PRESTATION" [version]="versionCaisse" />
+
     @if (d.alertes.length) {
       <section class="alertes" aria-label="Points d’attention">
         @for (a of d.alertes; track $index) {
@@ -149,10 +152,20 @@
       <section class="ui-panel bloc">
         <div class="bloc-tete">
           <h2>Bilan prénatal standard</h2>
-          @if (peutSaisir) {
-            <button class="ui-button primary no-print" type="button" (click)="ouvrirExamen()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter un résultat</button>
-          }
+          <div class="actions-bilan no-print">
+            @if (peutPrescrireLabo && enCours) {
+              <button class="ui-button" type="button" [disabled]="envoiLabo" (click)="prescrireLabo()">
+                <mat-icon aria-hidden="true">biotech</mat-icon> Prescrire au laboratoire</button>
+            }
+            @if (peutSaisir) {
+              <button class="ui-button primary" type="button" (click)="ouvrirExamen()"><mat-icon aria-hidden="true">add</mat-icon> Ajouter un résultat</button>
+            }
+          </div>
         </div>
+        @if (sansVisite && auth.hasPermission('ACCUEIL.READ')) {
+          <p class="aide no-print"><a class="ui-button" routerLink="/tickets"><mat-icon aria-hidden="true">assignment</mat-icon> Prendre un ticket à l’accueil</a>
+            puis revenez ici : le bilan sera rattaché à sa visite, payé à la caisse et prélevé au laboratoire.</p>
+        }
         <p class="aide">Tous les examens du suivi au même endroit. Les bilans marqués « essentiel » sont signalés tant qu’ils manquent ; un VIH positif ouvre automatiquement le suivi PTME, et le groupe sanguin complète le dossier de la patiente.</p>
         <div class="bilans">
           @for (b of etatBilans; track b.code) {

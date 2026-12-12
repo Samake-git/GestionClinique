@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,11 +11,7 @@ import { OrganisationLaboComponent } from './organisation-labo.component';
 import { PrescriptionLaboComponent } from './prescription-labo.component';
 import { TypeAnalyse } from '../interfaces/type-analyse.model';
 import { AuthService } from '../service/auth.service';
-import {
-  ActionLabo, Anteriorite, classements, completerReference, parametreConnu, ContexteSaisie, DemandeAnalyse, DictionnaireLabo, duree, EtapeAnalyse,
-  LaboratoireService, libelleReference,
-  libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation,
-} from '../service/laboratoire.service';
+import { ActionLabo, Anteriorite, classements, completerReference, parametreConnu, ContexteSaisie, DemandeAnalyse, DictionnaireLabo, duree, EtapeAnalyse, LaboratoireService, libelleReference, libellesJournal, MesureLaboratoire, Prescription, ReferenceLaboratoire, TableauDelais, valeursPossibles, variation, FileLabo } from '../service/laboratoire.service';
 import { TypeAnalyseService } from '../service/type-analyse.service';
 import { AppareilDisponible, etatsControle, QualiteLaboService } from '../service/qualite-labo.service';
 import { ServerPagesComponent } from '../shared/server-pages.component';
@@ -36,6 +33,7 @@ export class LaboratoireComponent implements OnInit {
   appareilsSaisie: AppareilDisponible[] = [];
   appareilSaisie: number | null = null;
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly ficheElement = viewChild<ElementRef<HTMLElement>>('ficheElement');
@@ -57,6 +55,10 @@ export class LaboratoireComponent implements OnInit {
   readonly duree = duree;
   consultation?: number;
   etape: EtapeAnalyse | '' = '';
+  /** Liste de travail de la paillasse (réception ou saisie), choisie depuis le parcours ou le menu. */
+  file: FileLabo | '' = '';
+  /** Code du bilan à proposer à l’ouverture de « Nouvelle demande » (prescription depuis la maternité). */
+  bilanPropose: string | null = null;
   page = 0;
   suite = false;
   demandes: DemandeAnalyse[] = [];
@@ -116,10 +118,35 @@ export class LaboratoireComponent implements OnInit {
       this.consultation = id;
     }
     this.chargerTypes();
-    this.charger();
+    // Hors consultation, la liste se charge à la lecture des paramètres d'URL (étape du parcours) : un seul appel.
+    if (this.consultation) this.charger();
     if (!this.consultation) {
       this.chargerSuivis();
       this.chargerDelais();
+    }
+    // Les outils du biologiste s’ouvrent aussi depuis le sous-menu « Laboratoire » (?outil=…),
+    // et les listes de travail de la paillasse depuis le parcours (?etape=…, ?file=…).
+    if (!this.consultation) {
+      let premiereLecture = true;
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => {
+        const etape = parametres.get('etape');
+        const file = parametres.get('file');
+        const suivant: EtapeAnalyse | '' = etape && etape in this.etapes ? etape as EtapeAnalyse : '';
+        const fileSuivante: FileLabo | '' = file === 'reception' || file === 'saisie' ? file : '';
+        if (premiereLecture || suivant !== this.etape || fileSuivante !== this.file) {
+          premiereLecture = false;
+          this.etape = suivant;
+          this.file = fileSuivante;
+          this.urgentes = false;
+          this.selection = undefined;
+          this.charger(0);
+        }
+        this.ouvrirOutil(parametres.get('outil'));
+      });
+    } else if (this.route.snapshot.queryParamMap.get('prescrire')) {
+      // Prescription ouverte depuis un autre service (maternité) : la fenêtre s’ouvre avec le bilan proposé.
+      this.bilanPropose = this.route.snapshot.queryParamMap.get('prescrire');
+      if (this.auth.hasPermission('LABORATOIRE.CREATE')) this.ouvrirDemande();
     }
     const demande = Number(this.route.snapshot.queryParamMap.get('demande'));
     if (demande > 0 && Number.isSafeInteger(demande)) {
@@ -128,6 +155,27 @@ export class LaboratoireComponent implements OnInit {
         error: () => this.erreur = 'Impossible de retrouver la demande.',
       });
     }
+  }
+
+  /** Étape du parcours de la paillasse (lien du bandeau ou du menu). */
+  filtrerEtape(etape: EtapeAnalyse | ''): void {
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {etape: etape || null, file: null}});
+  }
+
+  get etapeParcours(): string {
+    if (this.file) return this.file;
+    return this.etape === 'DEMANDEE' ? 'prelever' : this.etape === 'A_VALIDER' ? 'valider' : '';
+  }
+
+  private ouvrirOutil(outil: string | null): void {
+    if (!outil || !this.auth.hasPermission('LABORATOIRE.VALIDER')) return;
+    if (outil === 'serie') this.ouvrirSerie();
+    else if (outil === 'bilans') this.organisationOuverte = true;
+    else if (outil === 'references') this.ouvrirCatalogue();
+    else if (outil === 'catalogue') this.catalogueReferenceOuvert = true;
+    else return;
+    // L'outil est ouvert : on retire « ?outil » pour qu'un nouveau clic dans le menu le rouvre.
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {outil: null}, queryParamsHandling: 'merge', replaceUrl: true});
   }
 
   chargerTypes(): void {
@@ -192,12 +240,16 @@ export class LaboratoireComponent implements OnInit {
     });
   }
 
+  private requete = 0;
+
   charger(page = this.page): void {
+    const numero = ++this.requete;
     this.chargement = true;
     this.erreur = '';
-    this.labo.lister(page, this.consultation, this.etape || undefined, this.urgentes && !this.consultation)
+    this.labo.lister(page, this.consultation, this.etape || undefined, this.urgentes && !this.consultation, this.file || undefined)
       .pipe(finalize(() => this.chargement = false)).subscribe({
         next: ({items, suite}) => {
+          if (numero !== this.requete) return; // réponse d'un filtre déjà remplacé
           this.page = page;
           this.suite = suite;
           this.demandes = items;
@@ -224,6 +276,24 @@ export class LaboratoireComponent implements OnInit {
     this.codeEchantillon = '';
     this.natureEchantillon = '';
     this.reinitialiserClassement();
+  }
+
+  codeScanne = '';
+  scanMessage = '';
+
+  /** Ouvre la fiche du tube scanné : l'identification passe par le code-barres, jamais par une saisie du nom. */
+  scanner(): void {
+    const code = this.codeScanne.trim();
+    if (!code) return;
+    this.labo.tube(code).subscribe({
+      next: examens => {
+        const fiche = examens.find(e => e.etape !== 'VALIDEE') ?? examens[0];
+        this.scanMessage = `Tube ${code} · ${fiche.patient} · ${examens.length} examen(s)`;
+        this.codeScanne = '';
+        this.ouvrirFiche(fiche);
+      },
+      error: erreur => this.scanMessage = erreur.error?.detail || 'Code inconnu : vérifiez l’étiquette.',
+    });
   }
 
   ouvrirFiche(demande: DemandeAnalyse): void {

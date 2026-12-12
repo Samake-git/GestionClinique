@@ -1,8 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { map } from 'rxjs';
-import { Router, RouterModule } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -11,6 +11,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { LoginComponent } from './login/login.component';
 import { AuthService } from './service/auth.service';
 import { canAccess, staffNavigation } from './staff-access';
+import { EntreeMenu, LienMenu, menuLaboratoire, menuMaternite, menuReeducation, MenuService } from './navigation-services';
 
 @Component({
   selector: 'app-root',
@@ -23,16 +24,52 @@ export class AppComponent {
   readonly title = 'clinic-management';
   readonly compact = toSignal(inject(BreakpointObserver).observe('(max-width: 760px)').pipe(map(state => state.matches)),
     {initialValue: false});
-  readonly groups = [
-    {label: 'Vue d’ensemble', paths: ['dashboard']},
-    {label: 'Parcours patient', paths: ['tickets', 'patient', 'consultation', 'prescription', 'emplois']},
-    {label: 'Services', paths: ['laboratoire', 'analyse', 'resultatExamen', 'pharmacie', 'hospitalisation', 'soins', 'maternite', 'reeducation', 'caisse', 'assurances']},
-    {label: 'Administration', paths: ['plateforme', 'plateforme/facturation', 'abonnement', 'structure', 'utilisateurs', 'droits-acces', 'departement', 'motifconsultation', 'categorie', 'typeAnalyse']},
-  ].map(group => ({label: group.label, items: group.paths.map(path => staffNavigation.find(item => item.path === path)!)}));
+  /** Les services riches (laboratoire, maternité) se déplient en sous-menus ; les autres restent des liens simples. */
+  readonly groups: {label: string; items: EntreeMenu[]}[] = [
+    {label: 'Vue d’ensemble', items: ['dashboard']},
+    {label: 'Parcours patient', items: ['tickets', 'patient', 'consultation', 'prescription', 'emplois']},
+    {label: 'Services', items: [menuLaboratoire, 'pharmacie', 'hospitalisation', 'soins', menuMaternite, menuReeducation, 'caisse', 'assurances']},
+    {label: 'Administration', items: ['plateforme', 'plateforme/facturation', 'abonnement', 'structure', 'utilisateurs', 'droits-acces', 'departement', 'motifconsultation']},
+  ].map(group => ({label: group.label, items: group.items.map(item => typeof item === 'string'
+    ? {...staffNavigation.find(lien => lien.path === item)!} as LienMenu : item)}));
 
-  constructor(readonly auth: AuthService, private router: Router) {}
+  /** Sous-menus dépliés : celui de la page ouverte l’est d’office, les autres au clic. */
+  readonly deplies = signal(new Set<string>());
 
-  readonly canOpen = (item: typeof staffNavigation[number]): boolean => canAccess(this.auth, item.access);
+  constructor(readonly auth: AuthService, private router: Router) {
+    this.router.events.pipe(filter(evenement => evenement instanceof NavigationEnd)).subscribe(() => {
+      const actif = this.groups.flatMap(group => group.items).find(item => 'enfants' in item && this.dansMenu(item));
+      if (actif && 'enfants' in actif) this.deplies.update(ouverts => new Set(ouverts).add(actif.label));
+    });
+  }
+
+  readonly canOpen = (item: EntreeMenu): boolean => 'enfants' in item
+    ? item.enfants.some(enfant => canAccess(this.auth, enfant.access))
+    : canAccess(this.auth, item.access);
+
+  sousMenu(item: EntreeMenu): MenuService | null { return 'enfants' in item ? item : null; }
+  lien(item: EntreeMenu): LienMenu | null { return 'enfants' in item ? null : item; }
+
+  estDeplie(menu: MenuService): boolean { return this.deplies().has(menu.label); }
+
+  basculer(menu: MenuService): void {
+    this.deplies.update(ouverts => {
+      const suite = new Set(ouverts);
+      if (suite.has(menu.label)) suite.delete(menu.label); else suite.add(menu.label);
+      return suite;
+    });
+  }
+
+  dansMenu(menu: MenuService): boolean {
+    const chemin = this.router.url.split(/[?#]/)[0];
+    return menu.racines.some(racine => chemin === '/' + racine || chemin.startsWith('/' + racine + '/'));
+  }
+
+  /** Lien actif : même page et mêmes paramètres (« ?outil=… » distingue les outils d’une même page). */
+  estActif(lien: LienMenu): boolean {
+    return this.router.isActive(this.router.createUrlTree(['/' + lien.path], {queryParams: lien.query ?? {}}),
+      {paths: 'exact', queryParams: 'exact', fragment: 'ignored', matrixParams: 'ignored'});
+  }
 
   logout(): void {
     this.auth.logout();

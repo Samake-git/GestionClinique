@@ -183,6 +183,20 @@ export interface ExamenCompteRendu {
   lignes: LigneCompteRendu[];
 }
 
+export interface CompteRenduAImprimer {
+  consultationId: number;
+  ticketId: number | null;
+  patient: string;
+  numeroDossier: string | null;
+  examens: string[];
+  /** Examens de la demande pas encore validés : le compte rendu sera partiel. */
+  enCours: number;
+  derniereValidation: string | null;
+  /** Dernière impression, seulement si elle suit la dernière validation (un rectificatif remet à imprimer). */
+  imprimeLe: string | null;
+  regle: boolean;
+}
+
 export interface CompteRendu {
   consultationId: number;
   ticketId: number | null;
@@ -234,7 +248,12 @@ export interface DelaiExamen {
 export interface TableauDelais {
   enCours: number; aPrelever: number; urgentes: number; enRetard: number; retards: DemandeAnalyse[];
   valideesSur30Jours: number; pourcentageDansDelais: number | null; medianeMinutes: number | null; examens: DelaiExamen[];
+  /** Compteurs de la paillasse, dans l’ordre du travail. */
+  aReceptionner: number; aSaisir: number; aValider: number; aImprimer: number;
 }
+
+/** Les deux temps de l’étape « prélevée » à la paillasse. */
+export type FileLabo = 'reception' | 'saisie';
 
 /** Durée lisible : 45 min, 4 h, 1 h 30, 2 j. */
 export function duree(minutes: number | null | undefined): string {
@@ -251,6 +270,7 @@ export interface RapportLaboratoire {
   analyseId: number;
   revision: number;
   patientId: number;
+  numeroDossier?: string | null;
   patient: string;
   examen: string;
   codeEchantillon?: string;
@@ -323,6 +343,8 @@ export interface DemandeAnalyse {
   appareilId?: number | null;
   appareil?: string | null;
   categorie?: string | null;
+  /** L'analyse est réglée à la caisse (null : information non calculée). Hors urgence, pas de prélèvement avant. */
+  regle?: boolean | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -330,8 +352,9 @@ export class LaboratoireService {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/laboratoire/demandes';
 
-  lister(page: number, consultation?: number, etape?: EtapeAnalyse, urgentes = false) {
+  lister(page: number, consultation?: number, etape?: EtapeAnalyse, urgentes = false, file?: FileLabo) {
     let params = new HttpParams().set('page', page);
+    if (file) params = params.set('file', file);
     if (urgentes) params = params.set('urgentes', true);
     if (consultation !== undefined) params = params.set('consultation', consultation);
     if (etape) params = params.set('etape', etape);
@@ -362,6 +385,15 @@ export class LaboratoireService {
 
   contexte(id: number) {
     return this.http.get<ContexteSaisie>(`${this.url}/${id}/contexte`, this.options());
+  }
+
+  /** Comptes rendus validés un jour donné (aaaa-mm-jj), une ligne par demande, pour l’impression en lot. */
+  comptesRendusDuJour(jour: string) {
+    return this.http.get<CompteRenduAImprimer[]>('/api/laboratoire/comptes-rendus', {...this.options(), params: {jour}});
+  }
+
+  tracerImpression(consultationIds: number[]) {
+    return this.http.post<void>('/api/laboratoire/comptes-rendus/impressions', {consultationIds}, this.options());
   }
 
   compteRendu(consultationId: number) {
@@ -403,6 +435,11 @@ export class LaboratoireService {
 
   prelevementGroupe(ids: number[]) {
     return this.http.post<Etiquette[]>(`${this.url}/prelever-lot`, {ids}, this.options());
+  }
+
+  /** Examens portés par un tube, retrouvés par le code-barres scanné. */
+  tube(code: string) {
+    return this.http.get<DemandeAnalyse[]>(`/api/laboratoire/echantillons/${encodeURIComponent(code.trim())}`, this.options());
   }
 
   recevoirTube(code: string, accepte: boolean, motif: string) {

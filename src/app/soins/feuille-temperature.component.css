@@ -1,71 +1,78 @@
-.feuille-page { max-width: 82rem; line-height: 1.3; }
+.feuille-page { max-width: 90rem; line-height: 1.25; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
 .actions .ui-button { display: inline-flex; align-items: center; gap: .35rem; }
 .actions .primary { margin-left: auto; }
 .vide { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
-.feuille { display: grid; gap: .6rem; margin-bottom: 1.2rem; padding: clamp(.8rem, 2vw, 1.3rem); font-size: .84rem; }
+.feuille { display: grid; gap: 0; margin-bottom: 1.2rem; padding: clamp(.6rem, 1.6vw, 1rem); font-size: .8rem; color: #101828; }
 
-.entete { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 1rem; padding-bottom: .4rem;
-  border-bottom: 3px solid #0f5f57; }
-.structure { display: grid; }
-.structure small, .page { color: var(--muted); }
-.page { text-align: right; font-size: .74rem; }
-h1 { display: grid; margin: 0; text-align: center; font: 700 1.35rem/1.15 var(--title-font); color: #0f5f57; }
-h1 small { font-size: .74rem; font-weight: 500; color: var(--muted); }
-.identite { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem 1rem; margin: 0; }
-.identite .large { grid-column: span 2; }
-.identite dt { color: var(--muted); font-size: .64rem; text-transform: uppercase; letter-spacing: .03em; }
-.identite dd { margin: 0; font-weight: 600; }
+/* En-tête : cinq blocs encadrés comme sur le modèle papier */
+.entete { display: grid; grid-template-columns: 1fr 1.1fr 1.25fr 1fr 1.15fr; border: 1px solid #344054; border-bottom: 0; }
+.bloc { padding: .15rem .35rem; border-left: 1px solid #344054; min-width: 0; }
+.bloc:first-child { border-left: 0; }
+.bloc p { margin: 0; min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bloc p > span:first-child:not(:has(span)), .bloc p span > span { color: #475467; }
+.bloc .double { display: flex; gap: .6rem; }
+.bloc .double > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.allergie { color: #b42318; }
 
-.grille { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .72rem; }
-col.etiq { width: 16%; }
-col.demi { width: 6%; }
-.grille th, .grille td { padding: .12rem .2rem; border: 1px solid #d0d5dd; text-align: center; vertical-align: middle; overflow: hidden; }
-.grille tbody th { text-align: left; font-weight: 600; background: #f6faf9; }
-.grille thead th { background: #e7f2f0; color: #0f4d47; }
-.grille thead th.jour { text-transform: capitalize; }
-.grille tr.moments th { font-size: .66rem; color: var(--muted); background: #f6faf9; }
-.grille td small { margin-left: .15rem; color: var(--muted); font-size: .85em; font-weight: 400; }
-.grille td.alerte { background: #fde2e0; color: #8f1d2c; font-weight: 700; }
-.grille tr.graphique td { padding: 0; border-left: 0; border-right: 0; }
-.grille tr.titre-bloc th { background: #0f5f57; color: #fff; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
-.grille tr.traitement th { font-weight: 600; }
-.grille tr.traitement th small { display: block; color: var(--muted); font-weight: 400; font-size: .64rem; }
-.grille tr.traitement td.actif { background: #e7f2f0; color: #0f5f57; font-weight: 700; }
-.vide-cellule { color: var(--muted); text-align: left !important; }
+.grille { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .68rem; }
+.grille th, .grille td { padding: 0 .1rem; height: 1.25em; border: 1px solid #344054; text-align: center; vertical-align: middle;
+  overflow: hidden; white-space: nowrap; }
+.grille th { font-weight: 500; }
+.grille th.droite { text-align: right; padding-right: .3rem; }
+.grille tr.dates td { font-weight: 600; }
+.grille tr.moments td { font-size: .9em; }
+.grille tr.moments td:not(.soir) { border-right-style: dotted; }
+.grille tr.moments td.soir { border-left-style: dotted; }
+.grille tr.titre-traitement th { text-align: left; padding: 0 .3rem; font-weight: 700; }
+.grille tr.titre-traitement td, .grille tr.titre-traitement th { height: 1.1em; }
+.grille tr.traitement th { text-align: left; padding: 0 .3rem; text-overflow: ellipsis; font-weight: 400; }
+.grille tr.traitement th small { color: #475467; font-size: .9em; }
+.grille tr.traitement th.arrete strong { text-decoration: line-through; }
+.grille tr.traitement td { height: 1.3em; font-size: .85em; }
+.grille tr.traitement td.actif { background: #e7f2f0; font-weight: 600; }
+.grille tr.graphique td { padding: 0; border: 0; }
 
 svg { display: block; width: 100%; height: auto; }
-svg .fine { stroke: #eaecf0; stroke-width: .6; }
-svg .forte { stroke: #c5ccd6; stroke-width: 1; }
-svg .jour { stroke: #98a2b3; stroke-width: 1.2; }
-svg .fievre { stroke: #f79009; stroke-width: 1.4; stroke-dasharray: 5 3; }
-svg text { font-size: 9px; fill: #475467; }
-svg text.t { fill: #1d4ed8; font-weight: 700; }
-svg text.p { fill: #c01048; font-weight: 700; }
-svg text.legende { font-size: 8px; font-weight: 700; text-transform: uppercase; }
-.courbe-temperature { fill: none; stroke: #1d4ed8; stroke-width: 2; }
-.courbe-pouls { fill: none; stroke: #c01048; stroke-width: 1.6; stroke-dasharray: 5 3; }
+svg .fine { stroke: #c9ced6; stroke-width: .4; }
+svg .forte { stroke: #344054; stroke-width: 1.1; }
+svg .jour { stroke: #344054; stroke-width: .8; }
+svg .pointille { stroke: #667085; stroke-width: .5; stroke-dasharray: 1.5 1.5; }
+svg .seuil { stroke: #f79009; stroke-width: 1; stroke-dasharray: 4 2; }
+svg text { fill: #101828; }
+svg .titre-echelle { font-size: 7px; font-weight: 700; }
+svg .valeur-echelle { font-size: 6.5px; }
+svg .valeur-echelle.t { fill: #1d4ed8; font-weight: 700; }
+svg .valeur-echelle.p { fill: #c01048; font-weight: 700; }
+.courbe-temperature { fill: none; stroke: #1d4ed8; stroke-width: 1.5; }
+.courbe-pouls { fill: none; stroke: #c01048; stroke-width: 1.2; stroke-dasharray: 4 2; }
+.courbe-resp { fill: none; stroke: #079455; stroke-width: 1; stroke-dasharray: 1.5 1.5; }
+.courbe-diurese { fill: none; stroke: #7a5af8; stroke-width: .8; }
 .point-temperature { fill: #1d4ed8; }
-.point-pouls { fill: #fff; stroke: #c01048; stroke-width: 1.8; }
-.point-temperature.alerte { fill: #d92d20; stroke: #7a271a; stroke-width: 1; }
+.point-pouls { fill: #fff; stroke: #c01048; stroke-width: 1.2; }
+.point-resp { fill: #079455; }
+.point-diurese { fill: #7a5af8; }
+.point-temperature.alerte, .point-resp.alerte { fill: #d92d20; }
 .point-pouls.alerte { stroke: #d92d20; fill: #fde2e0; }
-.ta { stroke: #344054; stroke-width: 2.2; }
-.ta.alerte { stroke: #d92d20; }
+.ta line { stroke: #101828; stroke-width: 1.6; }
+.ta.alerte line { stroke: #d92d20; }
 
-.legende-bas { margin: 0; color: var(--muted); font-size: .74rem; }
-.legende-bas b { color: #d92d20; }
-.cle { display: inline-block; width: 1.4rem; vertical-align: middle; }
+.pied { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding-top: .2rem; color: #475467; font-size: .7rem; }
+.pied b { color: #d92d20; }
+.cle { display: inline-block; width: 1.2rem; vertical-align: middle; }
 .cle.temperature { border-top: 2px solid #1d4ed8; }
 .cle.pouls { border-top: 2px dashed #c01048; }
+.cle.resp { border-top: 2px dotted #079455; }
+.cle.ta { width: 2px; height: .8rem; background: #101828; }
+.cle.diurese { width: .45rem; height: .45rem; background: #7a5af8; }
 
 @media print {
   .no-print { display: none !important; }
   .feuille-page { max-width: none; margin: 0; padding: 0; }
-  .feuille { margin: 0; padding: 0; border: 0; box-shadow: none; gap: 1.5mm; font-size: 7.5pt; break-after: page; }
+  .feuille { margin: 0; padding: 0; border: 0; box-shadow: none; font-size: 7.5pt; break-after: page; }
   .feuille:last-child { break-after: auto; }
-  h1 { font-size: 14pt; }
   .grille { font-size: 6.5pt; }
-  .grille th, .grille td { padding: .2mm .6mm; }
-  .grille thead th, .grille tbody th, .grille td.alerte, .grille tr.titre-bloc th, .grille tr.traitement td.actif {
-    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .grille tr.traitement td.actif, .cle { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pied { font-size: 6.5pt; }
 }
+.bloc p > strong { margin-left: .25em; }
