@@ -148,6 +148,8 @@ import { GUIDES } from './guides';
 })
 export class GuideComponent {
   readonly cle = input.required<string>();
+  /** Vrai quand la page est ouverte pour une action précise (ex. encaisser) : le guide ne s’ouvre pas de lui-même. */
+  readonly discret = input(false);
   readonly guide = computed(() => GUIDES[this.cle()]);
   readonly ouvert = signal(false);
   readonly faites = signal(new Set<number>());
@@ -158,7 +160,7 @@ export class GuideComponent {
       const cle = this.cle();
       this.faites.set(new Set(this.lire<number[]>(`faites.${cle}`) ?? []));
       // Première visite de la page : le guide s’ouvre de lui-même, une seule fois.
-      if (this.guide() && !this.lire<boolean>(`vu.${cle}`)) {
+      if (this.guide() && !this.discret() && !this.lire<boolean>(`vu.${cle}`)) {
         this.ouvert.set(true);
         this.ecrire(`vu.${cle}`, true);
       }

@@ -58,6 +58,7 @@ const staffRoutes: Routes = [
   {path: 'maternite/grossesses/:id/carnet', loadComponent: () => import('./maternite/carnet.component').then(module => module.CarnetComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id/partogramme', loadComponent: () => import('./maternite/partogramme.component').then(module => module.PartogrammeComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id', loadComponent: () => import('./maternite/grossesse.component').then(module => module.GrossesseComponent), data: {access: ['MATERNITE.READ']}},
+  {path: 'reeducation/programmes/:id/recus/:reglement', loadComponent: () => import('./reeducation/recu-kine.component').then(module => module.RecuKineComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'reeducation/programmes/:id/compte-rendu', loadComponent: () => import('./reeducation/compte-rendu-kine.component').then(module => module.CompteRenduKineComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'reeducation/programmes/:id', loadComponent: () => import('./reeducation/programme.component').then(module => module.ProgrammeComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'hospitalisation/sejours/:id', loadComponent: () => import('./hospitalisation/sejour.component').then(module => module.SejourComponent), data: {access: ['HOSPITALISATION.READ']}},

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +17,11 @@ import { GuideComponent } from '../shared/guide.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ficheProgrammeNettoyee, ficheProgrammeValide, ficheProgrammeVide, FormulaireProgrammeComponent } from './formulaire-programme.component';
 
-type Onglet = 'planning' | 'prescriptions' | 'programmes' | 'suivi' | 'resultats';
+type Onglet = 'planning' | 'prescriptions' | 'programmes' | 'suivi' | 'paiements' | 'resultats';
+/** Le dernier prix de séance saisi est proposé au programme suivant : le kiné n’a pas à le retaper. */
+const TARIF_MEMORISE = 'keneyaso.kine.tarifSeance';
+const tarifMemorise = (): number | null => Number(localStorage.getItem(TARIF_MEMORISE)) || null;
+const ONGLETS: Onglet[] = ['planning', 'prescriptions', 'programmes', 'suivi', 'paiements', 'resultats'];
 
 /** Centre de rééducation : planning du jour, programmes des patients, points à surveiller et chiffres du centre. */
 @Component({
@@ -32,6 +36,7 @@ export class ReeducationComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly confirmations = inject(ConfirmationService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly specialites = libellesSpecialites;
   readonly statutsProgramme = libellesStatutsProgramme;
   readonly statutsSeance = libellesStatutsSeance;
@@ -44,6 +49,7 @@ export class ReeducationComponent implements OnInit {
   references?: ReferencesReeducation;
   periode: 30 | 90 | 365 = 90;
   accueil?: Prescription;
+  aRegler?: ResumeProgramme[];
 
   tableau?: TableauReeducation;
   erreur = '';
@@ -77,11 +83,24 @@ export class ReeducationComponent implements OnInit {
   get estAujourdhui(): boolean { return this.jour === aujourdhui(); }
   get aFaire(): number { return this.planning.filter(s => s.statut === 'PLANIFIEE').length; }
 
+  get peutEncaisser(): boolean { return this.auth.hasPermission('CAISSE.CREATE'); }
+  get totalARegler(): number { return (this.aRegler ?? []).reduce((s, r) => s + r.reste, 0); }
+
   ngOnInit(): void {
-    const onglet = this.route.snapshot.queryParamMap.get('onglet');
-    if (onglet === 'programmes' || onglet === 'suivi' || onglet === 'prescriptions' || onglet === 'resultats') this.onglet = onglet;
+    const onglet = this.route.snapshot.queryParamMap.get('onglet') as Onglet | null;
+    if (onglet && ONGLETS.includes(onglet)) this.onglet = onglet;
     this.service.references().subscribe({next: r => this.references = r, error: () => undefined});
     this.charger();
+    // Les liens du sous-menu changent seulement l’adresse : l’onglet suit, et « nouveau » ouvre la fiche.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
+      const o = p.get('onglet') as Onglet | null;
+      const voulu: Onglet = o && ONGLETS.includes(o) ? o : 'planning';
+      if (voulu !== this.onglet) this.changerOnglet(voulu);
+      if (p.get('action') === 'nouveau') {
+        if (this.peutCreer) this.ouvrir();
+        this.router.navigate([], {queryParams: {action: null}, queryParamsHandling: 'merge', replaceUrl: true});
+      }
+    });
     this.service.therapeutes().subscribe({next: t => this.therapeutes = t, error: () => undefined});
   }
 
@@ -94,6 +113,11 @@ export class ReeducationComponent implements OnInit {
     if (this.onglet === 'programmes') this.chargerProgrammes();
     this.chargerFile();
     if (this.onglet === 'resultats') this.chargerPilotage();
+    if (this.onglet === 'paiements') this.chargerARegler();
+  }
+
+  chargerARegler(): void {
+    this.service.aRegler().subscribe({next: l => this.aRegler = l, error: e => this.erreur = messageErreur(e, 'Impossible de charger les paiements.')});
   }
 
   // ------------------------------------------------------------ Prescriptions des médecins
@@ -113,7 +137,8 @@ export class ReeducationComponent implements OnInit {
     this.patient = {id: p.patient.id, nom: p.patient.nom} as PatientChoisi;
     this.fiche = {...ficheProgrammeVide(), specialite: p.specialite, indication: p.indication, zone: p.zone, prescripteur: p.prescripteur,
       prescriptionRecue: true, datePrescription: p.creeLe.slice(0, 10), objectifs: p.objectifs, seancesPrevues: p.seances ?? 10,
-      seancesParSemaine: p.seancesParSemaine, diagnosticCode: p.diagnosticCode, cote: p.cote, precautions: p.precautions};
+      seancesParSemaine: p.seancesParSemaine, diagnosticCode: p.diagnosticCode, cote: p.cote, precautions: p.precautions,
+      tarifSeance: tarifMemorise()};
     const kines = this.therapeutes.filter(t => t.role === 'KINESITHERAPEUTE');
     if (kines.length === 1) this.fiche.therapeuteId = kines[0].id;
     this.erreurModale = '';
@@ -160,6 +185,7 @@ export class ReeducationComponent implements OnInit {
     if (o === 'programmes' && !this.liste) this.chargerProgrammes();
     if (o === 'resultats' && !this.pilotage) this.chargerPilotage();
     if (o === 'prescriptions') this.chargerFile();
+    if (o === 'paiements') this.chargerARegler();
   }
 
   // ------------------------------------------------------------ Planning
@@ -231,7 +257,7 @@ export class ReeducationComponent implements OnInit {
   ouvrir(): void {
     this.accueil = undefined;
     this.patient = null;
-    this.fiche = ficheProgrammeVide();
+    this.fiche = {...ficheProgrammeVide(), tarifSeance: tarifMemorise()};
     // Un seul kinésithérapeute dans le centre : il est proposé comme référent.
     const kines = this.therapeutes.filter(t => t.role === 'KINESITHERAPEUTE');
     if (kines.length === 1) this.fiche.therapeuteId = kines[0].id;
@@ -248,7 +274,9 @@ export class ReeducationComponent implements OnInit {
     const fiche = {...ficheProgrammeNettoyee(this.fiche), patientId: this.patient!.id};
     const requete = this.accueil ? this.service.accueillir(this.accueil.id, fiche) : this.service.ouvrir(fiche);
     requete.subscribe({
-      next: d => { this.occupe = false; this.ouverture = false; this.router.navigate(['/reeducation/programmes', d.id], {queryParams: {nouveau: 1}}); },
+      next: d => {
+        if (fiche.tarifSeance) localStorage.setItem(TARIF_MEMORISE, String(fiche.tarifSeance));
+        this.occupe = false; this.ouverture = false; this.router.navigate(['/reeducation/programmes', d.id], {queryParams: {nouveau: 1}}); },
       error: e => { this.occupe = false; this.erreurModale = messageErreur(e, 'L’ouverture du programme a échoué.'); },
     });
   }

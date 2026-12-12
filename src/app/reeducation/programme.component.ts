@@ -34,6 +34,8 @@ export class ProgrammeComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly service = inject(ReeducationService);
   private readonly route = inject(ActivatedRoute);
+  /** Ouvert depuis la liste « Paiements » de la caisse : la fenêtre d’encaissement s’ouvre directement, sans guide. */
+  readonly viaCaisse = !!this.route.snapshot.queryParamMap.get('encaisser');
   private readonly router = inject(Router);
   private readonly confirmations = inject(ConfirmationService);
   readonly specialites = libellesSpecialites;
@@ -55,6 +57,7 @@ export class ProgrammeComponent implements OnInit {
   bilanEdite: number | null = null;
   objectif: FicheObjectif = this.objectifVide();
   objectifEdite: number | null = null;
+  techniquesPrescrites: Technique[] = [];
   evaluation = {gas: null as number | null, qualificatifAtteint: null as number | null, commentaire: ''};
   cibleObjectif?: Objectif;
   sortie: FicheSortie = {motif: null, etat: null, conclusion: '', recommandations: '', programmeDomicile: '', orientation: ''};
@@ -150,6 +153,47 @@ export class ProgrammeComponent implements OnInit {
   get aBilanInitial(): boolean { return !!this.dossier?.bilans.some(b => b.type === 'INITIAL'); }
   get aBilanFinal(): boolean { return !!this.dossier?.bilans.some(b => b.type === 'FINAL'); }
 
+  /** Le parcours du patient en 5 étapes : ce qui est fait, et ce qu’il faut faire maintenant. */
+  get parcours(): {libelle: string; fait: boolean}[] {
+    const d = this.dossier!;
+    return [
+      {libelle: 'Bilan initial', fait: this.aBilanInitial},
+      {libelle: 'Objectifs', fait: d.objectifsSuivis.length > 0},
+      {libelle: 'Séances', fait: d.compteurs.restantes <= 0},
+      {libelle: 'Bilan final', fait: this.aBilanFinal},
+      {libelle: 'Sortie', fait: this.clos},
+    ];
+  }
+
+  /** Étape mise en avant : celle de l’action proposée, sinon la première qui n’est pas faite (les séances en cours). */
+  get etapeCourante(): number { return this.etape?.numero ?? this.parcours.findIndex(p => !p.fait) + 1; }
+
+  get etape(): {numero: number; titre: string; texte: string; bouton: string; icone: string; agir: () => void} | null {
+    const d = this.dossier;
+    if (!d || !this.actif || !this.peutSaisir) return null;
+    const c = d.compteurs;
+    if (!this.aBilanInitial) return {numero: 1, titre: 'Faites le bilan initial', icone: 'assignment',
+      texte: 'Douleur, autonomie, marche, force, CIF : remplissez seulement ce qui concerne ce patient. Ce bilan sert de point de départ pour mesurer les progrès.',
+      bouton: 'Faire le bilan initial', agir: () => { this.changerOnglet('bilans'); this.ouvrirBilan(); }};
+    if (!d.objectifsSuivis.length) return {numero: 2, titre: 'Fixez les objectifs avec le patient', icone: 'flag',
+      texte: 'Un à trois objectifs concrets et datés, par exemple « marcher jusqu’au marché sans canne ». Ils seront évalués à l’échéance.',
+      bouton: 'Ajouter un objectif', agir: () => { this.changerOnglet('objectifs'); this.ouvrirObjectif(); }};
+    const aNoter = d.seances.find(x => x.statut === 'PLANIFIEE' && !this.futur(x));
+    if (aNoter) return {numero: 3, titre: `Notez la séance ${aNoter.numero} du ${this.dateCourte(aNoter.debut)}`, icone: 'edit_note',
+      texte: 'Techniques faites, douleur au début et à la fin, exercices pour la maison. Si le patient n’est pas venu, marquez-le absent dans la liste.',
+      bouton: 'Noter la séance', agir: () => { this.changerOnglet('seances'); this.ouvrirRealisation(aNoter); }};
+    if (c.aPlanifier > 0 && c.planifiees === 0) return {numero: 3, titre: 'Planifiez les séances', icone: 'date_range',
+      texte: `${c.aPlanifier} séance(s) à placer : choisissez les jours de la semaine et l’heure, toute la série est créée en une fois.`,
+      bouton: 'Planifier les séances', agir: () => { this.changerOnglet('seances'); this.ouvrirSerie(); }};
+    if (c.restantes <= 0 && !this.aBilanFinal) return {numero: 4, titre: 'Faites le bilan final', icone: 'assignment_turned_in',
+      texte: 'Toutes les séances sont faites. Le bilan final reprend le précédent : corrigez seulement ce qui a changé.',
+      bouton: 'Faire le bilan final', agir: () => { this.changerOnglet('bilans'); this.ouvrirBilan(); }};
+    if (c.restantes <= 0 && this.peutGerer) return {numero: 5, titre: 'Clôturez la prise en charge', icone: 'task_alt',
+      texte: 'Évaluez les objectifs, notez l’état du patient et le programme à faire à la maison : le compte rendu pour le médecin est prêt juste après.',
+      bouton: 'Fin de prise en charge', agir: () => this.ouvrirSortie()};
+    return null;
+  }
+
   get montantValide(): boolean {
     return this.montant !== null && Number.isSafeInteger(this.montant) && this.montant > 0
       && this.montant <= (this.dossier?.facturation.encaissable ?? 0);
@@ -167,9 +211,12 @@ export class ProgrammeComponent implements OnInit {
     this.service.dossier(id).subscribe({
       next: d => {
         this.dossier = d;
+        if (d.prescriptionId) this.service.prescriptionsDuPatient(d.patient.id).subscribe({
+          next: l => this.techniquesPrescrites = l.find(p => p.id === d.prescriptionId)?.techniques ?? [], error: () => undefined});
         const params = this.route.snapshot.queryParamMap;
         const seance = d.seances.find(s => s.id === Number(params.get('seance')));
         if (seance?.statut === 'PLANIFIEE' && this.peutSaisir) this.ouvrirRealisation(seance);
+        else if (params.get('encaisser') && this.peutEncaisser && d.facturation.encaissable > 0) { this.onglet = 'caisse'; this.ouvrirEncaissement(); }
         else if (params.get('nouveau')) this.confirmation = 'Programme ouvert. Faites le bilan initial puis planifiez les séances.';
         if (params.keys.length) this.router.navigate([], {queryParams: {}, replaceUrl: true});
       },
@@ -231,7 +278,10 @@ export class ProgrammeComponent implements OnInit {
   ouvrirRealisation(s: Seance): void {
     this.cible = s;
     const derniere = [...this.faites].reverse()[0];
-    this.realisation = {techniques: derniere ? [...derniere.techniques] : [], douleurAvant: derniere?.douleurApres ?? null, douleurApres: null,
+    // 1re séance : les techniques demandées par le médecin et la douleur notée au bilan sont déjà cochées.
+    const eva = [...(this.dossier?.bilans ?? [])].reverse().find(b => b.mesures['EVA'] !== undefined)?.mesures['EVA'] ?? null;
+    this.realisation = {techniques: derniere ? [...derniere.techniques] : [...this.techniquesPrescrites],
+      douleurAvant: derniere?.douleurApres ?? eva, douleurApres: null,
       observations: '', exercicesDomicile: derniere?.exercicesDomicile ?? ''};
     this.ouvrir('realiser');
   }
@@ -310,7 +360,7 @@ export class ProgrammeComponent implements OnInit {
   // ------------------------------------------------------------ Objectifs (CIF + GAS)
 
   objectifVide(): FicheObjectif {
-    return {libelle: '', codeCif: null, qualificatifInitial: null, qualificatifCible: null, horizon: 'COURT_TERME', echeance: null};
+    return {libelle: '', codeCif: null, qualificatifInitial: null, qualificatifCible: null, horizon: 'COURT_TERME', echeance: this.echeanceProposee('COURT_TERME')};
   }
 
   get objectifsEnCours(): Objectif[] { return (this.dossier?.objectifsSuivis ?? []).filter(o => o.statut === 'EN_COURS'); }
@@ -321,6 +371,19 @@ export class ProgrammeComponent implements OnInit {
     const cif = this.references?.cif ?? [];
     return (dernier?.cotations ?? []).filter(c => c.qualificatif <= 4 && c.qualificatif > 0)
       .map(c => ({code: c.code, libelle: cif.find(x => x.code === c.code)?.libelle ?? c.code, qualificatif: c.qualificatif}));
+  }
+
+  /** Échéance proposée selon l’horizon : 3 semaines (court), 6 semaines (moyen), 3 mois (long). Le kiné peut la changer. */
+  echeanceProposee(h: FicheObjectif['horizon']): string | null {
+    const jours = h === 'COURT_TERME' ? 21 : h === 'MOYEN_TERME' ? 42 : h === 'LONG_TERME' ? 90 : 0;
+    if (!jours) return null;
+    const d = new Date(`${aujourdhui()}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + jours);
+    return d.toISOString().slice(0, 10);
+  }
+
+  proposerEcheance(): void {
+    if (this.objectifEdite === null) this.objectif.echeance = this.echeanceProposee(this.objectif.horizon);
   }
 
   ouvrirObjectif(o?: Objectif): void {
@@ -504,6 +567,10 @@ export class ProgrammeComponent implements OnInit {
 
   /** Une séance passée encore « planifiée » doit être renseignée. */
   aRenseigner(s: Seance): boolean { return s.statut === 'PLANIFIEE' && s.debut.slice(0, 10) <= this.jour; }
+
+  dateCourte(iso: string): string {
+    return new Date(iso).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'});
+  }
 
   futur(s: Seance): boolean { return s.debut.slice(0, 10) > this.jour; }
 

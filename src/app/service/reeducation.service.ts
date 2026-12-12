@@ -240,6 +240,9 @@ export class ReeducationService {
     if (therapeute) params['therapeute'] = String(therapeute);
     return this.http.get<SeanceDuJour[]>(`${this.base}/planning`, {...this.options(), params});
   }
+  /** Caisse : patients qui doivent encore de l'argent (programme en cours ou terminé). */
+  aRegler() { return this.http.get<ResumeProgramme[]>(`${this.base}/programmes/a-regler`, this.options()); }
+
   programmes(statut: StatutProgramme | null, q: string, page: number) {
     const params: Record<string, string> = {page: String(page)};
     if (statut) params['statut'] = statut;

@@ -59,13 +59,31 @@
           } @else {
             <button class="ui-button" type="button" (click)="ouvrirStatut('EN_COURS')"><mat-icon aria-hidden="true">play_arrow</mat-icon> Reprendre</button>
           }
-          <button class="ui-button primary" type="button" (click)="ouvrirSortie()"><mat-icon aria-hidden="true">task_alt</mat-icon> Fin de prise en charge</button>
+          <button class="ui-button" [class.primary]="d.compteurs.restantes <= 0" type="button" (click)="ouvrirSortie()"><mat-icon aria-hidden="true">task_alt</mat-icon> Fin de prise en charge</button>
           <button class="ui-button" type="button" (click)="ouvrirStatut('ABANDONNE')"><mat-icon aria-hidden="true">block</mat-icon> Abandon</button>
         }
         <button class="ui-button" type="button" (click)="compteRendu()"><mat-icon aria-hidden="true">description</mat-icon> Compte rendu</button>
-        <app-guide cle="reeducation-programme" />
+        <app-guide cle="reeducation-programme" [discret]="viaCaisse" />
       </div>
     </header>
+
+    @if (!clos) {
+      <section class="parcours-kine no-print" aria-label="Parcours du patient">
+        <ol class="etapes-kine">
+          @for (p of parcours; track p.libelle; let n = $index) {
+            <li [class.fait]="p.fait" [class.courante]="etapeCourante === n + 1">
+              <span class="pastille">@if (p.fait) { <mat-icon aria-hidden="true">check</mat-icon> } @else { {{ n + 1 }} }</span>{{ p.libelle }}</li>
+          }
+        </ol>
+        @if (etape; as e) {
+          <div class="etape-suivante">
+            <span class="icone"><mat-icon aria-hidden="true">{{ e.icone }}</mat-icon></span>
+            <div><small>Prochaine étape</small><strong>{{ e.titre }}</strong><p>{{ e.texte }}</p></div>
+            <button class="ui-button primary" type="button" (click)="e.agir()"><mat-icon aria-hidden="true">arrow_forward</mat-icon> {{ e.bouton }}</button>
+          </div>
+        }
+      </section>
+    }
 
     @if (d.alertes.length) {
       <section class="alertes no-print" aria-label="Points d’attention">
@@ -136,8 +154,8 @@
                         <button class="ui-button primary" type="button" (click)="ouvrirRealisation(s)"><mat-icon aria-hidden="true">check</mat-icon> Faite</button>
                         <button class="ui-button" type="button" (click)="absence(s)">Absent</button>
                       }
-                      <button class="ui-button" type="button" (click)="ouvrirDeplacement(s)" aria-label="Déplacer la séance"><mat-icon aria-hidden="true">schedule</mat-icon></button>
-                      <button class="ui-button" type="button" (click)="annuler(s)" aria-label="Annuler la séance"><mat-icon aria-hidden="true">close</mat-icon></button>
+                      <button class="ui-button" type="button" (click)="ouvrirDeplacement(s)" aria-label="Déplacer la séance" title="Déplacer la séance (autre jour ou heure)"><mat-icon aria-hidden="true">schedule</mat-icon></button>
+                      <button class="ui-button" type="button" (click)="annuler(s)" aria-label="Annuler la séance" title="Annuler la séance"><mat-icon aria-hidden="true">close</mat-icon></button>
                     } @else if (s.statut === 'REALISEE' && peutGerer && !clos) {
                       <button class="ui-button" type="button" (click)="annuler(s)">Annuler</button>
                     }
@@ -261,7 +279,7 @@
                   @if (o.statut === 'EN_COURS') {
                     <button class="ui-button primary" type="button" (click)="ouvrirEvaluation(o)">Évaluer</button>
                     <button class="ui-button" type="button" (click)="ouvrirObjectif(o)" aria-label="Modifier l’objectif"><mat-icon aria-hidden="true">edit</mat-icon></button>
-                    <button class="ui-button" type="button" (click)="abandonnerObjectif(o)" aria-label="Abandonner l’objectif"><mat-icon aria-hidden="true">close</mat-icon></button>
+                    <button class="ui-button" type="button" (click)="abandonnerObjectif(o)" aria-label="Abandonner l’objectif" title="Abandonner l’objectif"><mat-icon aria-hidden="true">close</mat-icon></button>
                   } @else {
                     <button class="ui-button" type="button" (click)="rouvrirObjectif(o)">Rouvrir</button>
                   }
@@ -303,9 +321,12 @@
               <span><strong>{{ fcfa(r.montant) }} · {{ modes[r.mode] }}</strong>
                 <small>{{ r.datePaiement | date:'dd/MM/yyyy HH:mm' }}{{ r.referenceExterne ? ' · réf. ' + r.referenceExterne : '' }}
                   @if (r.annuleLe) { · annulé : {{ r.motifAnnulation }} }</small></span>
-              @if (!r.annuleLe && peutAnnulerReglement) {
-                <button class="ui-button no-print" type="button" (click)="annulerReglement(r)">Annuler</button>
-              }
+              <span class="actions-recu no-print">
+                <a class="ui-button" [routerLink]="['/reeducation/programmes', d.id, 'recus', r.id]"><mat-icon aria-hidden="true">receipt_long</mat-icon> Reçu</a>
+                @if (!r.annuleLe && peutAnnulerReglement) {
+                  <button class="ui-button" type="button" (click)="annulerReglement(r)">Annuler</button>
+                }
+              </span>
             </li>
           }
         </ul>
@@ -480,7 +501,7 @@
     }
     <div class="ui-grille">
       <label class="ui-field">Horizon
-        <select name="horizon" [(ngModel)]="objectif.horizon">
+        <select name="horizon" [(ngModel)]="objectif.horizon" (ngModelChange)="proposerEcheance()">
           @for (h of horizons; track h[0]) { <option [ngValue]="h[0]">{{ h[1] }}</option> }
         </select></label>
       <label class="ui-field"><span>Échéance <small class="facultatif">· facultatif</small></span>

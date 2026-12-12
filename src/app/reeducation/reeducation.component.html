@@ -35,6 +35,8 @@
         <mat-icon aria-hidden="true">assignment</mat-icon> Programmes <em>{{ i.programmesEnCours }}</em></button>
       <button type="button" [class.actif]="onglet === 'suivi'" [attr.aria-pressed]="onglet === 'suivi'" (click)="changerOnglet('suivi')">
         <mat-icon aria-hidden="true">notification_important</mat-icon> À surveiller <em>{{ tableau.aSuivre.length }}</em></button>
+      <button type="button" [class.actif]="onglet === 'paiements'" [attr.aria-pressed]="onglet === 'paiements'" (click)="changerOnglet('paiements')">
+        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Paiements</button>
       <button type="button" [class.actif]="onglet === 'resultats'" [attr.aria-pressed]="onglet === 'resultats'" (click)="changerOnglet('resultats')">
         <mat-icon aria-hidden="true">insights</mat-icon> Résultats</button>
     </nav>
@@ -263,6 +265,44 @@
             <button class="ui-button" type="button" [disabled]="page + 1 >= liste.pages" (click)="allerPage(page + 1)">Suivante</button>
           </nav>
         }
+      }
+    }
+
+    <!-- ================================================= Paiements (caisse) -->
+    @if (onglet === 'paiements') {
+      @if (!aRegler) {
+        <div class="ui-squelette" aria-hidden="true"><div style="height: 12rem"></div></div>
+      } @else if (!aRegler.length) {
+        <div class="ui-etat-vide"><mat-icon aria-hidden="true">task_alt</mat-icon><h3>Tout est réglé</h3>
+          <p>Aucun patient de la rééducation ne doit d’argent au centre.</p></div>
+      } @else {
+        <div class="ui-panel tableau paiements">
+          <header class="entete-paiements">
+            <div><h2>Reste à encaisser</h2><p>{{ aRegler.length }} patient(s) · le plus gros montant en premier.</p></div>
+            <strong>{{ fcfa(totalARegler) }}</strong>
+          </header>
+          <table>
+            <thead><tr><th>Patient</th><th>Programme</th><th>Séances faites</th><th class="montant">Reste à payer</th><th></th></tr></thead>
+            <tbody>
+              @for (r of aRegler; track r.id) {
+                <tr>
+                  <td><strong>{{ r.patient.nom }}</strong><small>{{ r.patient.numeroDossier ?? 'Sans nº' }}@if (r.patient.telephone) { · {{ r.patient.telephone }} }</small></td>
+                  <td>{{ r.indication }}<small>{{ statutsProgramme[r.statut] }}@if (r.therapeuteNom) { · {{ r.therapeuteNom }} }</small></td>
+                  <td class="sans-coupure">{{ r.compteurs.realisees }} / {{ r.compteurs.prevues }}</td>
+                  <td class="montant"><strong>{{ fcfa(r.reste) }}</strong></td>
+                  <td class="action">
+                    @if (peutEncaisser) {
+                      <a class="ui-button primary" [routerLink]="['/reeducation/programmes', r.id]" [queryParams]="{encaisser: 1}">
+                        <mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser</a>
+                    } @else {
+                      <a class="ui-button" [routerLink]="['/reeducation/programmes', r.id]">Voir</a>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
     }
 
