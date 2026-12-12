@@ -17,12 +17,13 @@ import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { TriageComponent } from '../triage/triage.component';
 import { GuideComponent } from '../shared/guide.component';
+import { PrescriptionKineComponent } from '../reeducation/prescription-kine.component';
 
 @Component({
   selector: 'app-consultation',
   standalone: true,
   imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent,
-    ChoixPatientComponent, TriageComponent],
+    ChoixPatientComponent, TriageComponent, PrescriptionKineComponent],
   templateUrl: './consultation.component.html',
   styleUrl: './consultation.component.css',
 })
@@ -144,6 +145,16 @@ export class ConsultationComponent implements OnInit {
         ? 'Le ticket a changé ou a déjà été traité. Vérifiez la file d’accueil.'
         : 'Impossible d’enregistrer la consultation. Réessayez.',
     });
+  }
+
+  /** Consultation dont le médecin prescrit la rééducation (fenêtre ouverte). */
+  reeducation?: Consultation;
+
+  prescrireReeducation(c: Consultation): void { this.reeducation = c; }
+
+  reeducationEnvoyee(): void {
+    this.reeducation = undefined;
+    this.snackBar.open('Prescription envoyée au centre de rééducation.', 'Fermer', {duration: 4000});
   }
 
   prescrire(consultationId: number, patient: {id: number; nom?: string; prenom?: string}): void {

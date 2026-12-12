@@ -255,17 +255,21 @@ export const GUIDES: Record<string, Guide> = {
 
   reeducation: {
     titre: 'Faire tourner le centre de rééducation', icone: 'accessible_forward',
-    resume: 'Chaque patient a un programme (motif, nombre de séances prescrites, tarif). Ses séances s’affichent dans le planning du jour ; '
-      + 'le kiné les note faites ou absentes, la caisse encaisse.',
+    resume: 'Le médecin prescrit depuis sa consultation, le centre accueille la prescription, le kiné fait le bilan selon la CIF de l’OMS, '
+      + 'fixe les objectifs, note les séances, puis clôture avec un compte rendu pour le médecin. L’onglet « Résultats » montre ce que le centre apporte.',
     prerequis: ['Le module « Rééducation et kinésithérapie » est activé dans l’abonnement.',
       'Les kinésithérapeutes ont un compte avec le rôle « Kinésithérapeute ».'],
     etapes: [
-      {titre: 'Ouvrez un programme', texte: '« Nouveau programme » : patient, motif, séances prescrites, kiné référent, prix à la séance ou forfait.'},
-      {titre: 'Faites le bilan initial', texte: 'Dans le programme, onglet « Bilans et progrès » : douleur, amplitude, force, autonomie, marche.'},
+      {titre: 'Accueillez les prescriptions', texte: 'Onglet « Prescriptions » : « Accueillir » ouvre le programme déjà rempli avec la prescription du médecin ; '
+        + 'ajoutez le tarif et le kiné. Sans prescription, « Nouveau programme ».'},
+      {titre: 'Faites le bilan initial', texte: 'Dans le programme : douleur, autonomie (Barthel), marche (TUG, 6 minutes), articulations, force (MRC) '
+        + 'et fonctionnement selon la CIF de l’OMS (0 à 4). Ne remplissez que ce qui concerne le patient.'},
+      {titre: 'Fixez les objectifs avec le patient', texte: 'Onglet « Objectifs » : précis et datés (ex. marcher 200 m sans canne en 4 semaines).'},
       {titre: 'Planifiez toute la série', texte: '« Planifier les séances » : cochez les jours (ex. lundi, mercredi, vendredi) et l’heure ; les dates sont créées d’un coup.'},
       {titre: 'Chaque jour, suivez le planning', texte: 'Onglet « Planning » : après chaque séance, « Faite » (techniques et douleur) ou « Absent ».'},
       {titre: 'Encaissez', texte: 'Dans le programme, onglet « Paiements » : séance par séance, en avance ou le forfait en plusieurs fois.'},
-      {titre: 'Clôturez avec le bilan final', texte: 'Bilan final, puis « Terminer » avec une conclusion : le compte rendu s’imprime pour le patient et le médecin.'},
+      {titre: 'Clôturez avec le bilan final', texte: 'Bilan final, évaluation des objectifs, puis « Fin de prise en charge » : motif, état du patient, conclusion '
+        + 'et exercices à la maison. Le compte rendu s’imprime pour le médecin.'},
     ],
     astuces: ['Une absence n’est jamais facturée : replanifiez une séance à la place.',
       'Le programme ne laisse pas planifier plus de séances que prescrites : pour prolonger, modifiez le nombre avec la nouvelle ordonnance.',
@@ -281,12 +285,14 @@ export const GUIDES: Record<string, Guide> = {
     titre: 'Suivre un programme de rééducation', icone: 'accessible_forward',
     resume: 'Tout le parcours du patient : séances, douleur séance après séance, bilans comparés et paiements.',
     etapes: [
-      {titre: 'Bilan initial', texte: 'Onglet « Bilans et progrès », « Bilan initial » : il sert de point de départ.'},
+      {titre: 'Bilan initial', texte: 'Onglet « Bilans et progrès », « Bilan initial » : échelles validées et cotation CIF. Il sert de point de départ.'},
+      {titre: 'Objectifs', texte: 'Onglet « Objectifs » : choisissez un problème coté au bilan, le niveau visé et l’échéance.'},
       {titre: 'Planifiez les séances', texte: '« Planifier les séances » : jours de la semaine, heure, kiné. L’aperçu montre les dates avant d’enregistrer.'},
       {titre: 'Notez chaque séance', texte: '« Faite » : cochez les techniques, notez la douleur au début et à la fin (0 à 10), les exercices à faire à la maison.'},
       {titre: 'Encaissez', texte: 'Onglet « Paiements » : espèces, Mobile Money (référence du SMS), carte ou virement.'},
-      {titre: 'Bilan intermédiaire puis final', texte: 'Les mesures se comparent automatiquement au bilan initial (vert : mieux, rouge : moins bien).'},
-      {titre: 'Terminez et imprimez', texte: '« Terminer » avec une conclusion, puis « Compte rendu » pour l’imprimer ou l’enregistrer en PDF.'},
+      {titre: 'Bilan intermédiaire puis final', texte: 'Le nouveau bilan reprend le précédent : corrigez ce qui a changé. Les progrès se calculent seuls.'},
+      {titre: 'Évaluez les objectifs', texte: '« Évaluer » : de −2 (bien moins que prévu) à +2 (bien au-delà) ; 0 = atteint.'},
+      {titre: 'Fin de prise en charge', texte: 'Motif, état du patient (guéri, amélioré…), conclusion et exercices à la maison, puis « Compte rendu » pour le médecin.'},
     ],
     astuces: ['Annuler une séance déjà faite demande le droit « Rééducation : modifier » ; ce qui a été payé reste en avance pour le patient.',
       '« Suspendre » libère les créneaux planifiés ; « Reprendre » permet de replanifier.'],

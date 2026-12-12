@@ -84,3 +84,51 @@
   .planning .etat, .planning .actions { grid-column: 2; }
   .charges { margin-left: 0; }
 }
+
+/* ---------- Prescriptions des médecins */
+.onglets { max-width: 64rem; }
+.onglets em.nouveau { background: #c2410c; color: #fff; }
+.file { display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: .8rem; }
+.prescription { display: grid; gap: .55rem; align-content: start; padding: 1rem 1.1rem; border: 1px solid var(--line); border-top: 4px solid #0e7490;
+  border-radius: 16px; background: #fff; box-shadow: 0 2px 10px #0f2b2a0d; }
+.prescription.prioritaire { border-top-color: #c2410c; background: linear-gradient(180deg, #fff8f4, #fff 40%); }
+.prescription header { display: flex; align-items: center; gap: .6rem; }
+.prescription .identite { flex: 1; display: grid; }
+.prescription .identite small { color: var(--muted); font-size: .8rem; }
+.prescription .motif { margin: 0; font-weight: 600; }
+.prescription .diag { margin: 0; font-size: .85rem; }
+.prescription .diag b { margin-right: .25rem; padding: 0 .35rem; border-radius: 6px; background: #e4f3f6; color: #0e5f73; font-family: ui-monospace, monospace; }
+.prescription dl { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0; }
+.prescription dt { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; }
+.prescription dd { margin: 0; font-weight: 600; font-size: .88rem; }
+.techs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; }
+.techs span { padding: .1rem .5rem; border-radius: 99px; background: #f1f5f5; font-size: .76rem; }
+.precaution { display: flex; gap: .35rem; align-items: center; margin: 0; padding: .4rem .6rem; border-radius: 10px; background: #fff7e6; color: #7c4a03; font-size: .82rem; }
+.precaution mat-icon { font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+.prescription footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding-top: .55rem; border-top: 1px solid var(--line); }
+.prescription footer small { color: var(--muted); font-size: .8rem; }
+.boutons { display: flex; gap: .35rem; margin-left: auto; }
+.sous-titre { margin: 1.4rem 0 .5rem; font: 700 1rem/1.3 var(--title-font); }
+.traitees { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.traitees li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem .8rem; border-radius: 10px; background: #f7f9f9; font-size: .86rem; }
+.traitees .refusee { color: #9a3412; }
+
+/* ---------- Résultats du centre */
+.periode { color: var(--muted); }
+.kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; margin-bottom: .8rem; }
+.kpi article { display: grid; gap: .15rem; padding: 1rem 1.15rem; border-radius: 18px; background: linear-gradient(150deg, #0e5f73, #0e7490); color: #fff; }
+.kpi article.vert { background: linear-gradient(150deg, #166534, #15803d); }
+.kpi article span { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+.kpi article strong { font: 800 2.1rem/1.1 var(--title-font); font-variant-numeric: tabular-nums; }
+.kpi article strong small { font-size: 1rem; font-weight: 600; opacity: .85; }
+.kpi article > small { font-size: .8rem; opacity: .85; }
+.kpi.secondaire article { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.kpi.secondaire article span, .kpi.secondaire article > small { color: var(--muted); opacity: 1; }
+.kpi.secondaire article strong { font-size: 1.6rem; color: #0e4f60; }
+.repartitions { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .8rem; }
+.repartitions h3 { margin: 0 0 .7rem; font: 700 .98rem/1.3 var(--title-font); }
+.barre-h { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 2rem; gap: .6rem; align-items: center; margin-bottom: .45rem; font-size: .84rem; }
+.barre-h i { height: .55rem; border-radius: 99px; background: #edf2f2; overflow: hidden; }
+.barre-h b { display: block; height: 100%; border-radius: 99px; background: #0e7490; }
+.barre-h em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.vide { margin: 0; color: var(--muted); font-size: .86rem; }
