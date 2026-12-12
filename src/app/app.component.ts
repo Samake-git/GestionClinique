@@ -11,7 +11,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { LoginComponent } from './login/login.component';
 import { AuthService } from './service/auth.service';
 import { canAccess, staffNavigation } from './staff-access';
-import { EntreeMenu, LienMenu, menuLaboratoire, menuMaternite, menuReeducation, MenuService } from './navigation-services';
+import { EntreeMenu, LienMenu, menuDepenses, menuLaboratoire, menuMaternite, menuReeducation, MenuService } from './navigation-services';
 
 @Component({
   selector: 'app-root',
@@ -29,7 +29,7 @@ export class AppComponent {
     {label: 'Vue d’ensemble', items: ['dashboard']},
     {label: 'Parcours patient', items: ['tickets', 'patient', 'consultation', 'prescription', 'emplois']},
     {label: 'Services', items: [menuLaboratoire, 'pharmacie', 'hospitalisation', 'soins', menuMaternite, menuReeducation, 'caisse', 'assurances']},
-    {label: 'Gestion', items: ['depenses']},
+    {label: 'Gestion', items: [menuDepenses]},
     {label: 'Administration', items: ['plateforme', 'plateforme/facturation', 'abonnement', 'structure', 'utilisateurs', 'droits-acces', 'departement', 'motifconsultation']},
   ].map(group => ({label: group.label, items: group.items.map(item => typeof item === 'string'
     ? {...staffNavigation.find(lien => lien.path === item)!} as LienMenu : item)}));

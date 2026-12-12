@@ -82,3 +82,22 @@ export const menuReeducation: MenuService = {
     {rubrique: 'Pilotage', path: 'reeducation', query: {onglet: 'resultats'}, label: 'Résultats du centre', icon: 'insights', access: kine},
   ],
 };
+
+const depenses: Acces = ['DEPENSES.READ'];
+
+/** Dépenses de la structure : le circuit d'une dépense, puis le pilotage et le paramétrage. */
+export const menuDepenses: MenuService = {
+  label: 'Dépenses', icon: 'request_quote', racines: ['depenses'],
+  enfants: [
+    {rubrique: 'Circuit d’une dépense', numero: 1, path: 'depenses', query: {action: 'nouvelle'}, label: 'Saisir une dépense', icon: 'add_circle', access: ['DEPENSES.READ', 'DEPENSES.CREATE']},
+    {path: 'depenses', query: {action: 'charges'}, label: 'Charges du mois à enregistrer', icon: 'event_repeat', access: ['DEPENSES.READ', 'DEPENSES.CREATE'], sousEtape: true},
+    {numero: 2, path: 'depenses', query: {onglet: 'valider'}, label: 'Dépenses à valider', icon: 'fact_check', access: ['DEPENSES.READ', 'DEPENSES.VALIDER']},
+    {numero: 3, path: 'depenses', query: {onglet: 'payer'}, label: 'Dépenses à payer', icon: 'payments', access: ['DEPENSES.READ', 'DEPENSES.PAYER']},
+    {numero: 4, path: 'depenses', query: {onglet: 'liste'}, label: 'Registre des dépenses', icon: 'list_alt', access: depenses},
+    {rubrique: 'Pilotage', path: 'depenses', label: 'Tableau de bord et budget', icon: 'monitoring', access: depenses},
+    {path: 'depenses', query: {onglet: 'liste', statut: 'REJETEE'}, label: 'Dépenses rejetées', icon: 'block', access: depenses},
+    {rubrique: 'Paramétrage', path: 'depenses', query: {onglet: 'recurrentes'}, label: 'Charges mensuelles', icon: 'event_repeat', access: depenses},
+    {path: 'depenses', query: {onglet: 'fournisseurs'}, label: 'Fournisseurs', icon: 'storefront', access: depenses},
+    {path: 'depenses', query: {onglet: 'categories'}, label: 'Catégories et budgets', icon: 'category', access: depenses},
+  ],
+};
