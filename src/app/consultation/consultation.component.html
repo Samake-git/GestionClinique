@@ -100,6 +100,6 @@
   </ng-container>
 </app-modale>
 
-<app-prescription-kine [ouverte]="!!reeducation" [patientId]="reeducation?.patient.id ?? null" [consultationId]="reeducation?.id ?? null"
+<app-prescription-kine [ouverte]="!!reeducation" [patientId]="reeducation ? reeducation.patient.id : null" [consultationId]="reeducation ? reeducation.id : null"
   [patientNom]="reeducation ? reeducation.patient.prenom + ' ' + reeducation.patient.nom : ''"
   (fermee)="reeducation = undefined" (envoyee)="reeducationEnvoyee()" />
