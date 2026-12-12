@@ -66,3 +66,19 @@ export const menuMaternite: MenuService = {
     {numero: 5, path: 'maternite', query: {onglet: 'pf'}, label: 'Planification familiale', icon: 'family_restroom', access: maternite},
   ],
 };
+
+const kine: Acces = ['REEDUCATION.READ'];
+
+export const menuReeducation: MenuService = {
+  label: 'Kinésithérapie', icon: 'accessible_forward', racines: ['reeducation'],
+  enfants: [
+    {rubrique: 'Parcours du patient', numero: 1, path: 'consultation', label: 'Le médecin prescrit (consultation)', icon: 'stethoscope', access: ['CONSULTATIONS.READ', 'REEDUCATION.CREATE']},
+    {numero: 2, path: 'reeducation', query: {onglet: 'prescriptions'}, label: 'Prescriptions à accueillir', icon: 'inbox', access: kine},
+    {path: 'reeducation', query: {action: 'nouveau'}, label: 'Nouveau patient sans prescription', icon: 'person_add', access: ['REEDUCATION.READ', 'REEDUCATION.CREATE'], sousEtape: true},
+    {numero: 3, path: 'reeducation', label: 'Séances du jour', icon: 'event_note', access: kine},
+    {numero: 4, path: 'reeducation', query: {onglet: 'programmes'}, label: 'Patients en rééducation', icon: 'assignment_ind', access: kine},
+    {path: 'reeducation', query: {onglet: 'suivi'}, label: 'Patients à surveiller', icon: 'notification_important', access: kine, sousEtape: true},
+    {numero: 5, path: 'reeducation', query: {onglet: 'paiements'}, label: 'Paiements des séances', icon: 'point_of_sale', access: ['REEDUCATION.READ', 'CAISSE.CREATE']},
+    {rubrique: 'Pilotage', path: 'reeducation', query: {onglet: 'resultats'}, label: 'Résultats du centre', icon: 'insights', access: kine},
+  ],
+};

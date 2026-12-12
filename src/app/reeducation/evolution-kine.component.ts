@@ -124,7 +124,7 @@ import { Evolution, LigneCif, LigneMesure } from '../service/reeducation.service
     .mesures td { padding: .45rem .5rem; border-top: 1px solid var(--line); vertical-align: middle; }
     .mesures td small { display: block; color: var(--muted); font-size: .74rem; }
     .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .risque { display: inline-grid; place-items: center; width: 1rem; height: 1rem; margin-left: .25rem; border-radius: 50%; background: #ea580c; color: #fff; font: 800 .7rem/1 inherit; }
+    .risque { display: inline-grid; place-items: center; width: 1rem; height: 1rem; margin-left: .25rem; border-radius: 50%; background: #ea580c; color: #fff; font-family: inherit; font-style: normal; font-weight: 800; font-size: .7rem; line-height: 1; }
     .tendance { white-space: nowrap; font-weight: 700; font-size: .82rem; }
     .tendance mat-icon { vertical-align: middle; font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
     tr[data-tendance=PROGRES] .tendance { color: #15803d; }

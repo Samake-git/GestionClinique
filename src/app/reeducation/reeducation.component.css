@@ -132,3 +132,15 @@
 .barre-h b { display: block; height: 100%; border-radius: 99px; background: #0e7490; }
 .barre-h em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .vide { margin: 0; color: var(--muted); font-size: .86rem; }
+
+/* Paiements : la liste de la caisse */
+.paiements .entete-paiements { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--ui-border, #e3ebe9); }
+.paiements .entete-paiements h2 { margin: 0; font-size: 1.05rem; }
+.paiements .entete-paiements p { margin: .15rem 0 0; color: var(--ui-muted, #5d6f6b); font-size: .85rem; }
+.paiements .entete-paiements strong { font-size: 1.5rem; color: #b3261e; font-variant-numeric: tabular-nums; }
+.paiements .montant { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paiements td.montant strong { color: #b3261e; }
+.paiements td.action { text-align: right; white-space: nowrap; }
+.paiements td.action .ui-button { text-decoration: none; }
+.paiements td.action .ui-button.primary, .paiements td.action .ui-button.primary mat-icon { color: #fff; }

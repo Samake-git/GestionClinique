@@ -206,7 +206,7 @@ tr.a-renseigner .etat { color: #854d0e; }
 .o-corps .commentaire { font-style: italic; }
 .o-etat { display: grid; justify-items: end; gap: .2rem; }
 .o-etat .statut { font-weight: 700; font-size: .82rem; }
-.gas { padding: .1rem .5rem; border-radius: 99px; background: #e4f3f6; color: #0e5f73; font: 700 .76rem/1.4 inherit; }
+.gas { padding: .1rem .5rem; border-radius: 99px; background: #e4f3f6; color: #0e5f73; font-family: inherit; font-style: normal; font-weight: 700; font-size: .76rem; line-height: 1.4; }
 .gas[data-gas="-2"], .gas[data-gas="-1"] { background: #fde7dc; color: #9a3412; }
 .gas[data-gas="1"], .gas[data-gas="2"] { background: #dcf5e6; color: #166534; }
 .o-actions { display: flex; gap: .3rem; }
@@ -241,3 +241,33 @@ tr.a-renseigner .etat { color: #854d0e; }
   .o-etat { justify-items: start; }
   .gas-choix, .etats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Parcours du patient : 5 étapes et la prochaine action */
+.parcours-kine { margin-bottom: 1rem; padding: 1rem 1.2rem; border-radius: 18px; background: #fff;
+  border: 1px solid var(--ui-border, #e3ebe9); box-shadow: 0 1px 2px rgba(15, 61, 54, .04); }
+.etapes-kine { display: grid; grid-template-columns: repeat(5, 1fr); gap: .25rem; margin: 0; padding: 0; list-style: none; counter-reset: e; }
+.etapes-kine li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; font-size: .8rem;
+  color: var(--ui-muted, #5d6f6b); text-align: center; }
+.etapes-kine li::before { content: ''; position: absolute; top: .9rem; left: calc(-50% + 1.1rem); right: calc(50% + 1.1rem); height: 2px;
+  background: #dfe8e5; }
+.etapes-kine li:first-child::before { display: none; }
+.etapes-kine li.fait::before, .etapes-kine li.courante::before { background: #0f766e; }
+.etapes-kine .pastille { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-weight: 700;
+  background: #eef3f2; color: #5d6f6b; border: 2px solid #dfe8e5; position: relative; z-index: 1; }
+.etapes-kine .pastille mat-icon { font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+.etapes-kine li.fait { color: #0f5d56; }
+.etapes-kine li.fait .pastille { background: #0f766e; border-color: #0f766e; color: #fff; }
+.etapes-kine li.courante { color: #0f3d36; font-weight: 700; }
+.etapes-kine li.courante .pastille { background: #fff; border-color: #0f766e; color: #0f766e; box-shadow: 0 0 0 4px rgba(15, 118, 110, .14); }
+.etape-suivante { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; margin-top: 1rem; padding: .9rem 1rem;
+  border-radius: 14px; background: linear-gradient(135deg, #ecf7f4, #f6fbfa); border: 1px solid #cfe7e1; }
+.etape-suivante .icone { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: #0f766e; color: #fff; }
+.etape-suivante small { display: block; text-transform: uppercase; letter-spacing: .06em; font-size: .68rem; font-weight: 700; color: #0f766e; }
+.etape-suivante strong { display: block; font-size: 1rem; color: #0f3d36; }
+.etape-suivante p { margin: .2rem 0 0; font-size: .85rem; color: #4b5f5a; }
+@media (max-width: 720px) {
+  .etape-suivante { grid-template-columns: 1fr; }
+  .etapes-kine li { font-size: .7rem; }
+}
+.actions-recu { display: inline-flex; gap: .4rem; }
+.actions-recu a.ui-button { text-decoration: none; }
