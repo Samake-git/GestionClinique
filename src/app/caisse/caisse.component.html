@@ -49,7 +49,7 @@
           <tbody><tr *ngFor="let visite of visites">
             <td>
               <span class="table-person">{{ visite.prenom }} {{ visite.nom }}</span>
-              <span *ngIf="visite.dejaEncaisse" class="ui-tag neutral legacy-tag">Déjà encaissé</span>
+              <span class="ui-tag legacy-tag" [class.neutral]="visite.dejaEncaisse" [class.warning]="!visite.dejaEncaisse">{{ visite.dejaEncaisse ? 'Réglé' : 'À encaisser' }}</span>
             </td>
             <td class="number-cell">Nº {{ visite.ticketId }}</td>
             <td class="action-cell">
@@ -130,7 +130,11 @@
             <button *ngIf="laboratoire" type="button" class="ui-button" [disabled]="envoi || chargement" (click)="modaleAnalyses = true">
               <mat-icon aria-hidden="true">biotech</mat-icon> Ajouter une analyse
               <span *ngIf="analysesAAjouter.length" class="ui-tag warning">{{ analysesAAjouter.length }}</span></button>
-            <p *ngIf="facture.paiements.length" class="muted">Actes figés depuis le premier encaissement. Les analyses validées s’ajoutent encore : le patient ne reçoit son résultat qu’après les avoir réglées.</p>
+            <p *ngIf="analysesAAjouter.length" class="notice notice-warning analyses-oubliees">
+              {{ analysesAAjouter.length }} analyse{{ analysesAAjouter.length > 1 ? 's prescrites ne sont' : ' prescrite n’est' }} pas encore sur la facture
+              ({{ totalAAjouter | number:'1.0-0' }} FCFA).
+              <button type="button" class="ui-button primary" [disabled]="envoi || chargement" (click)="toutAjouter()">Tout ajouter</button></p>
+            <p *ngIf="facture.paiements.length" class="muted">Actes figés depuis le premier encaissement. Les analyses prescrites par le médecin s’ajoutent d’elles-mêmes : le reste à payer les inclut.</p>
           </div>
         </section>
 
@@ -139,6 +143,21 @@
             <mat-icon aria-hidden="true">point_of_sale</mat-icon><h2 id="titre-encaissement">Encaissement</h2>
           </div>
           <p *ngIf="facture.reste === 0" class="notice notice-success">La facture est soldée. Les reçus sont dans l’historique des règlements.</p>
+          <div *ngIf="facture.reste === 0 && !analysesAAjouter.length" class="etape-suivante" role="status">
+            <strong>Étape suivante</strong>
+            <ng-container *ngIf="aDesAnalyses(facture); else parcoursConsultation">
+              <span>Le patient peut aller au laboratoire pour le prélèvement.</span>
+              <a *ngIf="auth.hasPermission('LABORATOIRE.READ')" class="ui-button primary" routerLink="/laboratoire" [queryParams]="{etape: 'DEMANDEE'}">
+                <mat-icon aria-hidden="true">colorize</mat-icon> Prélèvements</a>
+            </ng-container>
+            <ng-template #parcoursConsultation>
+              <span>Orientez le patient vers le triage (constantes), puis la consultation.</span>
+              <a *ngIf="auth.hasPermission('TRIAGE.READ')" class="ui-button primary" [routerLink]="['/triage', d.visite.ticketId]">2. Triage</a>
+              <a *ngIf="auth.hasPermission('CONSULTATIONS.READ') && auth.hasPermission('CONSULTATIONS.CREATE')" class="ui-button"
+                 routerLink="/consultation" [queryParams]="{ticket: d.visite.ticketId}">3. Consultation</a>
+              <a *ngIf="auth.hasPermission('ACCUEIL.READ')" class="ui-button" routerLink="/tickets">Retour à l’accueil</a>
+            </ng-template>
+          </div>
           <p *ngIf="facture.reste > 0 && !auth.hasPermission('CAISSE.CREATE')" class="muted">Un compte autorisé à encaisser peut enregistrer le règlement.</p>
           <div *ngIf="facture.reste > 0 && auth.hasPermission('CAISSE.CREATE')" class="appel-encaissement">
             <p class="muted">Reste à encaisser</p>
@@ -245,8 +264,8 @@
   </app-modale>
 
   <app-modale [ouverte]="modaleAnalyses" titre="Ajouter une analyse" icone="biotech" largeur="38rem"
-              sousTitre="Analyses validées pour cette visite et pas encore facturées." [occupee]="envoi" (fermee)="modaleAnalyses = false">
-    <p *ngIf="!analysesAAjouter.length" class="empty-state">{{ chargement ? 'Chargement…' : 'Aucune analyse validée à ajouter.' }}</p>
+              sousTitre="Analyses prescrites pour cette visite et pas encore facturées : à régler avant le prélèvement." [occupee]="envoi" (fermee)="modaleAnalyses = false">
+    <p *ngIf="!analysesAAjouter.length" class="empty-state">{{ chargement ? 'Chargement…' : 'Aucune analyse à ajouter : toutes les analyses prescrites sont déjà sur la facture.' }}</p>
     <ul *ngIf="analysesAAjouter.length" class="liste-analyses">
       <li *ngFor="let analyse of analysesAAjouter">
         <span><strong>{{ analyse.libelle }}</strong><small>{{ analyse.prixUnitaire | number:'1.0-0' }} FCFA</small></span>
@@ -255,6 +274,7 @@
     </ul>
     <ng-container actions>
       <button type="button" class="ui-button" [disabled]="chargement || envoi" (click)="charger()">Actualiser</button>
+      <button *ngIf="analysesAAjouter.length > 1" type="button" class="ui-button" [disabled]="envoi" (click)="toutAjouter()">Tout ajouter</button>
       <button type="button" class="ui-button primary" (click)="modaleAnalyses = false">Terminé</button>
     </ng-container>
   </app-modale>

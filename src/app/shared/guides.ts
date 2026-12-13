@@ -74,6 +74,8 @@ export const GUIDES: Record<string, Guide> = {
         lien: {libelle: 'Prescriptions', route: '/prescription'}},
       {titre: 'Demandez les analyses', texte: 'Les analyses demandées partent au laboratoire et s’ajoutent à la facture de la visite.',
         lien: {libelle: 'Laboratoire', route: '/laboratoire'}},
+      {titre: 'Prescrivez la rééducation si besoin', texte: 'Le bouton « Rééducation » de la consultation envoie la prescription (diagnostic CIM-10, côté, nombre de séances, techniques) au centre de kinésithérapie, qui l’accueille.',
+        lien: {libelle: 'Kinésithérapie', route: '/reeducation'}},
     ],
     astuces: ['Le dossier du patient (allergies, constantes, résultats) s’ouvre depuis sa fiche.'],
   },
@@ -111,19 +113,50 @@ export const GUIDES: Record<string, Guide> = {
 
   pharmacie: {
     titre: 'Servir une ordonnance', icone: 'local_pharmacy',
-    resume: 'Délivrez les médicaments prescrits, encaissez et suivez le stock lot par lot.',
+    resume: 'Délivrez les médicaments prescrits et suivez le stock lot par lot. Le patient paie à la caisse.',
     prerequis: ['Les médicaments sont dans le référentiel (onglet « Médicaments ») avec leur prix.', 'Au moins un lot est réceptionné (onglet « Stock des lots »).'],
     etapes: [
       {titre: 'Ouvrez l’ordonnance dans la file « À servir »', texte: 'Les ordonnances des 7 derniers jours non servies s’affichent : un clic suffit. Sinon, tapez son numéro.'},
       {titre: 'Cliquez sur « Délivrer » pour chaque médicament', texte: 'Le lot qui expire le premier est proposé, et les quantités sont reprises de l’ordonnance. Vérifiez-les.'},
       {titre: 'Enregistrez la délivrance', texte: 'Le stock du lot baisse aussitôt et le montant s’ajoute à la facture de l’ordonnance.'},
       {titre: 'Appliquez le tiers payant si besoin', texte: 'Pour un patient assuré, « Tiers payant » calcule la part de l’organisme et le reste à payer.'},
-      {titre: 'Encaissez', texte: 'Espèces, Mobile Money ou carte. Pour les espèces, la monnaie à rendre est calculée.'},
+      {titre: 'Envoyez le patient à la caisse', texte: 'Le montant délivré part dans la file de la caisse. Le bandeau passe à « Réglé à la caisse » une fois payé.'},
     ],
     astuces: ['Un produit absent du stock peut être acheté à l’extérieur : l’ordonnance l’indique au patient.',
       'Pour corriger une délivrance déjà payée, annulez d’abord le règlement.',
       'L’onglet « Alertes » liste le stock bas, les péremptions proches et les lots périmés.'],
     liens: [{libelle: 'Prescriptions', route: '/prescription', icone: 'medication'}, {libelle: 'Assurances', route: '/assurances', icone: 'shield'}],
+  },
+
+  depenses: {
+    titre: 'Gérer les dépenses de la structure', icone: 'request_quote',
+    resume: 'Chaque sortie d’argent suit le même circuit : saisie avec la facture, validation par la direction, paiement tracé. Le tableau de bord montre le budget, les recettes et le résultat du mois.',
+    etapes: [
+      {titre: 'Saisissez la dépense', texte: '« Nouvelle dépense » : objet, montant, catégorie, service concerné, fournisseur. Joignez la photo ou le PDF de la facture.'},
+      {titre: 'La direction valide', texte: 'Onglet « À valider » : la direction vérifie et valide ou rejette avec un motif. Les petites dépenses sous le seuil fixé sont validées d’office.'},
+      {titre: 'Payez et tracez', texte: 'Onglet « À payer » : choisissez le mode (espèces, Mobile Money, chèque, virement) et notez la référence. Imprimez le bon de dépense et faites-le signer.'},
+      {titre: 'Enregistrez les charges du mois', texte: 'Loyer, salaires, internet… : déclarez-les une fois dans « Charges mensuelles », puis un clic chaque mois suffit.'},
+      {titre: 'Suivez le budget', texte: 'Fixez un budget mensuel par catégorie. Le tableau de bord signale les dépassements et compare recettes et dépenses sur 12 mois.'},
+    ],
+    astuces: ['On ne valide jamais une dépense qu’on a saisie soi-même (sauf l’administrateur).',
+      'Les catégories suivent le plan comptable SYSCOHADA et sont adaptées aux services de votre structure ; vous pouvez les modifier.',
+      'Le cadre « Espèces de la caisse aujourd’hui » donne ce qui doit rester dans le tiroir après les dépenses payées en espèces.',
+      'Une dépense payée ne s’annule que par l’administrateur, avec un motif.'],
+  },
+  'caisse-centrale': {
+    titre: 'Encaisser à la caisse', icone: 'point_of_sale',
+    resume: 'Tous les paiements de la structure passent par la caisse. Les services enregistrent ce qui est dû, la caisse encaisse et remet un reçu unique.',
+    etapes: [
+      {titre: 'Choisissez le patient dans la file', texte: 'La file montre chaque patient qui doit de l’argent, le plus ancien en premier : consultation, analyses, médicaments, séjour, kinésithérapie, maternité.'},
+      {titre: 'Vérifiez ce qu’il paie', texte: 'Tout est coché d’office. Décochez ce que le patient ne paie pas aujourd’hui ou réduisez un montant pour un paiement partiel.'},
+      {titre: 'Choisissez le mode de paiement', texte: 'Espèces : saisissez la somme remise, la monnaie à rendre s’affiche. Mobile Money ou virement : la référence de la transaction est obligatoire.'},
+      {titre: 'Encaissez et remettez le reçu', texte: 'Un seul reçu pour tout le passage, avec le détail par service. Imprimez-le et remettez-le au patient.'},
+      {titre: 'Clôturez la journée', texte: 'L’onglet « Reçus du jour » donne le total par mode de paiement, par service et par caissier, à rapprocher du tiroir-caisse.'},
+    ],
+    astuces: ['Le médecin, le laborantin, le pharmacien, la sage-femme et le kinésithérapeute n’encaissent jamais : ils voient seulement « réglé » ou « à régler à la caisse ».',
+      'Une analyse non réglée ne peut pas être prélevée (sauf urgence, tracée).',
+      'Annuler un reçu remet la dette dans la file. Ce droit n’est jamais donné à l’accueil.'],
+    liens: [{libelle: 'Factures des visites', route: '/caisse/visites', icone: 'receipt_long'}, {libelle: 'Accueil et tickets', route: '/tickets', icone: 'confirmation_number'}],
   },
 
   caisse: {
@@ -156,18 +189,32 @@ export const GUIDES: Record<string, Guide> = {
     resume: 'Du prélèvement au compte rendu validé : chaque étape est tracée dans l’historique de la demande.',
     prerequis: ['Le catalogue d’analyses est importé ou vos examens sont créés avec leurs normes.'],
     etapes: [
-      {titre: 'Prélevez', texte: 'Ouvrez la demande « À prélever », vérifiez l’identité du patient, puis enregistrez le prélèvement. Les examens d’un même tube partagent un code.'},
-      {titre: 'Imprimez les étiquettes', texte: 'Code-barres 50×30 mm ou planche A4, à coller sur les tubes.'},
+      {titre: 'Prélevez et étiquetez', texte: 'Ouvrez la demande « À prélever » (réglée à la caisse), vérifiez l’identité du patient, enregistrez le prélèvement et collez les étiquettes code-barres. Les examens d’un même tube partagent un code.'},
       {titre: 'Réceptionnez l’échantillon', texte: 'Acceptez-le ou refusez-le avec un motif (hémolysé, insuffisant…). Le délai de rendu démarre à la réception.'},
-      {titre: 'Saisissez les résultats', texte: 'La norme du patient (sexe, âge, grossesse) est choisie toute seule ; les paramètres calculés se remplissent.'},
+      {titre: 'Saisissez les résultats', texte: 'Le contrôle qualité du jour de l’appareil doit être passé. La norme du patient (sexe, âge, grossesse) est choisie toute seule ; les paramètres calculés se remplissent.'},
       {titre: 'Faites valider par le biologiste', texte: 'Il relit, compare à l’antériorité, puis valide ou renvoie pour correction.'},
-      {titre: 'Remettez le compte rendu', texte: 'Imprimez-le. Le patient le télécharge sur son téléphone dès que l’analyse est réglée.'},
+      {titre: 'Imprimez et remettez les résultats', texte: 'Depuis « Impression des résultats », imprimez ceux du jour en une fois. Le patient le télécharge sur son téléphone dès que l’analyse est réglée.'},
     ],
     automatique: ['Valeurs critiques signalées et suivies jusqu’à l’appel du prescripteur.',
       'Contrôle qualité Westgard : un appareil en échec ne peut pas servir à la saisie.',
       '« Valider en série » publie d’un coup les résultats entièrement normaux, après relecture.'],
     liens: [{libelle: 'Qualité et appareils', route: '/laboratoire/qualite', icone: 'verified'},
       {libelle: 'Suivis critiques', route: '/laboratoire/suivis-critiques', icone: 'priority_high'}],
+  },
+
+  'impression-resultats': {
+    titre: 'Imprimer les résultats', icone: 'print',
+    resume: 'Tous les comptes rendus validés d’une journée, imprimés en une fois : une feuille par patient, avec en-tête et cachet.',
+    prerequis: ['Les examens sont validés par le biologiste.'],
+    etapes: [
+      {titre: 'Choisissez la journée', texte: 'Par défaut, aujourd’hui. L’onglet « À imprimer » montre ce qui n’a pas encore été imprimé.'},
+      {titre: 'Vérifiez la sélection', texte: 'Sont cochés d’office les comptes rendus complets et réglés. « Non réglé » : ne remettez pas le résultat avant le passage à la caisse.'},
+      {titre: 'Imprimez', texte: '« Imprimer la sélection » : chaque patient sur sa propre feuille. Le bouton imprimante d’une ligne imprime un seul patient.'},
+      {titre: 'Classez ou remettez', texte: 'Une fois imprimé, le compte rendu passe en « Imprimé à hh:mm ». Un rectificatif le remet automatiquement à imprimer.'},
+    ],
+    automatique: ['Examens regroupés par discipline (hématologie, biochimie, parasitologie…) avec antériorités.',
+      'Chaque impression est tracée dans le journal de l’examen.'],
+    liens: [{libelle: 'Demandes et échantillons', route: '/laboratoire', icone: 'biotech'}],
   },
 
   analyse: {
@@ -214,7 +261,7 @@ export const GUIDES: Record<string, Guide> = {
       {titre: 'Admettez le patient', texte: 'Choisissez un lit libre : il passe à « Occupé ».'},
       {titre: 'Suivez le séjour', texte: 'Actes, soins et transferts s’ajoutent à la facture du séjour.'},
       {titre: 'Faites sortir le patient', texte: 'Le lit passe en nettoyage, puis redevient libre.'},
-      {titre: 'Encaissez', texte: 'Les nuitées sont comptées par changement de date à Bamako, une nuit minimum.'},
+      {titre: 'Faites régler à la caisse', texte: 'Nuitées (par changement de date à Bamako, une nuit minimum) et actes partent dans la file de la caisse : acompte ou solde s’y paient.'},
     ],
     liens: [{libelle: 'Soins infirmiers', route: '/soins', icone: 'vaccines'}],
   },
@@ -241,21 +288,27 @@ export const GUIDES: Record<string, Guide> = {
 
   reeducation: {
     titre: 'Faire tourner le centre de rééducation', icone: 'accessible_forward',
-    resume: 'Chaque patient a un programme (motif, nombre de séances prescrites, tarif). Ses séances s’affichent dans le planning du jour ; '
-      + 'le kiné les note faites ou absentes, la caisse encaisse.',
+    resume: 'Le médecin prescrit depuis sa consultation, le centre accueille la prescription, le kiné fait le bilan selon la CIF de l’OMS, '
+      + 'fixe les objectifs, note les séances, puis clôture avec un compte rendu pour le médecin. L’onglet « Résultats » montre ce que le centre apporte.',
     prerequis: ['Le module « Rééducation et kinésithérapie » est activé dans l’abonnement.',
       'Les kinésithérapeutes ont un compte avec le rôle « Kinésithérapeute ».'],
     etapes: [
-      {titre: 'Ouvrez un programme', texte: '« Nouveau programme » : patient, motif, séances prescrites, kiné référent, prix à la séance ou forfait.'},
-      {titre: 'Faites le bilan initial', texte: 'Dans le programme, onglet « Bilans et progrès » : douleur, amplitude, force, autonomie, marche.'},
+      {titre: 'Accueillez les prescriptions', texte: 'Onglet « Prescriptions » : « Accueillir » ouvre le programme déjà rempli avec la prescription du médecin ; '
+        + 'ajoutez le tarif et le kiné. Sans prescription, « Nouveau programme ».'},
+      {titre: 'Faites le bilan initial', texte: 'Dans le programme : douleur, autonomie (Barthel), marche (TUG, 6 minutes), articulations, force (MRC) '
+        + 'et fonctionnement selon la CIF de l’OMS (0 à 4). Ne remplissez que ce qui concerne le patient.'},
+      {titre: 'Fixez les objectifs avec le patient', texte: 'Onglet « Objectifs » : précis et datés (ex. marcher 200 m sans canne en 4 semaines).'},
       {titre: 'Planifiez toute la série', texte: '« Planifier les séances » : cochez les jours (ex. lundi, mercredi, vendredi) et l’heure ; les dates sont créées d’un coup.'},
       {titre: 'Chaque jour, suivez le planning', texte: 'Onglet « Planning » : après chaque séance, « Faite » (techniques et douleur) ou « Absent ».'},
-      {titre: 'Encaissez', texte: 'Dans le programme, onglet « Paiements » : séance par séance, en avance ou le forfait en plusieurs fois.'},
-      {titre: 'Clôturez avec le bilan final', texte: 'Bilan final, puis « Terminer » avec une conclusion : le compte rendu s’imprime pour le patient et le médecin.'},
+      {titre: 'Faites régler à la caisse', texte: 'Les séances faites (ou le forfait) partent dans la file de la caisse. Le kinésithérapeute n’encaisse pas : l’onglet « Paiements » montre ce qui est réglé.'},
+      {titre: 'Clôturez avec le bilan final', texte: 'Bilan final, évaluation des objectifs, puis « Fin de prise en charge » : motif, état du patient, conclusion '
+        + 'et exercices à la maison. Le compte rendu s’imprime pour le médecin.'},
     ],
     astuces: ['Une absence n’est jamais facturée : replanifiez une séance à la place.',
       'Le programme ne laisse pas planifier plus de séances que prescrites : pour prolonger, modifiez le nombre avec la nouvelle ordonnance.',
-      'Le réceptionniste voit le planning et encaisse, mais ne note pas les séances.'],
+      'Le réceptionniste voit le planning mais ne note pas les séances. Tous les paiements se font à la caisse.',
+      'L’onglet « Paiements » liste les patients qui doivent encore de l’argent ; pour un compte de caisse, « Encaisser à la caisse » ouvre la caisse sur ce patient.',
+      'Le menu « Kinésithérapie » suit le parcours dans l’ordre : prescription, accueil, séances du jour, patients suivis, paiements, résultats.'],
     automatique: ['Alertes : deux absences de suite, douleur qui augmente ou ne baisse pas, fin de prescription proche, séance passée non renseignée, reste à payer.',
       'Un créneau déjà pris par le kiné ou par le patient est refusé avec le nom du rendez-vous en conflit.',
       'Les encaissements entrent dans la caisse du jour du tableau de bord.'],
@@ -265,14 +318,16 @@ export const GUIDES: Record<string, Guide> = {
 
   'reeducation-programme': {
     titre: 'Suivre un programme de rééducation', icone: 'accessible_forward',
-    resume: 'Tout le parcours du patient : séances, douleur séance après séance, bilans comparés et paiements.',
+    resume: 'Tout le parcours du patient : séances, douleur séance après séance, bilans comparés et paiements. Le cadre « Prochaine étape » en haut de la page dit toujours quoi faire ensuite.',
     etapes: [
-      {titre: 'Bilan initial', texte: 'Onglet « Bilans et progrès », « Bilan initial » : il sert de point de départ.'},
+      {titre: 'Bilan initial', texte: 'Onglet « Bilans et progrès », « Bilan initial » : échelles validées et cotation CIF. Il sert de point de départ.'},
+      {titre: 'Objectifs', texte: 'Onglet « Objectifs » : choisissez un problème coté au bilan, le niveau visé et l’échéance.'},
       {titre: 'Planifiez les séances', texte: '« Planifier les séances » : jours de la semaine, heure, kiné. L’aperçu montre les dates avant d’enregistrer.'},
       {titre: 'Notez chaque séance', texte: '« Faite » : cochez les techniques, notez la douleur au début et à la fin (0 à 10), les exercices à faire à la maison.'},
-      {titre: 'Encaissez', texte: 'Onglet « Paiements » : espèces, Mobile Money (référence du SMS), carte ou virement.'},
-      {titre: 'Bilan intermédiaire puis final', texte: 'Les mesures se comparent automatiquement au bilan initial (vert : mieux, rouge : moins bien).'},
-      {titre: 'Terminez et imprimez', texte: '« Terminer » avec une conclusion, puis « Compte rendu » pour l’imprimer ou l’enregistrer en PDF.'},
+      {titre: 'Envoyez le patient à la caisse', texte: 'Tout se paie à la caisse, qui remet un reçu unique. L’onglet « Paiements » montre « Réglé » ou « À régler à la caisse ».'},
+      {titre: 'Bilan intermédiaire puis final', texte: 'Le nouveau bilan reprend le précédent : corrigez ce qui a changé. Les progrès se calculent seuls.'},
+      {titre: 'Évaluez les objectifs', texte: '« Évaluer » : de −2 (bien moins que prévu) à +2 (bien au-delà) ; 0 = atteint.'},
+      {titre: 'Fin de prise en charge', texte: 'Motif, état du patient (guéri, amélioré…), conclusion et exercices à la maison, puis « Compte rendu » pour le médecin.'},
     ],
     astuces: ['Annuler une séance déjà faite demande le droit « Rééducation : modifier » ; ce qui a été payé reste en avance pour le patient.',
       '« Suspendre » libère les créneaux planifiés ; « Reprendre » permet de replanifier.'],
@@ -294,11 +349,38 @@ export const GUIDES: Record<string, Guide> = {
   },
 
   emplois: {
-    titre: 'Planifier les rendez-vous', icone: 'event',
-    resume: 'Publiez les créneaux des médecins ; les rendez-vous s’y rattachent.',
+    titre: 'Rendez-vous et planning', icone: 'event',
+    resume: 'Les rendez-vous se prennent sur les créneaux de consultation : publiez d’abord les créneaux, puis ouvrez-en un pour voir ou ajouter ses rendez-vous.',
     etapes: [
-      {titre: 'Publiez un créneau', texte: 'Médecin, jour, heure de début et de fin.'},
-      {titre: 'Suivez les rendez-vous', texte: 'Chaque créneau montre les patients attendus.'},
+      {titre: 'Publiez un créneau', texte: 'Bouton « Nouveau créneau » : jour, heure de début et de fin.'},
+      {titre: 'Ouvrez ses rendez-vous', texte: 'Bouton « Rendez-vous » sur la ligne du créneau : la liste des patients attendus, et l’ajout d’un rendez-vous.'},
+      {titre: 'Le jour venu, créez le ticket', texte: 'À l’arrivée du patient, l’accueil crée son ticket comme pour toute visite.', lien: {libelle: 'Accueil et tickets', route: '/tickets'}},
+    ],
+  },
+  motifs: {
+    titre: 'Motifs de consultation et tarifs', icone: 'assignment',
+    resume: 'Chaque motif a un tarif : c’est lui que la caisse encaisse quand l’accueil crée un ticket avec ce motif.',
+    etapes: [
+      {titre: 'Créez un motif par type de visite', texte: 'Ex. « Consultation générale », « Consultation prénatale », « Pansement ». Un nom ne peut servir qu’une fois.'},
+      {titre: 'Indiquez le tarif en FCFA', texte: 'Un montant entier. Il est repris tel quel sur la facture de la visite.'},
+      {titre: 'Utilisez-le à l’accueil', texte: 'Le motif se choisit dans « Nouveau ticket ».', lien: {libelle: 'Accueil et tickets', route: '/tickets'}},
+    ],
+  },
+  departements: {
+    titre: 'Départements de la structure', icone: 'domain',
+    resume: 'Les services de votre structure (médecine générale, pédiatrie, maternité…) : chaque membre du personnel y est rattaché.',
+    etapes: [
+      {titre: 'Créez vos services', texte: 'Un nom par service, sans doublon.'},
+      {titre: 'Rattachez le personnel', texte: 'À la création d’un compte, choisissez son département.', lien: {libelle: 'Personnel', route: '/utilisateurs'}},
+    ],
+  },
+  'laboratoire-consultation': {
+    titre: 'Analyses de votre patient', icone: 'biotech',
+    resume: 'Les examens prescrits pendant cette consultation et où ils en sont : paiement, prélèvement, résultat.',
+    etapes: [
+      {titre: 'Prescrivez', texte: 'Bouton « Nouvelle demande » : choisissez l’examen. Il s’ajoute d’office à la facture de la visite.'},
+      {titre: 'Envoyez le patient à la caisse', texte: 'Tant que l’examen porte « À régler à la caisse », le laboratoire ne prélève pas (sauf urgence).'},
+      {titre: 'Lisez le résultat validé', texte: 'Quand l’examen est « Validée », ouvrez-le pour lire le compte rendu du biologiste.'},
     ],
   },
 

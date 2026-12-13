@@ -51,7 +51,11 @@ export class LoginComponent {
             return;
           }
           this.auth.startSession(response);
-          void this.router.navigate([this.plateforme ? '/plateforme' : '/dashboard']);
+          // Le kinésithérapeute arrive directement sur ses séances du jour.
+          const accueil = this.plateforme ? '/plateforme' : response.roleType?.nom === 'KINESITHERAPEUTE' ? '/reeducation'
+            : response.roleType?.nom === 'CAISSIER' ? '/caisse' : response.roleType?.nom === 'PHARMACIEN' ? '/pharmacie'
+              : response.roleType?.nom === 'COMPTABLE' ? '/depenses' : '/dashboard';
+          void this.router.navigate([accueil]);
         },
         error: error => {
           this.errorMessage = error.status === 401 || error.status === 403

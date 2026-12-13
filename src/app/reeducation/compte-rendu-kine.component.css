@@ -1,0 +1,43 @@
+:host { display: block; padding: 1.2rem; }
+.barre-outils { display: flex; justify-content: space-between; max-width: 52rem; margin: 0 auto 1rem; }
+.feuille { max-width: 52rem; margin: 0 auto; padding: 2.4rem 2.6rem; border-radius: 6px; background: #fff; box-shadow: 0 10px 40px #0f2b2a1f;
+  color: #17262a; font-size: .9rem; line-height: 1.5; }
+.entete { display: flex; align-items: center; gap: 1rem; padding-bottom: 1rem; border-bottom: 3px solid #0e7490; }
+.logo { width: 4rem; height: 4rem; object-fit: contain; }
+.structure { flex: 1; display: grid; }
+.structure strong { font: 800 1.2rem/1.2 var(--title-font); color: #0e4f60; }
+.structure span { color: #0e7490; font-weight: 600; }
+.structure small, .date { color: #5b6e72; font-size: .8rem; }
+h1 { margin: 1.4rem 0 .3rem; font: 800 1.45rem/1.25 var(--title-font); color: #0e4f60; }
+.destinataire { margin: 0 0 1rem; color: #4b5d61; }
+h2 { margin: 1.4rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid #d9e8eb; font: 700 1rem/1.3 var(--title-font); color: #0e5f73;
+  text-transform: uppercase; letter-spacing: .04em; }
+.identite, .sortie { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.identite > div, .sortie > div { display: grid; padding: .6rem .8rem; border-radius: 10px; background: #f4f9fa; }
+.identite span, .sortie span { color: #5b7c84; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.identite small { color: #5b6e72; font-size: .78rem; }
+.sortie { margin-top: .6rem; }
+.sortie > div { background: #eef8f2; }
+.sortie[data-etat=AGGRAVE] > div { background: #fdf1ea; }
+p { margin: .3rem 0; }
+.attentes { color: #0e5f73; font-style: italic; }
+.pre { white-space: pre-line; }
+.objectifs { width: 100%; border-collapse: collapse; }
+.objectifs th { padding: .35rem .5rem; color: #5b7c84; font-size: .7rem; text-transform: uppercase; text-align: left; }
+.objectifs td { padding: .4rem .5rem; border-top: 1px solid #e3ecee; vertical-align: top; }
+.objectifs small { display: block; color: #5b6e72; font-size: .76rem; }
+.techniques small { color: #5b6e72; }
+.reference { margin-top: 1.4rem; color: #6b7c80; font-size: .72rem; }
+.signature { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2rem; }
+.signature div { display: grid; }
+.signature span { color: #5b6e72; font-size: .8rem; }
+.cachet { width: 12rem; height: 5rem; padding: .4rem; border: 1px dashed #b9cdd1; border-radius: 8px; color: #9fb3b8; font-size: .75rem; text-align: center; }
+.pied { margin-top: 1rem; padding-top: .5rem; border-top: 1px solid #e3ecee; color: #6b7c80; font-size: .72rem; text-align: center; }
+
+@media print {
+  :host { padding: 0; }
+  .feuille { max-width: none; padding: 0; box-shadow: none; }
+  h2 { break-after: avoid; }
+  .objectifs tr, app-evolution-kine { break-inside: auto; }
+}
+@media (max-width: 640px) { .identite, .sortie { grid-template-columns: 1fr; } .feuille { padding: 1.2rem; } }

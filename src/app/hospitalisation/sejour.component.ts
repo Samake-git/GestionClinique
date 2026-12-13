@@ -6,6 +6,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { ModeReglement } from '../service/caisse.service';
+import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import {
   ActeSejour, DossierSejour, HospitalisationService, libellesSorties, ModeSortie, RecuSejour,
 } from '../service/hospitalisation.service';
@@ -17,7 +18,7 @@ interface LitLibre { id: number; libelle: string; tarif: number; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, PriseEnChargeComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, PriseEnChargeComponent, SituationCaisseComponent],
   templateUrl: './sejour.component.html',
   styleUrl: './sejour.component.css',
 })
@@ -135,7 +136,7 @@ export class SejourComponent implements OnInit {
       this.sejour = s;
       this.modale = null;
       this.confirmation = s.facturation.reste > 0
-        ? `Sortie enregistrée. Il reste ${this.fcfa(s.facturation.reste)} à encaisser.` : 'Sortie enregistrée. Le séjour est soldé.';
+        ? `Sortie enregistrée. Il reste ${this.fcfa(s.facturation.reste)} à régler à la caisse.` : 'Sortie enregistrée. Le séjour est soldé.';
     }, 'Impossible d’enregistrer la sortie.');
   }
 

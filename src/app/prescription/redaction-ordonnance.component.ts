@@ -132,7 +132,7 @@ export class RedactionOrdonnanceComponent {
     const ligne = this.lignes.at(index);
     const v = ligne.getRawValue();
     const calcul = quantiteCalculee(doseEnLettres(v.dosage, v.forme), frequenceEnLettres(v.frequence), dureeEnLettres(v.duree),
-      this.stock(v.nomMedicament)?.presentation);
+      this.stock(v.nomMedicament)?.presentation, v.forme);
     if (calcul && (!v.quantite || ligne.controls.quantite.pristine)) ligne.controls.quantite.setValue(calcul);
   }
 

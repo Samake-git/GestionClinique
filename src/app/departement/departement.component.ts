@@ -13,7 +13,7 @@ export class DepartementComponent {
   private readonly service = inject(DepartmentService);
   readonly config: ConfigReferentiel<Department> = {
     titre: 'Départements', description: 'Organisez les services de la structure et rattachez-y le personnel.',
-    element: 'le département', nouveau: 'Nouveau département', icone: 'domain',
+    element: 'le département', nouveau: 'Nouveau département', icone: 'domain', guide: 'departements', unique: 'nom',
     champs: [
       {cle: 'nom', libelle: 'Nom', requis: true, placeholder: 'Ex. Pédiatrie', maxLength: 120},
       {cle: 'description', libelle: 'Description', type: 'zone', placeholder: 'Missions, localisation…'},

@@ -27,7 +27,7 @@
            document.revision > 1 ? 'Rectificatif définitif' : 'Compte rendu définitif' }}
       </p>
       <dl class="report-meta">
-        <div><dt>Patient</dt><dd>{{ document.patient }} · Dossier nº {{ document.patientId }}</dd></div>
+        <div><dt>Patient</dt><dd>{{ document.patient }} · {{ document.numeroDossier || 'Fiche nº ' + document.patientId }}</dd></div>
         <div><dt>Examen</dt><dd>{{ document.examen }}</dd></div>
         <div *ngIf="document.codeEchantillon"><dt>Échantillon</dt><dd>{{ document.codeEchantillon }} · {{ document.natureEchantillon }}</dd></div>
         <div *ngIf="document.preleveLe"><dt>Prélèvement</dt><dd>{{ document.preleveLe | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC</dd></div>

@@ -52,8 +52,8 @@
       <label>Téléphone <span aria-hidden="true">*</span>
         <input formControlName="phone" type="tel" autocomplete="tel" maxlength="30" required>
       </label>
-      <label>Email <span aria-hidden="true">*</span>
-        <input formControlName="email" type="email" autocomplete="email" maxlength="150" required>
+      <label>E-mail (facultatif)
+        <input formControlName="email" type="email" autocomplete="email" maxlength="150" placeholder="Beaucoup de patients n’en ont pas">
       </label>
       <label class="wide">Adresse <span aria-hidden="true">*</span>
         <input formControlName="adresse" autocomplete="street-address" maxlength="255" required>
@@ -74,12 +74,15 @@
     </section>
 
     <section *ngIf="etape === 2" class="form-grid" aria-label="Accès et informations complémentaires">
-      <label>Identifiant du portail <span aria-hidden="true">*</span>
-        <input formControlName="username" autocomplete="username" maxlength="100" required>
-      </label>
-      <label *ngIf="!isEditMode || auth.isUserAdmin()">
-        {{ isEditMode ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe du portail *' }}
-        <input formControlName="motDePasse" type="password" autocomplete="new-password" minlength="7" [required]="!isEditMode">
+      <div *ngIf="!isEditMode" class="wide acces-auto">
+        <mat-icon aria-hidden="true">key</mat-icon>
+        <p><strong>Accès au portail créé automatiquement.</strong> L’identifiant sera le numéro de téléphone
+          ({{ patientForm.get('phone')?.value || 'saisi à l’étape 2' }}) et un mot de passe provisoire sera généré.
+          Vous pourrez imprimer la fiche d’accès juste après l’enregistrement ; le patient choisira son propre mot de passe à sa première connexion.</p>
+      </div>
+      <label *ngIf="isEditMode" class="wide">Identifiant du portail (facultatif)
+        <input formControlName="username" autocomplete="off" maxlength="100" placeholder="Par défaut : le numéro de téléphone">
+        <small class="aide">Mot de passe oublié ? Fermez et utilisez le bouton « clé » de la liste pour remettre un accès provisoire.</small>
       </label>
       <div class="wide groupe">
         <span class="libelle">Groupe sanguin (facultatif)</span>

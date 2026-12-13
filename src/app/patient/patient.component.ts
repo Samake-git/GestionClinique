@@ -8,7 +8,7 @@ import { Patient } from '../interfaces/patient.model';
 import { PatientService } from '../service/patient.service';
 import { AjouterPatientComponent } from './ajouter-patient/ajouter-patient.component';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule, MatOption } from '@angular/material/core';
@@ -20,11 +20,15 @@ import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
 import { GuideComponent } from '../shared/guide.component';
+import { AccesPortail, AccesPortailComponent, TitulaireAcces } from '../shared/acces-portail.component';
+import { FicheIdentiteComponent } from '../shared/fiche-identite.component';
+import { emailVisible, libelleAge, libelleSexe } from '../shared/identite';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [GuideComponent, TablePagesComponent, CommonModule, RouterLink,
+  imports: [GuideComponent, AccesPortailComponent, FicheIdentiteComponent, TablePagesComponent, CommonModule, RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -54,6 +58,16 @@ export class PatientComponent {
   premierChargement = true;
   chargement = true;
   erreur = '';
+  /** Fiche d'accès à remettre au patient (création ou nouvel accès). */
+  acces: AccesPortail | null = null;
+  titulaire: TitulaireAcces | null = null;
+  reinitialisation?: number;
+  readonly sexe = libelleSexe;
+  readonly email = emailVisible;
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  /** Patient tout juste créé : l'étape suivante (créer son ticket) est proposée. */
+  nouveauPatient: Patient | null = null;
 
   constructor(private dialog: MatDialog, private patientService: PatientService) {}
 
@@ -81,16 +95,8 @@ export class PatientComponent {
 
   get peutVoirDossier(): boolean { return this.auth.hasPermission('DOSSIER.READ'); }
 
-  /** « 8 mois » avant deux ans, sinon en années ; « ≈ » quand la date de naissance est approximative. */
-  libelleAge(patient: Patient): string {
-    if (!patient.dateNaissance) return patient.age ? `${patient.age} ans` : '—';
-    const naissance = new Date(patient.dateNaissance), maintenant = new Date();
-    let mois = (maintenant.getFullYear() - naissance.getFullYear()) * 12 + maintenant.getMonth() - naissance.getMonth();
-    if (maintenant.getDate() < naissance.getDate()) mois--;
-    const prefixe = patient.dateNaissanceEstimee ? '≈ ' : '';
-    if (mois < 1) return 'Nouveau-né';
-    return prefixe + (mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`);
-  }
+  /** « 8 mois » avant deux ans, sinon en années ; « ≈ » quand l'âge est approximatif. */
+  libelleAge(patient: Patient): string { return libelleAge(patient) || '—'; }
 
   changerPage(demande: DemandePage): void {
     this.page = demande;
@@ -105,8 +111,50 @@ export class PatientComponent {
     });
 
     dialogRef.afterClosed().subscribe(saved => {
-      if (saved) this.loadPatients();
+      if (!saved) return;
+      this.loadPatients();
+      const cree = typeof saved === 'object' ? saved as Patient : null;
+      if (!cree) return;
+      this.nouveauPatient = cree;
+      if (cree.accesPortail) this.montrerAcces(cree, cree.accesPortail);
+      else this.proposerTicket();
     });
+  }
+
+  /** Patient qui a perdu son mot de passe : nouvel accès provisoire, à changer à la prochaine connexion. */
+  reinitialiserAcces(patient: Patient): void {
+    if (this.reinitialisation) return;
+    this.confirmations.confirmer({titre: `Nouvel accès au portail pour ${patient.prenom} ${patient.nom} ?`, bouton: 'Créer un mot de passe provisoire',
+      texte: 'L’ancien mot de passe ne fonctionnera plus. Le patient devra choisir le sien à sa prochaine connexion.'}).subscribe(ok => {
+      if (!ok) return;
+      this.reinitialisation = patient.id;
+      this.patientService.reinitialiserAcces(patient.id).pipe(finalize(() => this.reinitialisation = undefined)).subscribe({
+        next: acces => this.montrerAcces(patient, acces),
+        error: () => this.snackBar.open('Impossible de créer un nouvel accès.', 'Fermer', {duration: 5000}),
+      });
+    });
+  }
+
+  private montrerAcces(patient: Patient, acces: AccesPortail): void {
+    this.titulaire = {prenom: patient.prenom, nom: patient.nom, numeroDossier: patient.numeroDossier};
+    this.acces = acces;
+  }
+
+  fermerAcces(): void {
+    this.acces = null;
+    this.titulaire = null;
+    this.proposerTicket();
+  }
+
+  /** Après la création d'une fiche : « Étape suivante : créer son ticket » (accueil → caisse → triage → consultation). */
+  private proposerTicket(): void {
+    const p = this.nouveauPatient;
+    this.nouveauPatient = null;
+    if (!p || !this.auth.hasPermission('ACCUEIL.CREATE')) return;
+    this.snackBar.open(`Fiche de ${p.prenom} ${p.nom} créée. Étape suivante : son ticket d’accueil.`, 'Créer le ticket', {duration: 10000})
+      .onAction().subscribe(() => void this.router.navigate(['/tickets'], {state: {nouveauTicketPour: {
+        id: p.id, nom: p.nom, prenom: p.prenom, phone: p.phone, numeroDossier: p.numeroDossier, sexe: p.sexe,
+        age: p.ageActuel ?? p.age, dateNaissance: p.dateNaissance, dateNaissanceEstimee: p.dateNaissanceEstimee}}}));
   }
 
   editPatient(patient: Patient): void {

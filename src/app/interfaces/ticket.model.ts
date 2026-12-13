@@ -4,6 +4,11 @@ export interface PatientAccueil {
   nom: string;
   prenom: string;
   phone: string | null;
+  numeroDossier?: string | null;
+  sexe?: string | null;
+  age?: number | null;
+  ageEstime?: boolean | null;
+  dateNaissance?: string | null;
 }
 
 export interface Ticket {
@@ -23,5 +28,8 @@ export interface Ticket {
   estPaye?: boolean;
   dateCreation?: string;
   medecinId?: number;  // Optionnel : ID du médecin qui prend en charge le ticket
+  /** Triage déjà saisi / consultation déjà ouverte (liste de l'accueil). */
+  trie?: boolean | null;
+  consulte?: boolean | null;
 }
 

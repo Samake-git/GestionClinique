@@ -6,23 +6,28 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { ModeReglement } from '../service/caisse.service';
+import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import {
-  aujourdhui, Bilan, DossierProgramme, FicheBilan, FicheProgramme, Jour, libellesBilans, libellesJours, libellesSpecialites,
-  libellesStatutsProgramme, libellesStatutsSeance, libellesTechniques, messageErreur, Recu, ReeducationService, Seance, StatutProgramme,
-  Technique, Therapeute, TypeBilan,
+  aujourdhui, Bilan, DossierProgramme, FicheBilan, FicheObjectif, FicheProgramme, FicheSortie, Horizon, Jour, libellesBilans, libellesHorizons,
+  libellesJours, libellesSpecialites, libellesStatutsProgramme, libellesStatutsSeance, libellesTechniques, messageErreur, Objectif, Recu,
+  ReeducationService, ReferencesReeducation, Seance, StatutProgramme, Technique, Therapeute, TypeBilan,
 } from '../service/reeducation.service';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { GuideComponent } from '../shared/guide.component';
 import { ModaleComponent } from '../shared/modale.component';
+import { BilanFormulaireComponent } from './bilan-formulaire.component';
+import { EvolutionKineComponent } from './evolution-kine.component';
 import { ficheProgrammeNettoyee, ficheProgrammeValide, FormulaireProgrammeComponent } from './formulaire-programme.component';
 
-type Onglet = 'seances' | 'bilans' | 'caisse';
-type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier' | 'statut' | 'encaissement' | null;
+type Onglet = 'seances' | 'bilans' | 'objectifs' | 'caisse';
+type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier' | 'statut' | 'encaissement' | 'objectif' | 'evaluer'
+  | 'sortie' | null;
 
 /** Programme de rééducation d'un patient : séances, bilans, progression de la douleur et encaissements. */
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent],
+  imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
+    BilanFormulaireComponent, EvolutionKineComponent],
   templateUrl: './programme.component.html',
   styleUrl: './programme.component.css',
 })
@@ -30,6 +35,8 @@ export class ProgrammeComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly service = inject(ReeducationService);
   private readonly route = inject(ActivatedRoute);
+  /** Ouvert depuis la liste « Paiements » de la caisse : la fenêtre d’encaissement s’ouvre directement, sans guide. */
+  readonly viaCaisse = !!this.route.snapshot.queryParamMap.get('encaisser');
   private readonly router = inject(Router);
   private readonly confirmations = inject(ConfirmationService);
   readonly specialites = libellesSpecialites;
@@ -45,6 +52,16 @@ export class ProgrammeComponent implements OnInit {
     {cle: 'CARTE', libelle: 'Carte', icone: 'credit_card'}, {cle: 'VIREMENT', libelle: 'Virement', icone: 'account_balance'},
   ];
   readonly echelle = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  readonly horizons = Object.entries(libellesHorizons) as [Horizon, string][];
+  readonly qualifs = [0, 1, 2, 3, 4];
+  references?: ReferencesReeducation;
+  bilanEdite: number | null = null;
+  objectif: FicheObjectif = this.objectifVide();
+  objectifEdite: number | null = null;
+  techniquesPrescrites: Technique[] = [];
+  evaluation = {gas: null as number | null, qualificatifAtteint: null as number | null, commentaire: ''};
+  cibleObjectif?: Objectif;
+  sortie: FicheSortie = {motif: null, etat: null, conclusion: '', recommandations: '', programmeDomicile: '', orientation: ''};
 
   dossier?: DossierProgramme;
   introuvable = false;
@@ -119,15 +136,64 @@ export class ProgrammeComponent implements OnInit {
 
   get bilanValide(): boolean {
     const b = this.bilan;
-    const dans = (v: number | null, min: number, max: number) => v === null || (Number.isSafeInteger(v) && v >= min && v <= max);
-    const une = [b.douleur, b.amplitude, b.force, b.autonomie, b.perimetreMarche].some(v => v !== null)
-      || !!b.testFonctionnel?.trim() || !!b.commentaire?.trim();
-    return une && dans(b.douleur, 0, 10) && dans(b.amplitude, 0, 360) && dans(b.force, 0, 5) && dans(b.autonomie, 0, 100)
-      && dans(b.perimetreMarche, 0, 100_000);
+    const mesures = this.references?.mesures ?? [];
+    const valides = Object.entries(b.mesures).every(([code, v]) => {
+      const m = mesures.find(x => x.code === code);
+      return !!m && v >= m.min && v <= m.max;
+    });
+    const une = Object.keys(b.mesures).length > 0 || b.cotations.length > 0 || !!b.testFonctionnel?.trim() || !!b.commentaire?.trim()
+      || !!b.synthese?.trim();
+    return une && valides;
+  }
+
+  get bilanResume(): string {
+    const n = Object.keys(this.bilan.mesures).length, c = this.bilan.cotations.length;
+    return `${n} mesure(s) · ${c} catégorie(s) CIF cotée(s)`;
   }
 
   get aBilanInitial(): boolean { return !!this.dossier?.bilans.some(b => b.type === 'INITIAL'); }
   get aBilanFinal(): boolean { return !!this.dossier?.bilans.some(b => b.type === 'FINAL'); }
+
+  /** Le parcours du patient en 5 étapes : ce qui est fait, et ce qu’il faut faire maintenant. */
+  get parcours(): {libelle: string; fait: boolean}[] {
+    const d = this.dossier!;
+    return [
+      {libelle: 'Bilan initial', fait: this.aBilanInitial},
+      {libelle: 'Objectifs', fait: d.objectifsSuivis.length > 0},
+      {libelle: 'Séances', fait: d.compteurs.restantes <= 0},
+      {libelle: 'Bilan final', fait: this.aBilanFinal},
+      {libelle: 'Sortie', fait: this.clos},
+    ];
+  }
+
+  /** Étape mise en avant : celle de l’action proposée, sinon la première qui n’est pas faite (les séances en cours). */
+  get etapeCourante(): number { return this.etape?.numero ?? this.parcours.findIndex(p => !p.fait) + 1; }
+
+  get etape(): {numero: number; titre: string; texte: string; bouton: string; icone: string; agir: () => void} | null {
+    const d = this.dossier;
+    if (!d || !this.actif || !this.peutSaisir) return null;
+    const c = d.compteurs;
+    if (!this.aBilanInitial) return {numero: 1, titre: 'Faites le bilan initial', icone: 'assignment',
+      texte: 'Douleur, autonomie, marche, force, CIF : remplissez seulement ce qui concerne ce patient. Ce bilan sert de point de départ pour mesurer les progrès.',
+      bouton: 'Faire le bilan initial', agir: () => { this.changerOnglet('bilans'); this.ouvrirBilan(); }};
+    if (!d.objectifsSuivis.length) return {numero: 2, titre: 'Fixez les objectifs avec le patient', icone: 'flag',
+      texte: 'Un à trois objectifs concrets et datés, par exemple « marcher jusqu’au marché sans canne ». Ils seront évalués à l’échéance.',
+      bouton: 'Ajouter un objectif', agir: () => { this.changerOnglet('objectifs'); this.ouvrirObjectif(); }};
+    const aNoter = d.seances.find(x => x.statut === 'PLANIFIEE' && !this.futur(x));
+    if (aNoter) return {numero: 3, titre: `Notez la séance ${aNoter.numero} du ${this.dateCourte(aNoter.debut)}`, icone: 'edit_note',
+      texte: 'Techniques faites, douleur au début et à la fin, exercices pour la maison. Si le patient n’est pas venu, marquez-le absent dans la liste.',
+      bouton: 'Noter la séance', agir: () => { this.changerOnglet('seances'); this.ouvrirRealisation(aNoter); }};
+    if (c.aPlanifier > 0 && c.planifiees === 0) return {numero: 3, titre: 'Planifiez les séances', icone: 'date_range',
+      texte: `${c.aPlanifier} séance(s) à placer : choisissez les jours de la semaine et l’heure, toute la série est créée en une fois.`,
+      bouton: 'Planifier les séances', agir: () => { this.changerOnglet('seances'); this.ouvrirSerie(); }};
+    if (c.restantes <= 0 && !this.aBilanFinal) return {numero: 4, titre: 'Faites le bilan final', icone: 'assignment_turned_in',
+      texte: 'Toutes les séances sont faites. Le bilan final reprend le précédent : corrigez seulement ce qui a changé.',
+      bouton: 'Faire le bilan final', agir: () => { this.changerOnglet('bilans'); this.ouvrirBilan(); }};
+    if (c.restantes <= 0 && this.peutGerer) return {numero: 5, titre: 'Clôturez la prise en charge', icone: 'task_alt',
+      texte: 'Évaluez les objectifs, notez l’état du patient et le programme à faire à la maison : le compte rendu pour le médecin est prêt juste après.',
+      bouton: 'Fin de prise en charge', agir: () => this.ouvrirSortie()};
+    return null;
+  }
 
   get montantValide(): boolean {
     return this.montant !== null && Number.isSafeInteger(this.montant) && this.montant > 0
@@ -142,12 +208,16 @@ export class ProgrammeComponent implements OnInit {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isSafeInteger(id) || id < 1) { this.introuvable = true; return; }
     this.service.therapeutes().subscribe({next: t => this.therapeutes = t, error: () => undefined});
+    this.service.references().subscribe({next: r => this.references = r, error: () => undefined});
     this.service.dossier(id).subscribe({
       next: d => {
         this.dossier = d;
+        if (d.prescriptionId) this.service.prescriptionsDuPatient(d.patient.id).subscribe({
+          next: l => this.techniquesPrescrites = l.find(p => p.id === d.prescriptionId)?.techniques ?? [], error: () => undefined});
         const params = this.route.snapshot.queryParamMap;
         const seance = d.seances.find(s => s.id === Number(params.get('seance')));
         if (seance?.statut === 'PLANIFIEE' && this.peutSaisir) this.ouvrirRealisation(seance);
+        else if (params.get('encaisser') && this.peutEncaisser) { void this.router.navigate(['/caisse'], {queryParams: {patient: d.patient.id}}); return; }
         else if (params.get('nouveau')) this.confirmation = 'Programme ouvert. Faites le bilan initial puis planifiez les séances.';
         if (params.keys.length) this.router.navigate([], {queryParams: {}, replaceUrl: true});
       },
@@ -209,7 +279,10 @@ export class ProgrammeComponent implements OnInit {
   ouvrirRealisation(s: Seance): void {
     this.cible = s;
     const derniere = [...this.faites].reverse()[0];
-    this.realisation = {techniques: derniere ? [...derniere.techniques] : [], douleurAvant: derniere?.douleurApres ?? null, douleurApres: null,
+    // 1re séance : les techniques demandées par le médecin et la douleur notée au bilan sont déjà cochées.
+    const eva = [...(this.dossier?.bilans ?? [])].reverse().find(b => b.mesures['EVA'] !== undefined)?.mesures['EVA'] ?? null;
+    this.realisation = {techniques: derniere ? [...derniere.techniques] : [...this.techniquesPrescrites],
+      douleurAvant: derniere?.douleurApres ?? eva, douleurApres: null,
       observations: '', exercicesDomicile: derniere?.exercicesDomicile ?? ''};
     this.ouvrir('realiser');
   }
@@ -246,21 +319,172 @@ export class ProgrammeComponent implements OnInit {
   // ------------------------------------------------------------ Bilans
 
   bilanVide(type: TypeBilan): FicheBilan {
-    return {type, douleur: null, amplitude: null, force: null, autonomie: null, perimetreMarche: null, testFonctionnel: null, commentaire: null};
+    return {type, testFonctionnel: null, commentaire: null, mesures: {}, cotations: [], synthese: null, attentesPatient: null};
   }
 
   ouvrirBilan(): void {
     const d = this.dossier!;
-    const type: TypeBilan = !this.aBilanInitial ? 'INITIAL' : d.compteurs.restantes <= 1 ? 'FINAL' : 'INTERMEDIAIRE';
+    const type: TypeBilan = !this.aBilanInitial ? 'INITIAL' : d.compteurs.restantes <= 1 && !this.aBilanFinal ? 'FINAL' : 'INTERMEDIAIRE';
     this.bilan = this.bilanVide(type);
+    // Le nouveau bilan reprend les mesures et la CIF du précédent : le kiné n'a qu'à corriger ce qui a changé.
+    const precedent = d.bilans[d.bilans.length - 1];
+    if (precedent) {
+      this.bilan.mesures = {...precedent.mesures};
+      this.bilan.cotations = precedent.cotations.map(c => ({...c}));
+      this.bilan.attentesPatient = precedent.attentesPatient;
+    }
+    this.bilanEdite = null;
+    this.ouvrir('bilan');
+  }
+
+  corrigerBilan(b: Bilan): void {
+    this.bilan = {type: b.type, testFonctionnel: b.testFonctionnel, commentaire: b.commentaire, mesures: {...b.mesures},
+      cotations: b.cotations.map(c => ({...c})), synthese: b.synthese, attentesPatient: b.attentesPatient};
+    this.bilanEdite = b.id;
     this.ouvrir('bilan');
   }
 
   enregistrerBilan(): void {
     if (!this.bilanValide) return;
     const b = this.bilan;
-    this.executer(this.service.bilan(this.dossier!.id, {...b, testFonctionnel: b.testFonctionnel?.trim() || null,
-      commentaire: b.commentaire?.trim() || null}), `${this.bilansLibelles[b.type]} enregistré.`, 'bilans');
+    const fiche: FicheBilan = {...b, testFonctionnel: b.testFonctionnel?.trim() || null, commentaire: b.commentaire?.trim() || null,
+      synthese: b.synthese?.trim() || null, attentesPatient: b.attentesPatient?.trim() || null};
+    const requete = this.bilanEdite ? this.service.modifierBilan(this.bilanEdite, fiche) : this.service.bilan(this.dossier!.id, fiche);
+    this.executer(requete, `${this.bilansLibelles[b.type]} ${this.bilanEdite ? 'corrigé' : 'enregistré'}.`, 'bilans');
+  }
+
+  peutTypeBilan(t: TypeBilan): boolean {
+    if (this.bilanEdite) return t === this.bilan.type;
+    return t === 'INTERMEDIAIRE' || !this.dossier?.bilans.some(b => b.type === t);
+  }
+
+  // ------------------------------------------------------------ Objectifs (CIF + GAS)
+
+  objectifVide(): FicheObjectif {
+    return {libelle: '', codeCif: null, qualificatifInitial: null, qualificatifCible: null, horizon: 'COURT_TERME', echeance: this.echeanceProposee('COURT_TERME')};
+  }
+
+  get objectifsEnCours(): Objectif[] { return (this.dossier?.objectifsSuivis ?? []).filter(o => o.statut === 'EN_COURS'); }
+
+  /** Catégories CIF cotées au dernier bilan : elles servent de point de départ aux objectifs. */
+  get categoriesCotees(): {code: string; libelle: string; qualificatif: number}[] {
+    const dernier = this.dossier?.bilans[this.dossier.bilans.length - 1];
+    const cif = this.references?.cif ?? [];
+    return (dernier?.cotations ?? []).filter(c => c.qualificatif <= 4 && c.qualificatif > 0)
+      .map(c => ({code: c.code, libelle: cif.find(x => x.code === c.code)?.libelle ?? c.code, qualificatif: c.qualificatif}));
+  }
+
+  /** Échéance proposée selon l’horizon : 3 semaines (court), 6 semaines (moyen), 3 mois (long). Le kiné peut la changer. */
+  echeanceProposee(h: FicheObjectif['horizon']): string | null {
+    const jours = h === 'COURT_TERME' ? 21 : h === 'MOYEN_TERME' ? 42 : h === 'LONG_TERME' ? 90 : 0;
+    if (!jours) return null;
+    const d = new Date(`${aujourdhui()}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + jours);
+    return d.toISOString().slice(0, 10);
+  }
+
+  proposerEcheance(): void {
+    if (this.objectifEdite === null) this.objectif.echeance = this.echeanceProposee(this.objectif.horizon);
+  }
+
+  ouvrirObjectif(o?: Objectif): void {
+    this.objectifEdite = o?.id ?? null;
+    this.objectif = o ? {libelle: o.libelle, codeCif: o.codeCif, qualificatifInitial: o.qualificatifInitial, qualificatifCible: o.qualificatifCible,
+      horizon: o.horizon, echeance: o.echeance} : this.objectifVide();
+    this.ouvrir('objectif');
+  }
+
+  choisirCategorie(code: string | null): void {
+    this.objectif.codeCif = code;
+    const c = this.categoriesCotees.find(x => x.code === code);
+    if (c) {
+      this.objectif.qualificatifInitial = c.qualificatif;
+      this.objectif.qualificatifCible = Math.max(0, c.qualificatif - 1);
+      if (!this.objectif.libelle.trim()) this.objectif.libelle = c.libelle;
+    }
+  }
+
+  get objectifValide(): boolean {
+    const o = this.objectif;
+    return o.libelle.trim().length >= 3 && (!o.echeance || o.echeance >= this.jour)
+      && (o.qualificatifCible === null || o.qualificatifInitial === null || o.qualificatifCible <= o.qualificatifInitial
+        || !!o.codeCif?.startsWith('e'));
+  }
+
+  enregistrerObjectif(): void {
+    if (!this.objectifValide) return;
+    const fiche = {...this.objectif, libelle: this.objectif.libelle.trim()};
+    const requete = this.objectifEdite ? this.service.modifierObjectif(this.objectifEdite, fiche)
+      : this.service.ajouterObjectif(this.dossier!.id, fiche);
+    this.executer(requete, this.objectifEdite ? 'Objectif modifié.' : 'Objectif ajouté.', 'objectifs');
+  }
+
+  ouvrirEvaluation(o: Objectif): void {
+    this.cibleObjectif = o;
+    this.evaluation = {gas: null, qualificatifAtteint: null, commentaire: ''};
+    this.ouvrir('evaluer');
+  }
+
+  enregistrerEvaluation(): void {
+    if (!this.cibleObjectif || this.evaluation.gas === null) return;
+    const e = this.evaluation;
+    this.executer(this.service.evaluerObjectif(this.cibleObjectif.id, {gas: e.gas, qualificatifAtteint: e.qualificatifAtteint,
+      commentaire: e.commentaire.trim() || null}), 'Objectif évalué.', 'objectifs');
+  }
+
+  abandonnerObjectif(o: Objectif): void {
+    this.confirmations.motif({titre: 'Abandonner cet objectif ?', bouton: 'Abandonner', icone: 'flag', motif: 'Pourquoi ?',
+      texte: `« ${o.libelle} » ne sera plus suivi ni compté dans le taux d’atteinte.`}).subscribe(motif => {
+      if (motif?.trim()) this.executer(this.service.evaluerObjectif(o.id, {abandon: true, commentaire: motif.trim()}), 'Objectif abandonné.', 'objectifs');
+    });
+  }
+
+  rouvrirObjectif(o: Objectif): void {
+    this.executer(this.service.evaluerObjectif(o.id, {rouvrir: true}), 'Objectif remis en cours.', 'objectifs');
+  }
+
+  libelleGas(v: number | null): string {
+    return this.references?.gas.find(g => g.valeur === v)?.libelle ?? '';
+  }
+
+  // ------------------------------------------------------------ Fin de prise en charge
+
+  get motifSortie() { return this.references?.motifsSortie.find(m => m.code === this.sortie.motif); }
+
+  /** Ce qui manque avant une sortie « normale » (bilan final, objectifs évalués, séances renseignées). */
+  get manquesSortie(): string[] {
+    const d = this.dossier;
+    if (!d || !this.motifSortie?.bilanFinalExige) return [];
+    const manques: string[] = [];
+    if (!this.aBilanFinal) manques.push('faire le bilan final');
+    const enCours = this.objectifsEnCours.length;
+    if (enCours) manques.push(`évaluer ${enCours} objectif(s) encore en cours`);
+    const aRenseigner = d.seances.filter(s => this.aRenseigner(s)).length;
+    if (aRenseigner) manques.push(`renseigner ${aRenseigner} séance(s) passée(s)`);
+    return manques;
+  }
+
+  ouvrirSortie(): void {
+    const d = this.dossier!;
+    const e = d.evolution;
+    const etat = e.progres > e.reculs ? 'AMELIORE' : e.reculs > e.progres ? 'AGGRAVE' : null;
+    this.sortie = {motif: d.objectifsSuivis.length && d.objectifsSuivis.every(o => o.statut === 'ATTEINT') ? 'OBJECTIFS_ATTEINTS' : null,
+      etat, conclusion: d.conclusion ?? '', recommandations: '', programmeDomicile: '', orientation: ''};
+    this.ouvrir('sortie');
+  }
+
+  get sortieValide(): boolean {
+    const s = this.sortie;
+    return !!s.motif && (!!s.etat || s.motif === 'DECES') && !this.manquesSortie.length && (!this.motifSortie?.bilanFinalExige || !!s.conclusion.trim())
+      && (!['ORIENTATION', 'TRANSFERT'].includes(s.motif) || !!s.orientation.trim());
+  }
+
+  enregistrerSortie(): void {
+    if (!this.sortieValide) return;
+    const s = this.sortie;
+    this.executer(this.service.sortie(this.dossier!.id, {...s, conclusion: s.conclusion.trim(), recommandations: s.recommandations.trim(),
+      programmeDomicile: s.programmeDomicile.trim(), orientation: s.orientation.trim()}),
+      'Fin de prise en charge enregistrée. Le compte rendu pour le prescripteur est prêt.', 'bilans');
   }
 
   /** Écart entre le premier et le dernier bilan, pour une mesure donnée. */
@@ -276,7 +500,8 @@ export class ProgrammeComponent implements OnInit {
     this.edition = {specialite: d.specialite, indication: d.indication, zone: d.zone, prescripteur: d.prescripteur,
       prescriptionRecue: d.prescriptionRecue, datePrescription: d.datePrescription, therapeuteId: d.therapeuteId, objectifs: d.objectifs,
       seancesPrevues: d.compteurs.prevues, seancesParSemaine: d.seancesParSemaine, dureeSeanceMinutes: d.dureeSeanceMinutes,
-      tarifSeance: d.facturation.tarifSeance, facturation: d.facturation.mode, montantForfait: d.facturation.forfait, dateDebut: d.dateDebut};
+      tarifSeance: d.facturation.tarifSeance, facturation: d.facturation.mode, montantForfait: d.facturation.forfait, dateDebut: d.dateDebut,
+      diagnosticCode: d.diagnosticCode, cote: d.cote, precautions: d.precautions};
     this.ouvrir('modifier');
   }
 
@@ -288,6 +513,7 @@ export class ProgrammeComponent implements OnInit {
   }
 
   ouvrirStatut(statut: StatutProgramme): void {
+    if (statut === 'TERMINE') { this.ouvrirSortie(); return; }
     this.changement = {statut, motif: '', conclusion: this.dossier?.conclusion ?? ''};
     if (statut === 'EN_COURS') {
       this.executer(this.service.statut(this.dossier!.id, 'EN_COURS', null, null), 'Programme repris. Replanifiez les séances.');
@@ -343,13 +569,21 @@ export class ProgrammeComponent implements OnInit {
   /** Une séance passée encore « planifiée » doit être renseignée. */
   aRenseigner(s: Seance): boolean { return s.statut === 'PLANIFIEE' && s.debut.slice(0, 10) <= this.jour; }
 
+  dateCourte(iso: string): string {
+    return new Date(iso).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'});
+  }
+
   futur(s: Seance): boolean { return s.debut.slice(0, 10) > this.jour; }
 
   nomBilan(b: Bilan): string { return this.bilansLibelles[b.type]; }
 
+  objetCompte(o: Record<string, unknown>): number { return Object.keys(o).length; }
+
+  horizonLibelle(h: Horizon): string { return libellesHorizons[h]; }
+
   fcfa(n: number): string { return `${n.toLocaleString('fr-FR')} FCFA`; }
 
-  imprimer(): void { window.print(); }
+  compteRendu(): void { this.router.navigate(['/reeducation/programmes', this.dossier!.id, 'compte-rendu']); }
 
   fermer(): void { if (!this.occupe) this.modale = null; }
 

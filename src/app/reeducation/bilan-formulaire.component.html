@@ -1,0 +1,219 @@
+<div class="bilan">
+  <nav class="etapes" aria-label="Parties du bilan">
+    @for (s of sections; track s.cle) {
+      <button type="button" [class.actif]="section === s.cle" [attr.aria-current]="section === s.cle ? 'step' : null" (click)="section = s.cle">
+        <mat-icon aria-hidden="true">{{ s.icone }}</mat-icon><span>{{ s.libelle }}</span>
+        @if (rempli(s.cle)) { <em>{{ rempli(s.cle) }}</em> }
+      </button>
+    }
+  </nav>
+
+  <div class="contenu">
+    @switch (section) {
+      @case ('douleur') {
+        <h3>Douleur</h3>
+        <p class="aide">{{ mesure('EVA')?.aide }}</p>
+        <div class="eva" role="radiogroup" aria-label="Douleur de 0 à 10">
+          @for (v of eva; track v) {
+            <button type="button" role="radio" [attr.aria-checked]="valeur('EVA') === v" [class.choisi]="valeur('EVA') === v"
+              [attr.data-eva]="v" (click)="basculer('EVA', v)">{{ v }}</button>
+          }
+        </div>
+        <div class="legende-eva"><span>Aucune douleur</span><span>Douleur maximale</span></div>
+      }
+
+      @case ('autonomie') {
+        <div class="titre-section">
+          <h3>Indice de Barthel</h3>
+          <div class="jauge" [class.complet]="barthel.cotes === references.itemsBarthel.length">
+            <strong>{{ barthel.total }}<small>/100</small></strong><span>{{ barthel.lecture }}</span>
+          </div>
+        </div>
+        <p class="aide">Cotez ce que le patient fait réellement aujourd’hui. <button type="button" class="lien" (click)="barthelAutonome()">Tout « autonome »</button></p>
+        <div class="items">
+          @for (code of references.itemsBarthel; track code) {
+            @let m = mesure(code)!;
+            <div class="item">
+              <span class="nom">{{ m.libelle }}</span>
+              <div class="choix" role="radiogroup" [attr.aria-label]="m.libelle">
+                @for (c of m.choix; track c.valeur) {
+                  <button type="button" role="radio" [attr.aria-checked]="valeur(code) === c.valeur" [class.choisi]="valeur(code) === c.valeur"
+                    (click)="basculer(code, c.valeur)"><b>{{ c.valeur }}</b>{{ c.libelle }}</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('marche') {
+        <h3>Marche et équilibre</h3>
+        <div class="cartes">
+          @for (code of ['TUG', 'TM6', 'PERIMETRE', 'BERG']; track code) {
+            @let m = mesure(code)!;
+            <label class="carte" [class.risque]="aRisque(code)" [class.erreur]="horsLimites(code)">
+              <span class="nom">{{ m.libelle }}</span>
+              <span class="saisie"><input type="number" [ngModel]="valeur(code)" (ngModelChange)="definir(code, $event)" [min]="m.min" [max]="m.max"
+                [step]="code === 'TUG' ? 0.1 : 1" [name]="code" inputmode="decimal"><em>{{ m.unite }}</em></span>
+              <small>{{ m.aide }}</small>
+              @if (aRisque(code)) { <span class="badge"><mat-icon aria-hidden="true">warning</mat-icon> Risque</span> }
+            </label>
+          }
+        </div>
+      }
+
+      @case ('mobilite') {
+        <h3>Mobilité articulaire</h3>
+        <p class="aide">Choisissez les articulations à mesurer. La barre montre l’amplitude par rapport à la normale de l’adulte.</p>
+        <div class="puces">
+          @for (a of articulations; track a.code) {
+            <button type="button" [class.choisi]="articulationsVisibles.includes(a.code)" (click)="basculerArticulation(a.code)">{{ a.libelle }}</button>
+          }
+        </div>
+        @for (code of articulationsVisibles; track code) {
+          @let a = articulation(code)!;
+          <table class="mesures">
+            <caption>{{ a.libelle }}</caption>
+            <thead><tr><th>Mouvement</th><th>Normale</th><th>Droit</th><th>Gauche</th></tr></thead>
+            <tbody>
+              @for (mv of a.mouvements; track mv.code) {
+                <tr><td>{{ mv.libelle }}</td><td>{{ mv.normale }}°</td>
+                  @for (cote of ['D', 'G']; track cote) {
+                    @let c = 'GONIO.' + code + '.' + mv.code + '.' + cote;
+                    <td><input type="number" [ngModel]="valeur(c)" (ngModelChange)="definir(c, $event)" min="0" max="200" [name]="c"
+                      [class.erreur]="horsLimites(c)" [attr.aria-label]="a.libelle + ' ' + mv.libelle + (cote === 'D' ? ' droit' : ' gauche')">
+                      @if (pourcent(c) !== null) { <span class="barre"><i [style.width.%]="pourcent(c)" [class.faible]="pourcent(c)! < 60"></i></span> }</td>
+                  }
+                </tr>
+              }
+              @if (code === 'COUDE' || code === 'GENOU') {
+                <tr><td>Déficit d’extension (flessum)</td><td>0°</td>
+                  @for (cote of ['D', 'G']; track cote) {
+                    @let c = 'GONIO.' + code + '.FLESSUM.' + cote;
+                    <td><input type="number" [ngModel]="valeur(c)" (ngModelChange)="definir(c, $event)" min="0" max="120" [name]="c"
+                      [class.risque]="aRisque(c)" [attr.aria-label]="'Flessum ' + (cote === 'D' ? 'droit' : 'gauche')"></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        <label class="ligne-simple" [class.risque]="aRisque('DDS')">
+          <span>{{ mesure('DDS')?.libelle }} <small>{{ mesure('DDS')?.aide }}</small></span>
+          <span class="saisie"><input type="number" [ngModel]="valeur('DDS')" (ngModelChange)="definir('DDS', $event)" min="0" max="100" name="DDS"><em>cm</em></span>
+        </label>
+      }
+
+      @case ('force') {
+        <h3>Force musculaire (cotation MRC)</h3>
+        <p class="aide">0 aucune contraction · 1 contraction sans mouvement · 2 sans pesanteur · 3 contre la pesanteur · 4 contre résistance · 5 normale.</p>
+        <div class="puces">
+          @for (m of muscles; track m.code) {
+            <button type="button" [class.choisi]="musclesVisibles.includes(m.code)" (click)="basculerMuscle(m.code)">{{ m.libelle }}</button>
+          }
+        </div>
+        @if (musclesVisibles.length) {
+          <table class="mesures mrc">
+            <thead><tr><th>Groupe musculaire</th><th>Droit</th><th>Gauche</th></tr></thead>
+            <tbody>
+              @for (code of musclesVisibles; track code) {
+                <tr><td>{{ muscle(code)?.libelle }}</td>
+                  @for (cote of ['D', 'G']; track cote) {
+                    @let c = 'MRC.' + code + '.' + cote;
+                    <td><div class="cotes" role="radiogroup" [attr.aria-label]="muscle(code)?.libelle + (cote === 'D' ? ' droit' : ' gauche')">
+                      @for (v of [0, 1, 2, 3, 4, 5]; track v) {
+                        <button type="button" role="radio" [attr.aria-checked]="valeur(c) === v" [class.choisi]="valeur(c) === v"
+                          [attr.data-mrc]="v" (click)="basculer(c, v)">{{ v }}</button>
+                      }
+                    </div></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+
+      @case ('global') {
+        <h3>Handicap global</h3>
+        @for (code of ['RANKIN', 'GMFCS']; track code) {
+          @let m = mesure(code)!;
+          <fieldset class="echelle">
+            <legend>{{ m.libelle }} <small>{{ m.aide }}</small></legend>
+            <div class="choix vertical">
+              @for (c of m.choix; track c.valeur) {
+                <button type="button" [class.choisi]="valeur(code) === c.valeur" [attr.aria-pressed]="valeur(code) === c.valeur"
+                  (click)="basculer(code, c.valeur)">{{ c.libelle }}</button>
+              }
+            </div>
+          </fieldset>
+        }
+        <fieldset class="echelle">
+          <legend>{{ mesure('BORG')?.libelle }} <small>{{ mesure('BORG')?.aide }}</small></legend>
+          <div class="eva petit">
+            @for (v of eva; track v) {
+              <button type="button" [class.choisi]="valeur('BORG') === v" [attr.data-eva]="v" (click)="basculer('BORG', v)">{{ v }}</button>
+            }
+          </div>
+        </fieldset>
+      }
+
+      @case ('cif') {
+        <h3>Fonctionnement selon la CIF (OMS)</h3>
+        <p class="aide">Les catégories proposées sont l’« ensemble réadaptation » de l’OMS. Qualificatif : 0 aucun problème · 1 léger · 2 modéré · 3 grave · 4 total.
+          Pour l’environnement, indiquez si le facteur aide (facilitateur) ou gêne (obstacle).</p>
+        <div class="composantes" role="tablist">
+          @for (c of composantes; track c) {
+            <button type="button" role="tab" [attr.aria-selected]="composante === c" [class.choisi]="composante === c" (click)="composante = c; rechercheCif = ''">
+              {{ libellesComposantes[c] }} @if (cotees(c)) { <em>{{ cotees(c) }}</em> }</button>
+          }
+        </div>
+        <div class="outils-cif">
+          <input type="search" [(ngModel)]="rechercheCif" name="rechercheCif" placeholder="Chercher une catégorie (ex. marcher, b280)">
+          @if (autresCategories.length && !rechercheCif) {
+            <select #ajout (change)="ajouterCategorie(ajout.value); ajout.value = ''" aria-label="Ajouter une catégorie">
+              <option value="">+ Autre catégorie…</option>
+              @for (c of autresCategories; track c.code) { <option [value]="c.code">{{ c.code }} · {{ c.libelle }}</option> }
+            </select>
+          }
+        </div>
+        <ul class="cif">
+          @for (c of categoriesVisibles; track c.code) {
+            @let cot = cotation(c.code);
+            <li [class.cote]="cot">
+              <span class="code">{{ c.code }}</span>
+              <span class="libelle">{{ c.libelle }}</span>
+              <div class="qualifs" role="radiogroup" [attr.aria-label]="c.libelle">
+                @for (q of qualifs; track q) {
+                  <button type="button" role="radio" [attr.aria-checked]="cot?.qualificatif === q" [class.choisi]="cot?.qualificatif === q"
+                    [attr.data-q]="q" [title]="references.qualificatifs[q].libelle + ' (' + references.qualificatifs[q].etendue + ')'"
+                    (click)="coter(c.code, q)">{{ q }}</button>
+                }
+                <button type="button" class="nd" [class.choisi]="cot?.qualificatif === 8" title="Non précisé" (click)="coter(c.code, 8)">?</button>
+              </div>
+              @if (c.composante === 'e' && cot && cot.qualificatif <= 4) {
+                <button type="button" class="sens" [class.facilitateur]="cot.facilitateur" (click)="basculerFacilitateur(c.code)">
+                  {{ cot.facilitateur ? 'Facilitateur' : 'Obstacle' }}</button>
+              }
+            </li>
+          } @empty {
+            <li class="vide">Aucune catégorie ne correspond.</li>
+          }
+        </ul>
+      }
+
+      @case ('synthese') {
+        <h3>Synthèse du bilan</h3>
+        <label class="ui-field"><span>Attentes du patient <small class="facultatif">· dans ses mots</small></span>
+          <input name="attentes" [(ngModel)]="fiche.attentesPatient" maxlength="500" placeholder="Ex. retourner au champ, porter mon enfant, prier assis par terre"></label>
+        <label class="ui-field"><span>Diagnostic kinésithérapique</span>
+          <textarea name="synthese" [(ngModel)]="fiche.synthese" maxlength="2000" rows="4"
+            placeholder="Déficiences (douleur, raideur, faiblesse), limitations d’activité (marche, transferts) et restrictions de participation (travail, vie sociale)."></textarea></label>
+        <label class="ui-field"><span>Test fonctionnel spécifique <small class="facultatif">· facultatif</small></span>
+          <input name="test" [(ngModel)]="fiche.testFonctionnel" maxlength="200" placeholder="Ex. Lachman négatif, Neer positif à droite"></label>
+        <label class="ui-field"><span>Remarques <small class="facultatif">· facultatif</small></span>
+          <textarea name="commentaire" [(ngModel)]="fiche.commentaire" maxlength="1000" rows="2"></textarea></label>
+      }
+    }
+  </div>
+</div>
