@@ -1,1 +1,8 @@
 .ui-tag.paye { margin-left: .3rem; background: #dff3e6; color: #1c5d34; }
+
+.parcours { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; font-size: .78rem; }
+.parcours li { padding: .15rem .5rem; border-radius: 999px; border: 1px solid var(--line, #d6e2df); color: var(--muted, #5b716d); white-space: nowrap; }
+.parcours li.fait { background: #dff3e6; border-color: #b9e2c7; color: #1c5d34; }
+.parcours li.fait::before { content: '✓ '; }
+.parcours li.suivante { background: #fff4dc; border-color: #e7b84a; color: #6b4a00; font-weight: 700; }
+.parcours li.suivante::before { content: '→ '; }

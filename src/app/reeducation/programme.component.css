@@ -157,3 +157,117 @@ tr.a-renseigner .etat { color: #854d0e; }
   .entete, .bloc { box-shadow: none; break-inside: avoid; }
   .tableau tr[data-statut=ANNULEE] { display: none; }
 }
+
+/* ---------- Kinésithérapie : diagnostic, précautions, sortie */
+.identite .diagnostic { margin-top: .3rem; color: inherit; font-size: .9rem; }
+.identite .diagnostic b { margin-right: .3rem; padding: .05rem .4rem; border-radius: 6px; background: #e4f3f6; color: #0e5f73; font-family: ui-monospace, monospace; }
+.precautions { grid-column: 1 / -1; display: flex; gap: .5rem; align-items: flex-start; margin: 0; padding: .6rem .8rem; border-radius: 12px;
+  background: #fff7e6; color: #7c4a03; border: 1px solid #f6dca4; }
+.precautions mat-icon { flex: none; color: #b45309; }
+.sortie-resume { grid-column: 1 / -1; display: flex; gap: .6rem; align-items: center; padding: .65rem .9rem; border-radius: 12px;
+  background: linear-gradient(120deg, #e6f5ee, #f3fbf7); color: #14532d; }
+.sortie-resume small { display: block; color: #3f6b52; }
+.sous-titre { margin: 1.2rem 0 .5rem; font: 700 1rem/1.3 var(--title-font); }
+
+/* ---------- Bilans */
+.bilans-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.bilans-liste li { display: grid; gap: .5rem; align-content: start; padding: .9rem 1rem; border: 1px solid var(--line); border-left: 4px solid #0e7490;
+  border-radius: 14px; background: #fff; }
+.bilans-liste li[data-type=FINAL] { border-left-color: #16a34a; }
+.bilans-liste li[data-type=INTERMEDIAIRE] { border-left-color: #6366f1; }
+.b-tete small { display: block; color: var(--muted); font-size: .78rem; }
+.b-chiffres { display: flex; flex-wrap: wrap; gap: .35rem; }
+.b-chiffres span { padding: .15rem .5rem; border-radius: 99px; background: #f1f5f5; color: var(--muted); font-size: .76rem; }
+.b-chiffres b { color: var(--ink); }
+.bilans-liste p { margin: 0; font-size: .86rem; }
+.bilans-liste .attentes { color: #0e5f73; font-style: italic; }
+.bilans-liste .ui-button { justify-self: start; }
+
+/* ---------- Objectifs */
+.gas-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; margin: .8rem 0; padding: .9rem 1.1rem; border-radius: 16px;
+  background: linear-gradient(135deg, #e9f6f8, #f8fbfb); }
+.anneau { --p: 0; display: grid; place-content: center; justify-items: center; width: 6.2rem; height: 6.2rem; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 76%, transparent 77% 100%), conic-gradient(#0e7490 calc(var(--p) * 1%), #d6e7ea 0); }
+.anneau strong { font: 800 1.5rem/1 var(--title-font); color: #0e4f60; }
+.anneau strong small { font-size: .8rem; }
+.anneau span { color: var(--muted); font-size: .72rem; }
+.gas-resume dl { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; }
+.gas-resume dt { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+.gas-resume dd { margin: 0; font: 700 1.25rem/1.2 var(--title-font); }
+.objectifs-liste { display: grid; gap: .5rem; margin: .6rem 0 0; padding: 0; list-style: none; }
+.objectifs-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .8rem; align-items: center; padding: .75rem .9rem;
+  border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.objectifs-liste li[data-statut=ATTEINT] { background: #f1fbf5; border-color: #bfe6cf; }
+.objectifs-liste li[data-statut=NON_ATTEINT] { background: #fff6f2; border-color: #f4cbb8; }
+.objectifs-liste li[data-statut=ABANDONNE] { opacity: .65; }
+.objectifs-liste li.echu[data-statut=EN_COURS] { border-color: #f6c56b; }
+.o-corps small { display: block; color: var(--muted); font-size: .8rem; }
+.o-corps .code { color: #0e7490; font-family: ui-monospace, monospace; }
+.o-corps .commentaire { font-style: italic; }
+.o-etat { display: grid; justify-items: end; gap: .2rem; }
+.o-etat .statut { font-weight: 700; font-size: .82rem; }
+.gas { padding: .1rem .5rem; border-radius: 99px; background: #e4f3f6; color: #0e5f73; font-family: inherit; font-style: normal; font-weight: 700; font-size: .76rem; line-height: 1.4; }
+.gas[data-gas="-2"], .gas[data-gas="-1"] { background: #fde7dc; color: #9a3412; }
+.gas[data-gas="1"], .gas[data-gas="2"] { background: #dcf5e6; color: #166534; }
+.o-actions { display: flex; gap: .3rem; }
+.gas-choix { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.gas-choix button { display: grid; gap: .2rem; padding: .6rem .3rem; border: 1px solid var(--control-line); border-radius: 12px; background: #fff;
+  font: inherit; font-size: .74rem; text-align: center; cursor: pointer; }
+.gas-choix b { font: 800 1.2rem/1 var(--title-font); }
+.gas-choix button.choisi { border-color: #0e7490; background: #0e7490; color: #fff; }
+.gas-choix button.choisi[data-gas="-2"], .gas-choix button.choisi[data-gas="-1"] { border-color: #c2410c; background: #c2410c; }
+.gas-choix button.choisi[data-gas="1"], .gas-choix button.choisi[data-gas="2"] { border-color: #15803d; background: #15803d; }
+.niveaux { display: grid; grid-template-columns: auto 1fr; gap: .45rem .8rem; align-items: center; padding: .7rem; border-radius: 12px; background: #f6f9f9; font-size: .86rem; }
+.niveaux small { grid-column: 1 / -1; color: var(--muted); }
+.qualifs-choix { display: inline-flex; gap: .25rem; }
+.qualifs-choix button { width: 2.1rem; height: 2.1rem; border: 1px solid var(--control-line); border-radius: 9px; background: #fff; font-weight: 700; cursor: pointer; }
+.qualifs-choix button.choisi[data-q="0"] { background: #16a34a; border-color: #16a34a; color: #fff; }
+.qualifs-choix button.choisi[data-q="1"] { background: #84cc16; border-color: #84cc16; color: #fff; }
+.qualifs-choix button.choisi[data-q="2"] { background: #eab308; border-color: #eab308; color: #fff; }
+.qualifs-choix button.choisi[data-q="3"] { background: #ea580c; border-color: #ea580c; color: #fff; }
+.qualifs-choix button.choisi[data-q="4"] { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+/* ---------- Sortie */
+.manques { display: flex; gap: .6rem; padding: .7rem .9rem; border-radius: 12px; background: #fff7e6; color: #7c4a03; border: 1px solid #f6dca4; }
+.manques ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+.etats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.etats button { padding: .6rem .4rem; border: 1px solid var(--control-line); border-radius: 12px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.etats button.choisi[data-etat=GUERI] { background: #15803d; border-color: #15803d; color: #fff; }
+.etats button.choisi[data-etat=AMELIORE] { background: #0e7490; border-color: #0e7490; color: #fff; }
+.etats button.choisi[data-etat=STATIONNAIRE] { background: #64748b; border-color: #64748b; color: #fff; }
+.etats button.choisi[data-etat=AGGRAVE] { background: #c2410c; border-color: #c2410c; color: #fff; }
+@media (max-width: 640px) {
+  .objectifs-liste li { grid-template-columns: 1fr; }
+  .o-etat { justify-items: start; }
+  .gas-choix, .etats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Parcours du patient : 5 étapes et la prochaine action */
+.parcours-kine { margin-bottom: 1rem; padding: 1rem 1.2rem; border-radius: 18px; background: #fff;
+  border: 1px solid var(--ui-border, #e3ebe9); box-shadow: 0 1px 2px rgba(15, 61, 54, .04); }
+.etapes-kine { display: grid; grid-template-columns: repeat(5, 1fr); gap: .25rem; margin: 0; padding: 0; list-style: none; counter-reset: e; }
+.etapes-kine li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; font-size: .8rem;
+  color: var(--ui-muted, #5d6f6b); text-align: center; }
+.etapes-kine li::before { content: ''; position: absolute; top: .9rem; left: calc(-50% + 1.1rem); right: calc(50% + 1.1rem); height: 2px;
+  background: #dfe8e5; }
+.etapes-kine li:first-child::before { display: none; }
+.etapes-kine li.fait::before, .etapes-kine li.courante::before { background: #0f766e; }
+.etapes-kine .pastille { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-weight: 700;
+  background: #eef3f2; color: #5d6f6b; border: 2px solid #dfe8e5; position: relative; z-index: 1; }
+.etapes-kine .pastille mat-icon { font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+.etapes-kine li.fait { color: #0f5d56; }
+.etapes-kine li.fait .pastille { background: #0f766e; border-color: #0f766e; color: #fff; }
+.etapes-kine li.courante { color: #0f3d36; font-weight: 700; }
+.etapes-kine li.courante .pastille { background: #fff; border-color: #0f766e; color: #0f766e; box-shadow: 0 0 0 4px rgba(15, 118, 110, .14); }
+.etape-suivante { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; margin-top: 1rem; padding: .9rem 1rem;
+  border-radius: 14px; background: linear-gradient(135deg, #ecf7f4, #f6fbfa); border: 1px solid #cfe7e1; }
+.etape-suivante .icone { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: #0f766e; color: #fff; }
+.etape-suivante small { display: block; text-transform: uppercase; letter-spacing: .06em; font-size: .68rem; font-weight: 700; color: #0f766e; }
+.etape-suivante strong { display: block; font-size: 1rem; color: #0f3d36; }
+.etape-suivante p { margin: .2rem 0 0; font-size: .85rem; color: #4b5f5a; }
+@media (max-width: 720px) {
+  .etape-suivante { grid-template-columns: 1fr; }
+  .etapes-kine li { font-size: .7rem; }
+}
+.actions-recu { display: inline-flex; gap: .4rem; }
+.actions-recu a.ui-button { text-decoration: none; }

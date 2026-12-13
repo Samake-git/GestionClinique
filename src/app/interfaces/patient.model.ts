@@ -23,4 +23,6 @@ export interface Patient {
     contactUrgenceLien?: string | null;
     poids: string;
     ethenie: string;
+    /** Rendu une seule fois, à la création ou à la réinitialisation de l'accès au portail. */
+    accesPortail?: {identifiant: string; motDePasse: string} | null;
   }

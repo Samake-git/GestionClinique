@@ -15,7 +15,7 @@ export class MotifconsultationComponent {
   private readonly auth = inject(AuthService);
   readonly config: ConfigReferentiel<MotifConsultation> = {
     titre: 'Motifs de consultation', description: 'Les motifs proposés à l’accueil et leur tarif, repris en caisse.',
-    element: 'le motif', nouveau: 'Nouveau motif', icone: 'assignment',
+    element: 'le motif', nouveau: 'Nouveau motif', icone: 'assignment', guide: 'motifs', unique: 'nom',
     champs: [
       {cle: 'nom', libelle: 'Motif', requis: true, placeholder: 'Ex. Consultation générale', maxLength: 120},
       {cle: 'prix', libelle: 'Tarif', type: 'montant', requis: true, placeholder: 'Ex. 5000'},

@@ -1,6 +1,7 @@
 <main class="ui-page">
   <header class="ui-heading">
-    <div><h1>Emplois du temps</h1><p>Publiez vos créneaux de disponibilité et suivez les rendez-vous qui s’y rattachent.</p></div>
+    <div><h1>Rendez-vous et planning</h1><p>Les rendez-vous se prennent sur un créneau : publiez vos créneaux de consultation,
+      puis cliquez sur « Rendez-vous » à côté d’un créneau pour voir ou ajouter ses patients.</p></div>
     @if (auth.hasPermission('RENDEZ_VOUS.CREATE')) {
       <button class="ui-button primary" type="button" (click)="ouvrir(null)">
         <mat-icon aria-hidden="true">add</mat-icon> Nouveau créneau</button>

@@ -19,6 +19,10 @@ export class PrescriptionLaboComponent {
   readonly ouvert = input(false);
   readonly consultationId = input.required<number>();
   readonly types = input<TypeAnalyse[]>([]);
+  /** Code catalogue du bilan à cocher d’office (ex. PRENATAL quand la prescription vient de la maternité). */
+  readonly bilanPropose = input<string | null>(null);
+  /** Renseignements cliniques préremplis par le service demandeur. */
+  readonly renseignementsProposes = input<string>('');
   readonly fermee = output<void>();
   readonly prescrit = output<Prescription>();
   private readonly labo = inject(LaboratoireService);
@@ -40,9 +44,13 @@ export class PrescriptionLaboComponent {
       this.choisis.clear();
       this.recherche = '';
       this.priorite = 'ROUTINE';
-      this.renseignements = '';
+      this.renseignements = this.renseignementsProposes();
       this.erreur = '';
-      this.labo.bilans().subscribe({next: bilans => this.bilans = bilans.filter(b => b.actif), error: () => this.bilans = []});
+      const propose = this.bilanPropose();
+      this.labo.bilans().subscribe({next: bilans => {
+        this.bilans = bilans.filter(b => b.actif);
+        if (propose) this.bilanId = this.bilans.find(b => b.codeCatalogue === propose)?.id ?? null;
+      }, error: () => this.bilans = []});
     });
   }
 

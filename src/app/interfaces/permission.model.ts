@@ -1,6 +1,6 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION';
-type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION' | 'DEPENSES';
+type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE' | 'PAYER';
 
 export type Permission = `${Service}.${Action}`;
 
@@ -20,6 +20,7 @@ export const permissionServiceLabels: Record<string, string> = {
   SOINS: 'Soins infirmiers',
   MATERNITE: 'Maternité',
   REEDUCATION: 'Rééducation et kinésithérapie',
+  DEPENSES: 'Dépenses de la structure',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -47,4 +48,7 @@ export const permissionActionLabels: Record<string, string> = {
   'REEDUCATION.UPDATE': 'Modifier ou clore un programme, annuler une séance déjà faite',
   'DOSSIER.CREATE': 'Ajouter allergies, antécédents et diagnostics',
   'DOSSIER.UPDATE': 'Retirer, confirmer ou annuler une entrée',
+  'DEPENSES.CREATE': 'Saisir une dépense, joindre la facture, gérer les fournisseurs',
+  'DEPENSES.VALIDER': 'Valider ou rejeter les dépenses, fixer catégories, budgets et charges mensuelles',
+  'DEPENSES.PAYER': 'Payer une dépense validée (sortie d’argent)',
 };

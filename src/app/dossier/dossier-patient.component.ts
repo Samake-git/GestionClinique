@@ -1,3 +1,4 @@
+import { libelleSexe } from '../shared/identite';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -36,6 +37,7 @@ interface Courbe {
   styleUrl: './dossier-patient.component.css',
 })
 export class DossierPatientComponent implements OnInit {
+  readonly libelleSexe = libelleSexe;
   private readonly dossiers = inject(DossierService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);

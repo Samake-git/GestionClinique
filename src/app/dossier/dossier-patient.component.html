@@ -29,7 +29,7 @@
                 @if (p.dateNaissance) { <small>· {{ p.dateNaissanceEstimee ? 'né(e) vers ' + (p.dateNaissance | date:'yyyy') : (p.dateNaissance | date:'d MMMM yyyy') }}</small> }
               </span>
             }
-            @if (p.sexe && p.sexe !== 'AUCUN') { <span class="puce"><mat-icon aria-hidden="true">{{ p.sexe === 'Femme' ? 'female' : 'male' }}</mat-icon>{{ p.sexe }}</span> }
+            @if (libelleSexe(p.sexe)) { <span class="puce"><mat-icon aria-hidden="true">{{ libelleSexe(p.sexe) === 'Femme' ? 'female' : 'male' }}</mat-icon>{{ libelleSexe(p.sexe) }}</span> }
             @if (p.groupeSanguin) { <span class="puce sang"><mat-icon aria-hidden="true">bloodtype</mat-icon>{{ p.groupeSanguin }}</span> }
             @if (p.profession) { <span class="puce"><mat-icon aria-hidden="true">work_outline</mat-icon>{{ p.profession }}</span> }
           </div>

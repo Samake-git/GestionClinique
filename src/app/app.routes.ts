@@ -12,7 +12,8 @@ const menuComponents = {
   utilisateurs: () => import('./utilisateurs/utilisateurs.component').then(module => module.UtilisateursComponent),
   'droits-acces': () => import('./droits-acces/droits-acces.component').then(module => module.DroitsAccesComponent),
   tickets: () => import('./tickets/tickets.component').then(module => module.TicketsComponent),
-  caisse: () => import('./caisse/caisse.component').then(module => module.CaisseComponent),
+  caisse: () => import('./caisse/file-caisse.component').then(module => module.FileCaisseComponent),
+  depenses: () => import('./depenses/depenses.component').then(module => module.DepensesComponent),
   motifconsultation: () => import('./motifconsultation/motifconsultation.component').then(module => module.MotifconsultationComponent),
   consultation: () => import('./consultation/consultation.component').then(module => module.ConsultationComponent),
   prescription: () => import('./prescription/prescription.component').then(module => module.PrescriptionComponent),
@@ -38,7 +39,10 @@ const staffRoutes: Routes = [
   {path: 'abonnement/factures/:id', loadComponent: documentAbonnement, data: {access: 'ADMIN', document: 'facture'}},
   {path: 'abonnement/recus/:id', loadComponent: documentAbonnement, data: {access: 'ADMIN', document: 'recu'}},
   {path: 'plateforme/facturation/:id', loadComponent: documentAbonnement, data: {access: 'PLATEFORME', source: 'plateforme', document: 'facture'}},
-  {path: 'caisse/:ticketId', loadComponent: menuComponents.caisse, data: {access: ['CAISSE.READ']}},
+  {path: 'depenses/:id/bon', loadComponent: () => import('./depenses/bon-depense.component').then(module => module.BonDepenseComponent), data: {access: ['DEPENSES.READ']}},
+  {path: 'caisse/visites', loadComponent: () => import('./caisse/caisse.component').then(module => module.CaisseComponent), data: {access: ['CAISSE.READ']}},
+  {path: 'caisse/recus/:id', loadComponent: () => import('./caisse/recu-caisse.component').then(module => module.RecuCaisseComponent), data: {access: ['CAISSE.READ']}},
+  {path: 'caisse/:ticketId', loadComponent: () => import('./caisse/caisse.component').then(module => module.CaisseComponent), data: {access: ['CAISSE.READ']}},
   {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
   {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')
     .then(module => module.SuivisCritiquesComponent), data: {access: ['LABORATOIRE.READ']}},
@@ -46,6 +50,8 @@ const staffRoutes: Routes = [
     .then(module => module.QualiteLaboComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/etiquettes', loadComponent: () => import('./laboratoire/etiquettes.component')
     .then(module => module.EtiquettesComponent), data: {access: ['LABORATOIRE.READ']}},
+  {path: 'laboratoire/comptes-rendus', loadComponent: () => import('./laboratoire/impression-comptes-rendus.component')
+    .then(module => module.ImpressionComptesRendusComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/comptes-rendus/:consultationId', loadComponent: () => import('./laboratoire/compte-rendu.component')
     .then(module => module.CompteRenduComponent), data: {access: ['LABORATOIRE.READ']}},
   {path: 'laboratoire/:id/rapports/:revision', loadComponent: () => import('./laboratoire/rapport-laboratoire.component')
@@ -56,6 +62,8 @@ const staffRoutes: Routes = [
   {path: 'maternite/grossesses/:id/carnet', loadComponent: () => import('./maternite/carnet.component').then(module => module.CarnetComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id/partogramme', loadComponent: () => import('./maternite/partogramme.component').then(module => module.PartogrammeComponent), data: {access: ['MATERNITE.READ']}},
   {path: 'maternite/grossesses/:id', loadComponent: () => import('./maternite/grossesse.component').then(module => module.GrossesseComponent), data: {access: ['MATERNITE.READ']}},
+  {path: 'reeducation/programmes/:id/recus/:reglement', loadComponent: () => import('./reeducation/recu-kine.component').then(module => module.RecuKineComponent), data: {access: ['REEDUCATION.READ']}},
+  {path: 'reeducation/programmes/:id/compte-rendu', loadComponent: () => import('./reeducation/compte-rendu-kine.component').then(module => module.CompteRenduKineComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'reeducation/programmes/:id', loadComponent: () => import('./reeducation/programme.component').then(module => module.ProgrammeComponent), data: {access: ['REEDUCATION.READ']}},
   {path: 'hospitalisation/sejours/:id', loadComponent: () => import('./hospitalisation/sejour.component').then(module => module.SejourComponent), data: {access: ['HOSPITALISATION.READ']}},
   {path: 'dossier/:patientId', loadComponent: () => import('./dossier/dossier-patient.component').then(module => module.DossierPatientComponent), data: {access: ['DOSSIER.READ']}},

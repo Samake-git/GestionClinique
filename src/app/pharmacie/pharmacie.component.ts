@@ -11,6 +11,7 @@ import { Observable } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieService, Reception, RecuPharmacie, OrdonnanceAServir } from '../service/pharmacie.service';
 import { ModeReglement } from '../service/caisse.service';
+import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import { AlertesComponent } from './alertes.component';
 import { ReferentielComponent } from './referentiel.component';
 import { GuideComponent } from '../shared/guide.component';
@@ -18,7 +19,7 @@ import { quantiteEnPresentations } from '../prescription/posologie';
 
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
+  imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
     PriseEnChargeComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
