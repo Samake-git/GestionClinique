@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -23,7 +24,7 @@ export class StructureService {
     return this.http.get(`/api/structure/${type}`, {headers: this.entetes(), responseType: 'blob'});
   }
   private entetes(): Record<string, string> {
-    const jeton = typeof localStorage === 'undefined' ? null : localStorage.getItem('jwt');
+    const jeton = jetonWeb();
     return jeton ? {Authorization: `Bearer ${jeton}`} : {};
   }
 }

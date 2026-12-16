@@ -22,9 +22,9 @@ export class CategorieAnalyseComponent {
       {cle: 'nom', libelle: 'Nom', requis: true, placeholder: 'Ex. Hématologie', maxLength: 120},
       {cle: 'description', libelle: 'Description', type: 'zone'},
     ],
-    lister: () => this.auth.hasPermission('LABORATOIRE.CREATE') ? this.labo.categoriesUsuelles() : this.service.getAllCategoriesAnalyse(),
-    creer: this.auth.hasPermission('LABORATOIRE.CREATE') ? v => this.service.addCategorieAnalyse(v as CategorieAnalyse) : undefined,
-    modifier: this.auth.hasPermission('LABORATOIRE.UPDATE') ? (id, v) => this.service.updateCategorieAnalyse(id, v as CategorieAnalyse) : undefined,
-    supprimer: this.auth.hasPermission('LABORATOIRE.DELETE') ? id => this.service.deleteCategorieAnalyse(id) : undefined,
+    lister: () => this.auth.hasPermission('LABORATOIRE.VALIDER') ? this.labo.categoriesUsuelles() : this.service.getAllCategoriesAnalyse(),
+    creer: this.auth.hasPermission('LABORATOIRE.VALIDER') ? v => this.service.addCategorieAnalyse(v as CategorieAnalyse) : undefined,
+    modifier: this.auth.hasPermission('LABORATOIRE.VALIDER') ? (id, v) => this.service.updateCategorieAnalyse(id, v as CategorieAnalyse) : undefined,
+    supprimer: this.auth.hasPermission('LABORATOIRE.VALIDER') ? id => this.service.deleteCategorieAnalyse(id) : undefined,
   };
 }

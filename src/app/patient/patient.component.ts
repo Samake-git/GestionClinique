@@ -3,7 +3,7 @@ import { DemandePage, TablePagesComponent } from '../shared/table-pages.componen
 import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../service/auth.service';
-import { MatDialog, MatDialogActions, MatDialogContent } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { Patient } from '../interfaces/patient.model';
 import { PatientService } from '../service/patient.service';
 import { AjouterPatientComponent } from './ajouter-patient/ajouter-patient.component';
@@ -11,16 +11,16 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatNativeDateModule, MatOption } from '@angular/material/core';
+import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
 import { GuideComponent } from '../shared/guide.component';
 import { AccesPortail, AccesPortailComponent, TitulaireAcces } from '../shared/acces-portail.component';
+import { HistoriqueComponent } from '../shared/historique.component';
 import { FicheIdentiteComponent } from '../shared/fiche-identite.component';
 import { emailVisible, libelleAge, libelleSexe } from '../shared/identite';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -28,7 +28,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [GuideComponent, AccesPortailComponent, FicheIdentiteComponent, TablePagesComponent, CommonModule, RouterLink,
+  imports: [HistoriqueComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, TablePagesComponent, CommonModule, RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -36,10 +36,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
     MatTableModule,
     MatDatepickerModule,
     MatNativeDateModule,
-    MatSelect,
-    MatDialogActions,
-    MatDialogContent,
-    MatOption,
     ReactiveFormsModule,],
   templateUrl: './patient.component.html',
   styleUrl: './patient.component.css'
@@ -60,6 +56,8 @@ export class PatientComponent {
   erreur = '';
   /** Fiche d'accès à remettre au patient (création ou nouvel accès). */
   acces: AccesPortail | null = null;
+  /** Patient dont on affiche l'historique (qui a créé, modifié, quand). */
+  historique: Patient | null = null;
   titulaire: TitulaireAcces | null = null;
   reinitialisation?: number;
   readonly sexe = libelleSexe;

@@ -180,3 +180,4 @@ a.contact:hover { background: #0b2b2955; transform: translateY(-1px); }
 .hospitalisations .sejour.en-cours strong { color: var(--primary, #0f5f57); }
 .hospitalisations .liens { display: flex; flex-wrap: wrap; gap: .4rem; }
 .hospitalisations .liens .ui-button { display: inline-flex; align-items: center; gap: .3rem; }
+

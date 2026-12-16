@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
@@ -162,6 +163,6 @@ export class PharmacieService {
   }
 
   private options() {
-    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
+    return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
   }
 }

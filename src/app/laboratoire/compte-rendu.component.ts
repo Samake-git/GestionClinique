@@ -5,6 +5,7 @@ import { finalize, switchMap } from 'rxjs';
 import { CompteRendu, LaboratoireService } from '../service/laboratoire.service';
 import { StructureOfficielle, StructureService } from '../service/structure.service';
 import { CompteRenduPapierComponent } from './compte-rendu-papier.component';
+import { AuthService } from '../service/auth.service';
 
 /** Compte rendu complet d’une demande : tous les examens validés, regroupés par discipline, avec antériorités. */
 @Component({
@@ -17,6 +18,10 @@ export class CompteRenduComponent implements OnInit, OnDestroy {
   private readonly labo = inject(LaboratoireService);
   private readonly route = inject(ActivatedRoute);
   private readonly structures = inject(StructureService);
+  private readonly auth = inject(AuthService);
+  /** Le laboratoire revient à sa demande ; le médecin à ses consultations. */
+  readonly equipeLabo = this.auth.isUserAdmin() || this.auth.hasPermission('LABORATOIRE.UPDATE') || this.auth.hasPermission('LABORATOIRE.VALIDER');
+  readonly retour = this.equipeLabo ? '/laboratoire' : '/consultation';
   structure?: StructureOfficielle;
   logoUrl?: string;
   cachetUrl?: string;

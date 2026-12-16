@@ -17,4 +17,7 @@ export class ReqRep {
   email!: string;
   phone!: string;
   message!: string;
+  /** Mot de passe provisoire : le serveur refuse tout le reste tant qu'il n'est pas changé. */
+  changementMotDePasse?: boolean;
+  plateforme?: boolean;
 }

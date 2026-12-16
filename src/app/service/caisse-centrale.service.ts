@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ModeReglement } from './caisse.service';
@@ -10,7 +11,7 @@ export interface Du {
 }
 export interface PatientDu { patient: PatientCaisse; total: number; depuis: string | null; services: string[]; dettes: Du[]; }
 export interface Totaux {
-  total: number; recus: number; annules: number; parMode: Record<string, number>; parService: Record<string, number>; parCaissier: Record<string, number>;
+  total: number; recus: number; annules: number; parMode: Partial<Record<string, number>>; parService: Record<string, number>; parCaissier: Record<string, number>;
 }
 export interface FileCaisse { patients: PatientDu[]; totalDu: number; aujourdhui: Totaux; }
 export interface LigneRecu { source: SourceDu; service: string; sourceId: number; libelle: string; montant: number; resteApres: number; }
@@ -45,7 +46,7 @@ export class CaisseCentraleService {
   tarifs() { return this.http.get<TarifActe[]>(`${this.base}/tarifs`, this.options()); }
   fixerTarifs(tarifs: TarifActe[]) { return this.http.put<TarifActe[]>(`${this.base}/tarifs`, tarifs, this.options()); }
 
-  private options() { return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}}; }
+  private options() { return {headers: {Authorization: `Bearer ${jetonWeb()}`}}; }
 }
 
 export const MODES_REGLEMENT: {cle: ModeReglement; libelle: string; icone: string}[] = [
@@ -54,5 +55,5 @@ export const MODES_REGLEMENT: {cle: ModeReglement; libelle: string; icone: strin
 ];
 
 export const ICONES_SOURCE: Record<SourceDu, string> = {
-  VISITE: 'stethoscope', PHARMACIE: 'medication', SEJOUR: 'bed', REEDUCATION: 'accessible_forward', PRESTATION: 'pregnant_woman',
+  VISITE: 'medical_services', PHARMACIE: 'medication', SEJOUR: 'bed', REEDUCATION: 'accessible_forward', PRESTATION: 'pregnant_woman',
 };

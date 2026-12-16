@@ -1,3 +1,4 @@
+import { jetonWeb } from '../service/session-web';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -172,7 +173,7 @@ export class StructureComponent implements OnInit, OnDestroy {
   }
   /** Pas d’intercepteur HTTP dans l’application : chaque appel porte lui-même le jeton de connexion. */
   private entetes(): Record<string, string> {
-    const jeton = typeof localStorage === 'undefined' ? null : localStorage.getItem('jwt');
+    const jeton = jetonWeb();
     return jeton ? {Authorization: `Bearer ${jeton}`} : {};
   }
   ouvrir(): void {

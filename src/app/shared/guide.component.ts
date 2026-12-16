@@ -1,3 +1,4 @@
+import { jetonWeb } from '../service/session-web';
 import { Component, computed, DestroyRef, effect, HostListener, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -193,7 +194,7 @@ export class GuideComponent {
 
   /** Avancement propre à chaque compte : deux personnes sur le même poste ne partagent pas leurs coches. */
   private prefixe(): string {
-    const jeton = localStorage.getItem('jwt') ?? '';
+    const jeton = jetonWeb() ?? '';
     let compte = 'anonyme';
     try { compte = JSON.parse(atob(jeton.split('.')[1] ?? ''))?.sub ?? compte; } catch { /* jeton absent */ }
     return `keneyaso.guide.${compte}.`;

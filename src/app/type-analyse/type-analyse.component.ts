@@ -29,9 +29,9 @@ export class TypeAnalyseComponent implements OnInit {
         suggestions: () => this.dictionnaire?.echantillons ?? []},
     ],
     lister: () => this.service.getAllTypeAnalyses(),
-    creer: this.auth.hasPermission('LABORATOIRE.CREATE') ? v => this.service.createTypeAnalyse(v as TypeAnalyse) : undefined,
-    modifier: this.auth.hasPermission('LABORATOIRE.UPDATE') ? (id, v) => this.service.updateTypeAnalyse(id, v as TypeAnalyse) : undefined,
-    supprimer: this.auth.hasPermission('LABORATOIRE.DELETE') ? id => this.service.deleteTypeAnalyse(id) : undefined,
+    creer: this.auth.hasPermission('LABORATOIRE.VALIDER') ? v => this.service.createTypeAnalyse(v as TypeAnalyse) : undefined,
+    modifier: this.auth.hasPermission('LABORATOIRE.VALIDER') ? (id, v) => this.service.updateTypeAnalyse(id, v as TypeAnalyse) : undefined,
+    supprimer: this.auth.hasPermission('LABORATOIRE.VALIDER') ? id => this.service.deleteTypeAnalyse(id) : undefined,
   };
 
   ngOnInit(): void {

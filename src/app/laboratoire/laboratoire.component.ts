@@ -167,6 +167,15 @@ export class LaboratoireComponent implements OnInit {
     return this.etape === 'DEMANDEE' ? 'prelever' : this.etape === 'A_VALIDER' ? 'valider' : '';
   }
 
+  /** Médecin qui demande sans travailler à la paillasse : il ne voit le résultat qu'une fois validé et payé. */
+  get prescripteurSeul(): boolean {
+    return !this.auth.isUserAdmin() && !this.auth.hasPermission('LABORATOIRE.UPDATE') && !this.auth.hasPermission('LABORATOIRE.VALIDER');
+  }
+
+  get peutPublier(): boolean {
+    return this.auth.getUserRole()?.nom === 'LABORANTIN' && this.auth.hasPermission('LABORATOIRE.VALIDER');
+  }
+
   private ouvrirOutil(outil: string | null): void {
     if (!outil || !this.auth.hasPermission('LABORATOIRE.VALIDER')) return;
     if (outil === 'serie') this.ouvrirSerie();
@@ -482,6 +491,7 @@ export class LaboratoireComponent implements OnInit {
 
   /** Demandes à valider dont toutes les mesures sont dans la référence : le biologiste peut les publier en une fois. */
   ouvrirSerie(): void {
+    if (!this.peutPublier) return;
     this.serieOuverte = true;
     this.serieChargement = true;
     this.serieErreurs = [];
@@ -512,7 +522,7 @@ export class LaboratoireComponent implements OnInit {
 
   validerSerie(): void {
     const choisies = this.serie.filter(fiche => this.serieChoix.has(fiche.id));
-    if (!choisies.length || !this.serieRelu || this.serieEnvoi) return;
+    if (!this.peutPublier || !choisies.length || !this.serieRelu || this.serieEnvoi) return;
     this.serieEnvoi = true;
     this.serieErreurs = [];
     from(choisies).pipe(

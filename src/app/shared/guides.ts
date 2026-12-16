@@ -41,7 +41,7 @@ export const GUIDES: Record<string, Guide> = {
     resume: 'Le ticket ouvre la visite du jour : il suit le patient du triage à la caisse.',
     prerequis: ['Les motifs de consultation et leurs tarifs sont créés.'],
     etapes: [
-      {titre: 'Cliquez sur « Nouveau ticket »', texte: 'Cherchez le patient par nom, téléphone ou numéro de dossier. S’il est nouveau, créez sa fiche depuis la recherche.'},
+      {titre: 'Cliquez sur « Nouveau ticket »', texte: 'Cherchez le patient par nom, téléphone ou numéro de dossier. S’il est nouveau et que la file est longue, choisissez « Inscription rapide » : motif, description et téléphone suffisent, la fiche se complète ensuite (étiquette « Fiche à compléter »).'},
       {titre: 'Choisissez le motif de la visite', texte: 'Le tarif du motif sera repris tel quel sur la facture de la visite.'},
       {titre: 'Envoyez le patient au triage', texte: 'Le bouton « Triage » ouvre la prise des constantes (tension, température, poids…).'},
       {titre: 'Faites régler la visite', texte: 'Le bouton « Caisse » ouvre la facture. Une fois payée, imprimez le reçu avec l’icône d’imprimante.'},
@@ -65,7 +65,7 @@ export const GUIDES: Record<string, Guide> = {
   },
 
   consultation: {
-    titre: 'Mener une consultation', icone: 'stethoscope',
+    titre: 'Mener une consultation', icone: 'medical_services',
     resume: 'Consignez la visite, puis prescrivez ou demandez des analyses sans quitter le patient.',
     etapes: [
       {titre: 'Cliquez sur « Nouvelle consultation »', texte: 'Choisissez le patient. Depuis un ticket, il est déjà rempli.'},
@@ -97,7 +97,7 @@ export const GUIDES: Record<string, Guide> = {
       'Votre cachet s’imprime sous votre signature, celui de la clinique à côté.'],
     astuces: ['Cochez « Non substituable » seulement si le pharmacien ne doit pas changer le produit.',
       'Une ordonnance déjà servie à la pharmacie ne peut plus être modifiée.'],
-    liens: [{libelle: 'Pharmacie', route: '/pharmacie', icone: 'local_pharmacy'}, {libelle: 'Consultations', route: '/consultation', icone: 'stethoscope'}],
+    liens: [{libelle: 'Pharmacie', route: '/pharmacie', icone: 'local_pharmacy'}, {libelle: 'Consultations', route: '/consultation', icone: 'medical_services'}],
   },
 
   'prescription-detail': {
