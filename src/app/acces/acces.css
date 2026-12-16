@@ -95,3 +95,5 @@ form.formulaire { display: grid; gap: 1rem; }
   .vitrine::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.oubli { justify-self: end; font-size: .9rem; font-weight: 600; color: #0f766e; text-decoration: underline; text-underline-offset: 3px; }

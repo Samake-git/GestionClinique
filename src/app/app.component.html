@@ -1,4 +1,4 @@
-@if (auth.isAuthenticated()) {
+@if (auth.isAuthenticated() && !auth.doitChangerMotDePasse()) {
   <a class="skip-link" href="#workspace" (click)="$event.preventDefault(); workspace.focus()">Aller au contenu</a>
   <header class="app-bar">
     <div class="app-brand">
@@ -72,6 +72,9 @@
       </div>
     </mat-drawer-content>
   </mat-drawer-container>
+  @if (!auth.isPlatformAdmin() && !assistantEnPleinePage()) {
+    <app-assistant-flottant />
+  }
 } @else {
   <router-outlet></router-outlet>
 }

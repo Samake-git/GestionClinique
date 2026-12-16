@@ -82,10 +82,11 @@
       </div>
       <label *ngIf="isEditMode" class="wide">Identifiant du portail (facultatif)
         <input formControlName="username" autocomplete="off" maxlength="100" placeholder="Par défaut : le numéro de téléphone">
-        <small class="aide">Mot de passe oublié ? Fermez et utilisez le bouton « clé » de la liste pour remettre un accès provisoire.</small>
+        <small class="aide">Mot de passe oublié ? Fermez et utilisez le bouton « clé » de la liste pour remettre un accès provisoire (après vérification de l’identité). C’est tracé dans l’historique.</small>
       </label>
       <div class="wide groupe">
         <span class="libelle">Groupe sanguin (facultatif)</span>
+        <small *ngIf="donneesCliniquesVerrouillees" class="aide">Donnée du dossier médical : modifiable par les soignants seulement.</small>
         <div class="groupes" role="radiogroup" aria-label="Groupe sanguin">
           <label [class.actif]="!patientForm.get('groupeSanguin')?.value"><input type="radio" formControlName="groupeSanguin" value=""> Inconnu</label>
           <label *ngFor="let g of groupesSanguins" [class.actif]="patientForm.get('groupeSanguin')?.value === g">

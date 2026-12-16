@@ -1,6 +1,6 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
   | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION' | 'DEPENSES';
-type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE' | 'PAYER';
+type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE' | 'PAYER' | 'MOTIFS';
 
 export type Permission = `${Service}.${Action}`;
 
@@ -28,6 +28,9 @@ export const permissionActionLabels: Record<string, string> = {
   CREATE: 'Créer',
   UPDATE: 'Modifier',
   DELETE: 'Supprimer',
+  'ACCUEIL.MOTIFS': 'Créer et modifier les motifs de consultation et leur prix',
+  'LABORATOIRE.CREATE': 'Demander des analyses',
+  'LABORATOIRE.UPDATE': 'Prélever, saisir les résultats et annuler une demande',
   'CAISSE.CREATE': 'Encaisser',
   'CAISSE.UPDATE': 'Annuler un encaissement',
   'CAISSE.FACTURER': 'Créer une facture et modifier ses lignes',

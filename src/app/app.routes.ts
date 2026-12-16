@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './login/login.component';
-import { AccessUnavailableComponent, onlyWhenSignedOut, requireStaffAccess, staffNavigation } from './staff-access';
+import { AccessUnavailableComponent, onlyWhenSignedOut, requireSignedIn, requireStaffAccess, staffNavigation } from './staff-access';
 
 const menuComponents = {
   plateforme: () => import('./structure/plateforme.component').then(module => module.PlateformeComponent),
@@ -8,9 +8,14 @@ const menuComponents = {
   abonnement: () => import('./abonnement/abonnement.component').then(module => module.AbonnementComponent),
   'plateforme/facturation': () => import('./abonnement/plateforme-facturation.component').then(module => module.PlateformeFacturationComponent),
   dashboard: () => import('./dashboard/dashboard.component').then(module => module.DashboardComponent),
+  assistant: () => import('./assistant/assistant.component').then(module => module.AssistantComponent),
+  retours: () => import('./retours/retours.component').then(module => module.RetoursComponent),
+  'plateforme/retours': () => import('./retours/plateforme-retours.component').then(module => module.PlateformeRetoursComponent),
   departement: () => import('./departement/departement.component').then(module => module.DepartementComponent),
   utilisateurs: () => import('./utilisateurs/utilisateurs.component').then(module => module.UtilisateursComponent),
   'droits-acces': () => import('./droits-acces/droits-acces.component').then(module => module.DroitsAccesComponent),
+  'mots-de-passe': () => import('./utilisateurs/mots-de-passe.component').then(module => module.MotsDePasseComponent),
+  journal: () => import('./utilisateurs/journal.component').then(module => module.JournalComponent),
   tickets: () => import('./tickets/tickets.component').then(module => module.TicketsComponent),
   caisse: () => import('./caisse/file-caisse.component').then(module => module.FileCaisseComponent),
   depenses: () => import('./depenses/depenses.component').then(module => module.DepensesComponent),
@@ -77,7 +82,13 @@ const staffRoutes: Routes = [
 export const routes: Routes = [
   {path: 'inscription', loadComponent: () => import('./structure/inscription.component').then(module => module.InscriptionComponent), canActivate: [onlyWhenSignedOut]},
   {path: 'login', component: LoginComponent, canActivate: [onlyWhenSignedOut]},
+  {path: 'mot-de-passe-oublie', loadComponent: () => import('./login/mot-de-passe-oublie.component').then(m => m.MotDePasseOublieComponent),
+    canActivate: [onlyWhenSignedOut]},
+  {path: 'reinitialiser-mot-de-passe', loadComponent: () => import('./login/mot-de-passe-oublie.component').then(m => m.MotDePasseOublieComponent),
+    canActivate: [onlyWhenSignedOut]},
   {path: 'acces-indisponible', component: AccessUnavailableComponent},
+  {path: 'mot-de-passe', loadComponent: () => import('./login/changer-mot-de-passe.component').then(m => m.ChangerMotDePasseComponent),
+    canActivate: [requireSignedIn]},
   ...staffRoutes.map(route => ({...route, canActivate: [requireStaffAccess]})),
   {path: '', redirectTo: '/dashboard', pathMatch: 'full'},
   {path: '**', redirectTo: '/dashboard'},

@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 // ticket.service.ts
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -17,7 +18,7 @@ export class TicketService {
   constructor(private http: HttpClient) {}
 
   private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   private getAuthHeaders(): HttpHeaders {
@@ -42,6 +43,11 @@ export class TicketService {
       headers: this.getAuthHeaders(),
       params: {recherche},
     });
+  }
+
+  /** Inscription rapide : la fiche du patient (nom facultatif, téléphone) et son ticket en une seule fois. */
+  createTicketRapide(demande: {motifConsultationId: number; description: string; tel: string; nomComplet: string}): Observable<Ticket> {
+    return this.http.post<Ticket>(`${this.baseUrl}/rapide`, demande, { headers: this.getAuthHeaders() });
   }
 
   createTicket(ticket: Ticket): Observable<Ticket> {
@@ -92,6 +98,11 @@ export class TicketService {
    // Méthodes pour prendre en charge un ticket
    prendreEnCharge(ticketId: number): Observable<Ticket> {
     return this.http.put<Ticket>(`${this.baseUrl1}/prise-en-charge/${ticketId}`, {}, { headers: this.getAuthHeaders() });
+  }
+
+  /** Rendre le ticket à la file d'attente (avant la consultation). */
+  liberer(ticketId: number): Observable<Ticket> {
+    return this.http.put<Ticket>(`${this.baseUrl1}/liberer/${ticketId}`, {}, { headers: this.getAuthHeaders() });
   }
 
     // Méthode pour traiter un ticket

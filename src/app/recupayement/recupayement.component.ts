@@ -6,7 +6,6 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatOption } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -24,7 +23,6 @@ import { StructureOfficielle, StructureService } from '../service/structure.serv
     MatButtonModule,
     MatIconModule,
     MatTableModule,
-    MatOption,
   ],
   templateUrl: './recupayement.component.html',
   styleUrls: ['./recupayement.component.css']

@@ -1,3 +1,5 @@
+import { tap } from 'rxjs';
+import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { RevisionTriage } from './triage.service';
@@ -135,13 +137,38 @@ export const LIBELLES_ANTECEDENT: Record<CategorieAntecedent, string> = {
   MODE_DE_VIE: 'Mode de vie', TRAITEMENT: 'Traitement au long cours',
 };
 
+export interface OuvertureDossier { jeton: string; expireLe: string; proprietaire: boolean; }
+export interface MembreDossier { id: number; nom: string; role: string | null; proprietaire: boolean; depuis: string | null; }
+export interface AccesDossier { proprietaire: boolean; membres: MembreDossier[]; medecinsDisponibles: MembreDossier[]; }
+
 /** Dossier patient structuré : /api/dossiers et référentiel /api/cim10. */
 @Injectable({providedIn: 'root'})
 export class DossierService {
   private readonly http = inject(HttpClient);
+  /** Jetons d'ouverture (mot de passe retapé), gardés en mémoire seulement : un rechargement redemande le mot de passe. */
+  private readonly ouvertures = new Map<number, string>();
+
+  estOuvert(patientId: number): boolean { return this.ouvertures.has(patientId); }
+  oublier(patientId: number): void { this.ouvertures.delete(patientId); }
+
+  ouvrir(patientId: number, motDePasse: string) {
+    return this.http.post<OuvertureDossier>(`/api/dossiers/${patientId}/ouvrir`, {motDePasse}, this.options())
+      .pipe(tap(o => this.ouvertures.set(patientId, o.jeton)));
+  }
+
+  acces(patientId: number) { return this.http.get<AccesDossier>(`/api/dossiers/${patientId}/acces`, this.options(patientId)); }
+  associer(patientId: number, medecinId: number) {
+    return this.http.post<AccesDossier>(`/api/dossiers/${patientId}/acces`, {medecinId}, this.options(patientId));
+  }
+  retirer(patientId: number, medecinId: number) {
+    return this.http.delete<AccesDossier>(`/api/dossiers/${patientId}/acces/${medecinId}`, this.options(patientId));
+  }
+  confier(patientId: number, medecinId: number) {
+    return this.http.put<void>(`/api/dossiers/${patientId}/proprietaire`, {medecinId}, this.options(patientId));
+  }
 
   consulter(patientId: number) {
-    return this.http.get<DossierPatient>(`/api/dossiers/${patientId}`, this.options());
+    return this.http.get<DossierPatient>(`/api/dossiers/${patientId}`, this.options(patientId));
   }
 
   rechercherCim10(terme: string) {
@@ -149,34 +176,37 @@ export class DossierService {
   }
 
   ajouterAllergie(patientId: number, demande: NouvelleAllergie) {
-    return this.http.post<AllergieDossier>(`/api/dossiers/${patientId}/allergies`, demande, this.options());
+    return this.http.post<AllergieDossier>(`/api/dossiers/${patientId}/allergies`, demande, this.options(patientId));
   }
 
   retirerAllergie(patientId: number, id: number, motif: string) {
-    return this.http.post<AllergieDossier>(`/api/dossiers/${patientId}/allergies/${id}/retirer`, {motif}, this.options());
+    return this.http.post<AllergieDossier>(`/api/dossiers/${patientId}/allergies/${id}/retirer`, {motif}, this.options(patientId));
   }
 
   ajouterAntecedent(patientId: number, demande: NouvelAntecedent) {
-    return this.http.post<AntecedentDossier>(`/api/dossiers/${patientId}/antecedents`, demande, this.options());
+    return this.http.post<AntecedentDossier>(`/api/dossiers/${patientId}/antecedents`, demande, this.options(patientId));
   }
 
   retirerAntecedent(patientId: number, id: number, motif: string) {
-    return this.http.post<AntecedentDossier>(`/api/dossiers/${patientId}/antecedents/${id}/retirer`, {motif}, this.options());
+    return this.http.post<AntecedentDossier>(`/api/dossiers/${patientId}/antecedents/${id}/retirer`, {motif}, this.options(patientId));
   }
 
   ajouterDiagnostic(patientId: number, demande: NouveauDiagnostic) {
-    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics`, demande, this.options());
+    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics`, demande, this.options(patientId));
   }
 
   confirmerDiagnostic(patientId: number, id: number) {
-    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics/${id}/confirmer`, {}, this.options());
+    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics/${id}/confirmer`, {}, this.options(patientId));
   }
 
   annulerDiagnostic(patientId: number, id: number, motif: string) {
-    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics/${id}/annuler`, {motif}, this.options());
+    return this.http.post<DiagnosticDossier>(`/api/dossiers/${patientId}/diagnostics/${id}/annuler`, {motif}, this.options(patientId));
   }
 
-  private options() {
-    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
+  private options(patientId?: number) {
+    const headers: Record<string, string> = {Authorization: `Bearer ${jetonWeb()}`};
+    const jeton = patientId === undefined ? undefined : this.ouvertures.get(patientId);
+    if (jeton) headers['X-Ouverture-Dossier'] = jeton;
+    return {headers};
   }
 }

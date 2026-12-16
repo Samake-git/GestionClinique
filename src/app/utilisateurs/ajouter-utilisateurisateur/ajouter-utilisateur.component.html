@@ -76,18 +76,18 @@
         <ng-container *ngIf="!isAdminRole">
           <label class="form-group" for="permissionMode">Mode d’accès
             <select id="permissionMode" formControlName="permissionsPersonnalisees">
-              <option [ngValue]="true">Choisir les droits par service</option>
-              <option [ngValue]="false">Utiliser les droits du rôle</option>
+              <option [ngValue]="false">Utiliser les droits du rôle (recommandé)</option>
+              <option [ngValue]="true">Ajuster les droits à la main</option>
             </select>
           </label>
 
           <ng-container *ngIf="utilisateurForm.controls.permissionsPersonnalisees.value; else inheritedPermissions">
             <app-permission-picker [catalog]="permissionCatalog" [selected]="selectedPermissions" [interdites]="interdites" />
-            <p *ngIf="!isLoading && !loadError && selectedPermissions.size === 0" class="hint">Aucune action autorisée pour ce compte.</p>
+            <p *ngIf="!isLoading && !loadError && selectedPermissions.size === 0" class="hint" role="alert">Aucune case cochée : ce compte ne pourra rien faire. Cochez au moins une action, ou revenez aux droits du rôle.</p>
           </ng-container>
 
           <ng-template #inheritedPermissions>
-            <p class="hint">Les droits s’appliquent d’après le rôle sélectionné.</p>
+            <p class="hint">Le compte reçoit les droits habituels de son rôle. Vous pourrez les ajuster plus tard dans « Droits d’accès ».</p>
           </ng-template>
         </ng-container>
       </section>

@@ -22,10 +22,10 @@
       <p class="aide-espace">{{ plateforme ? 'Structures, modules, tarifs et abonnements.' : 'Patients, personnel et paramètres de votre structure.' }}</p>
 
       <form class="formulaire" [formGroup]="loginForm" (ngSubmit)="onSubmit()">
-        <label class="champ" for="email">Adresse e-mail
+        <label class="champ" for="email">E-mail ou identifiant
           <span class="saisie">
             <mat-icon aria-hidden="true">mail</mat-icon>
-            <input formControlName="email" id="email" type="email" autocomplete="username" placeholder="nom@etablissement.ml" required />
+            <input formControlName="email" id="email" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nom@etablissement.ml ou awa.traore" required />
           </span>
         </label>
         <label class="champ" for="password">Mot de passe
@@ -38,6 +38,18 @@
             </button>
           </span>
         </label>
+        @if (plateforme) {
+          <label class="champ" for="code-verification">Code de l’application d’authentification
+            <span class="saisie">
+              <mat-icon aria-hidden="true">verified_user</mat-icon>
+              <input formControlName="codeVerification" id="code-verification" type="text" inputmode="numeric"
+                     autocomplete="one-time-code" maxlength="6" required />
+            </span>
+          </label>
+        }
+        @if (!plateforme) {
+          <a class="oubli" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
+        }
         @if (errorMessage) {
           <p class="message erreur" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ errorMessage }}</p>
         }
