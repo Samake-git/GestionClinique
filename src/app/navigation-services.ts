@@ -27,27 +27,30 @@ export interface MenuService {
 
 export type EntreeMenu = LienMenu | MenuService;
 
-const lecture: Acces = ['LABORATOIRE.READ'];
+/** Le médecin n'a pas de menu Laboratoire : il demande et imprime les résultats depuis ses consultations. */
+const equipeLabo: Acces = ['LABORATOIRE.READ', 'LABORATOIRE.UPDATE'];
+/** Écrans de paillasse : réservés à ceux qui traitent les échantillons (pas au médecin qui demande l'analyse). */
+const paillasse: Acces = ['LABORATOIRE.READ', 'LABORATOIRE.UPDATE'];
 const biologiste: Acces = ['LABORATOIRE.READ', 'LABORATOIRE.VALIDER'];
 
 export const menuLaboratoire: MenuService = {
   label: 'Laboratoire', icon: 'biotech', racines: ['laboratoire', 'analyse', 'resultatExamen', 'categorie', 'typeAnalyse'],
   enfants: [
-    {rubrique: 'Parcours de l’échantillon', numero: 1, path: 'laboratoire', query: {etape: 'DEMANDEE'}, label: 'Prélèvements et étiquettes', icon: 'colorize', access: lecture},
-    {numero: 2, path: 'laboratoire', query: {file: 'reception'}, label: 'Réception des échantillons', icon: 'qr_code_scanner', access: lecture},
-    {numero: 3, path: 'laboratoire', query: {file: 'saisie'}, label: 'Saisie des résultats', icon: 'edit_note', access: lecture},
-    {path: 'laboratoire/qualite', label: 'Contrôle qualité des appareils', icon: 'insights', access: lecture, sousEtape: true},
-    {numero: 4, path: 'laboratoire', query: {etape: 'A_VALIDER'}, label: 'Validation biologique', icon: 'fact_check', access: lecture},
+    {rubrique: 'Parcours de l’échantillon', numero: 1, path: 'laboratoire', query: {etape: 'DEMANDEE'}, label: 'Prélèvements et étiquettes', icon: 'colorize', access: paillasse},
+    {numero: 2, path: 'laboratoire', query: {file: 'reception'}, label: 'Réception des échantillons', icon: 'qr_code_scanner', access: paillasse},
+    {numero: 3, path: 'laboratoire', query: {file: 'saisie'}, label: 'Saisie des résultats', icon: 'edit_note', access: paillasse},
+    {path: 'laboratoire/qualite', label: 'Contrôle qualité des appareils', icon: 'insights', access: paillasse, sousEtape: true},
+    {numero: 4, path: 'laboratoire', query: {etape: 'A_VALIDER'}, label: 'Validation biologique', icon: 'fact_check', access: paillasse},
     {path: 'laboratoire', query: {outil: 'serie'}, label: 'Valider en série', icon: 'done_all', access: biologiste, sousEtape: true},
-    {path: 'laboratoire/suivis-critiques', label: 'Valeurs critiques à signaler', icon: 'priority_high', access: lecture, sousEtape: true},
-    {numero: 5, path: 'laboratoire/comptes-rendus', label: 'Impression des résultats', icon: 'print', access: lecture},
-    {rubrique: 'Suivi', path: 'laboratoire', label: 'Toutes les demandes', icon: 'list', access: lecture},
+    {path: 'laboratoire/suivis-critiques', label: 'Valeurs critiques à signaler', icon: 'priority_high', access: equipeLabo, sousEtape: true},
+    {numero: 5, path: 'laboratoire/comptes-rendus', label: 'Impression des résultats', icon: 'print', access: equipeLabo},
+    {rubrique: 'Suivi', path: 'laboratoire', label: 'Toutes les demandes', icon: 'list', access: equipeLabo},
     {path: 'laboratoire', query: {outil: 'bilans'}, label: 'Bilans et délais de rendu', icon: 'timer', access: biologiste},
-    {path: 'resultatExamen', label: 'Résultats d’analyse (registre)', icon: 'list_alt', access: lecture},
-    {path: 'analyse', label: 'Registre des analyses', icon: 'science', access: lecture},
+    {path: 'resultatExamen', label: 'Résultats d’analyse (registre)', icon: 'list_alt', access: paillasse},
+    {path: 'analyse', label: 'Registre des analyses', icon: 'science', access: paillasse},
     {rubrique: 'Paramétrage', path: 'laboratoire', query: {outil: 'catalogue'}, label: 'Catalogue de référence', icon: 'library_add', access: biologiste},
-    {path: 'typeAnalyse', label: 'Types d’analyse', icon: 'local_laundry_service', access: lecture},
-    {path: 'categorie', label: 'Catégories d’analyse', icon: 'category', access: lecture},
+    {path: 'typeAnalyse', label: 'Types d’analyse', icon: 'local_laundry_service', access: paillasse},
+    {path: 'categorie', label: 'Catégories d’analyse', icon: 'category', access: paillasse},
     {path: 'laboratoire', query: {outil: 'references'}, label: 'Valeurs de référence', icon: 'tune', access: biologiste},
   ],
 };
@@ -67,14 +70,15 @@ export const menuMaternite: MenuService = {
   ],
 };
 
-const kine: Acces = ['REEDUCATION.READ'];
+/** Écrans du centre de rééducation : le médecin et l'accueil, qui ne font que prescrire ou lire, ne les voient pas. */
+const kine: Acces = ['REEDUCATION.READ', 'REEDUCATION.UPDATE'];
 
 export const menuReeducation: MenuService = {
   label: 'Kinésithérapie', icon: 'accessible_forward', racines: ['reeducation'],
   enfants: [
-    {rubrique: 'Parcours du patient', numero: 1, path: 'consultation', label: 'Le médecin prescrit (consultation)', icon: 'stethoscope', access: ['CONSULTATIONS.READ', 'REEDUCATION.CREATE']},
+    {rubrique: 'Parcours du patient', numero: 1, path: 'consultation', label: 'Le médecin prescrit (consultation)', icon: 'medical_services', access: ['CONSULTATIONS.READ', 'REEDUCATION.CREATE']},
     {numero: 2, path: 'reeducation', query: {onglet: 'prescriptions'}, label: 'Prescriptions à accueillir', icon: 'inbox', access: kine},
-    {path: 'reeducation', query: {action: 'nouveau'}, label: 'Nouveau patient sans prescription', icon: 'person_add', access: ['REEDUCATION.READ', 'REEDUCATION.CREATE'], sousEtape: true},
+    {path: 'reeducation', query: {action: 'nouveau'}, label: 'Nouveau patient sans prescription', icon: 'person_add', access: kine, sousEtape: true},
     {numero: 3, path: 'reeducation', label: 'Séances du jour', icon: 'event_note', access: kine},
     {numero: 4, path: 'reeducation', query: {onglet: 'programmes'}, label: 'Patients en rééducation', icon: 'assignment_ind', access: kine},
     {path: 'reeducation', query: {onglet: 'suivi'}, label: 'Patients à surveiller', icon: 'notification_important', access: kine, sousEtape: true},

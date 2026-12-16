@@ -1,6 +1,6 @@
 <main class="laboratoire ui-page">
   <header class="ui-heading">
-    <div><h1>{{ consultation ? (demandes[0]?.patient ? 'Analyses de ' + demandes[0].patient : 'Analyses de votre patient') : 'Laboratoire' }}</h1>
+    <div><h1>{{ consultation ? (demandes.at(0)?.patient ? 'Analyses de ' + demandes.at(0)?.patient : 'Analyses de votre patient') : 'Laboratoire' }}</h1>
       <p>{{ consultation ? 'Examens prescrits pendant cette consultation : paiement à la caisse, prélèvement, puis résultat validé.'
         : 'Suivez les échantillons, les résultats à valider et les comptes rendus définitifs.' }}</p></div>
     <div class="table-actions">
@@ -19,9 +19,11 @@
           <mat-icon aria-hidden="true">priority_high</mat-icon> Suivis critiques
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
         </a>
-        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+        @if (peutPublier) {
           <button type="button" class="ui-button" (click)="ouvrirSerie()">
             <mat-icon aria-hidden="true">done_all</mat-icon> Valider en série</button>
+        }
+        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
           <button type="button" class="ui-button" (click)="organisationOuverte = true">
             <mat-icon aria-hidden="true">fact_check</mat-icon> Bilans et délais</button>
           <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
@@ -183,6 +185,11 @@
         @if (fiche.motifAnnulation) { <li>Motif d’annulation · {{ fiche.motifAnnulation }}</li> }
       </ul>
 
+      @if (prescripteurSeul && fiche.etape !== 'ANNULEE' && !(fiche.etape === 'VALIDEE' && fiche.regle)) {
+        <p class="notice" role="status"><mat-icon aria-hidden="true">lock_clock</mat-icon>
+          {{ fiche.etape === 'VALIDEE' ? 'Résultat validé : vous le verrez dès que le patient l’aura payé à la caisse.'
+             : 'Le résultat s’affichera ici quand le laboratoire l’aura validé et que le patient l’aura payé.' }}</p>
+      }
       @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
         <p><a class="ui-button primary" [routerLink]="['/laboratoire', fiche.id, 'rapports', fiche.versionRapport]">
           <mat-icon aria-hidden="true">description</mat-icon> Compte rendu définitif · V{{ fiche.versionRapport }}</a>
@@ -251,7 +258,7 @@
               <mat-icon aria-hidden="true">edit_note</mat-icon> Saisir les résultats</button>
           }
         }
-        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+        @if (peutPublier) {
           @if (fiche.etape === 'A_VALIDER') {
             <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction('valider')">
               <mat-icon aria-hidden="true">verified</mat-icon> Relire et publier</button>

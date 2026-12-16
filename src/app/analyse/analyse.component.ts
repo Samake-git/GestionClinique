@@ -55,7 +55,14 @@ export class AnalyseComponent implements OnInit {
   erreurFormulaire = '';
 
   get peutCreer(): boolean {
-    return this.authService.hasPermission('PATIENTS.READ') && this.authService.hasPermission('LABORATOIRE.CREATE');
+    return this.authService.hasPermission('PATIENTS.READ') && this.authService.hasPermission('LABORATOIRE.UPDATE');
+  }
+
+  /** Catégorie déduite de l'examen (le serveur la fixe de toute façon) : affichée, jamais à choisir. */
+  get categorieAuto(): string {
+    const type = this.typeAnalyses.find(t => t.id === Number(this.form.controls.typeAnalyseId.value));
+    const id = Number(this.form.controls.categorieId.value);
+    return this.categoriesAnalyse.find(c => c.id === id)?.nom ?? type?.discipline ?? '';
   }
   get peutModifier(): boolean {
     return this.authService.hasPermission('PATIENTS.READ') && this.authService.hasPermission('LABORATOIRE.UPDATE');
@@ -65,7 +72,7 @@ export class AnalyseComponent implements OnInit {
     this.liste.charger();
     if (this.peutCreer || this.peutModifier) {
       this.types.getAllTypeAnalyses().subscribe({next: t => this.typeAnalyses = t});
-      const categories = this.authService.hasPermission('LABORATOIRE.CREATE')
+      const categories = this.authService.hasPermission('LABORATOIRE.VALIDER')
         ? this.labo.categoriesUsuelles() : this.categories.getAllCategoriesAnalyse();
       categories.subscribe({next: c => this.categoriesAnalyse = c});
     }

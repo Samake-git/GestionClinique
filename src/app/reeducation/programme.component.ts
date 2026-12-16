@@ -29,7 +29,7 @@ type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier
   imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
     BilanFormulaireComponent, EvolutionKineComponent],
   templateUrl: './programme.component.html',
-  styleUrl: './programme.component.css',
+  styleUrls: ['./programme.component.css', './programme-suivi.component.css'],
 })
 export class ProgrammeComponent implements OnInit {
   readonly auth = inject(AuthService);

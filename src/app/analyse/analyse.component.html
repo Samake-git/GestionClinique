@@ -72,14 +72,12 @@
         @for (t of typeAnalyses; track t.id) { <option [ngValue]="t.id">{{ t.nom }} · {{ t.prix | number:'1.0-0' }} FCFA</option> }
       </select>
     </label>
-    <label class="ui-field">Catégorie <small class="muted">(remplie selon l’examen)</small>
-      <select formControlName="categorieId">
-        <option [ngValue]="0">Aucune</option>
-        @for (c of categoriesAnalyse; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
-      </select>
-    </label>
-    <label class="ui-field large">Appareil utilisé
-      <input formControlName="appareilUtilise" maxlength="120" placeholder="Ex. Automate d’hématologie"></label>
+    <div class="ui-field">Catégorie
+      <p class="categorie-auto"><mat-icon aria-hidden="true">auto_awesome</mat-icon> {{ categorieAuto || 'Choisie automatiquement selon l’examen' }}</p></div>
+    @if (selection) {
+      <label class="ui-field large">Appareil utilisé <small class="muted">(rempli par le laboratoire)</small>
+        <input formControlName="appareilUtilise" maxlength="120" placeholder="Ex. Automate d’hématologie"></label>
+    }
   </form>
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>

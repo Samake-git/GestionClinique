@@ -47,7 +47,7 @@ td.variation { color: #9a3412; font-weight: 600; }
 .cr-legende { color: var(--muted); font-size: .8rem; }
 .cr-cachet { display: block; max-width: 130px; max-height: 90px; object-fit: contain; margin: .6rem 0 0 auto; }
 @media print {
-  .cr-actions { display: none; }
+  .cr-actions, .cr-attente { display: none; }
   .cr-papier { border: 0; box-shadow: none; padding: 0; }
   .cr-table { overflow: visible; }
   .cr-table tr, .cr-examen h3, .cr-pied { break-inside: avoid; }

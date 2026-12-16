@@ -52,7 +52,8 @@ export class AjouterUtilisateurComponent implements OnInit {
       numeroOrdre: [data?.numeroOrdre ?? '', Validators.maxLength(40)],
       roleType: [data?.roleType?.id ?? 0, Validators.min(1)],
       department: [data?.departement?.id ?? 0, Validators.min(1)],
-      permissionsPersonnalisees: [data?.permissionsPersonnalisees ?? !data],
+      // Par défaut, le compte reçoit les droits de son rôle : un choix « à la main » vide ne donnait aucun droit.
+      permissionsPersonnalisees: [data?.permissionsPersonnalisees ?? false],
     });
   }
 
@@ -69,6 +70,19 @@ export class AjouterUtilisateurComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadOptions();
+    // Choix des droits à la main : on part des droits du rôle, à ajuster, plutôt que d'une liste vide.
+    const c = this.utilisateurForm.controls;
+    c.permissionsPersonnalisees.valueChanges.subscribe(perso => { if (perso) this.partirDuRole(); });
+    c.roleType.valueChanges.subscribe(() => { if (c.permissionsPersonnalisees.value) this.partirDuRole(); });
+  }
+
+  private partirDuRole(): void {
+    const role = this.roles.find(r => r.id === Number(this.utilisateurForm.controls.roleType.value));
+    if (!role || role.nom === 'ADMIN') return;
+    this.utilisateurService.getRoleDefaults(role.nom).subscribe(codes => {
+      this.selectedPermissions.clear();
+      codes.forEach(code => this.selectedPermissions.add(code));
+    });
   }
 
   loadOptions(): void {
@@ -99,6 +113,10 @@ export class AjouterUtilisateurComponent implements OnInit {
     }
 
     const {roleType, department, permissionsPersonnalisees, ...profile} = this.utilisateurForm.getRawValue();
+    if (!this.data && !this.isAdminRole && permissionsPersonnalisees && this.selectedPermissions.size === 0) {
+      this.errorMessage = 'Ce compte n’aurait aucun droit : cochez au moins une action, ou choisissez « Utiliser les droits du rôle ».';
+      return;
+    }
     const utilisateur: Utilisateur = {
       ...profile,
       id: this.data?.id,

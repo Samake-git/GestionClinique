@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, shareReplay } from 'rxjs';
@@ -283,6 +284,6 @@ export class ReeducationService {
   }
 
   private options() {
-    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
+    return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
   }
 }

@@ -1,0 +1,15 @@
+/* Dossier protégé : écran de mot de passe et médecins associés. */
+.verrou { max-width: 30rem; margin: 2rem auto; padding: 1.6rem; text-align: center; display: grid; gap: .7rem; justify-items: center; }
+.verrou .cadenas { font-size: 2.6rem; width: 2.6rem; height: 2.6rem; color: #0f766e; }
+.verrou h1 { margin: 0; font-size: 1.4rem; }
+.verrou p { margin: 0; color: #4d625e; }
+.verrou-form { display: grid; gap: .5rem; width: 100%; text-align: left; }
+.verrou-form input { min-height: 44px; padding: .5rem .7rem; border: 1px solid var(--control-line); border-radius: 8px; font: inherit; }
+.verrou .erreur { color: #9b1c2e; margin: 0; }
+.medecins-dossier { margin: 0 0 1rem; padding: .7rem .9rem; }
+.md-entete { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.md-entete > span { flex: 1 1 16rem; }
+.md-gestion { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .7rem; }
+.md-gestion select { min-height: 42px; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--control-line); }
+.md-gestion ul { flex-basis: 100%; margin: .3rem 0 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
+.md-gestion li { display: flex; align-items: center; gap: .6rem; }

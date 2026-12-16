@@ -1,3 +1,4 @@
+import { jetonWeb } from '../service/session-web';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -8,7 +9,7 @@ export class ApiAbonnement {
   private readonly http = inject(HttpClient);
 
   private entetes(): HttpHeaders {
-    const jeton = typeof localStorage === 'undefined' ? null : localStorage.getItem('jwt');
+    const jeton = jetonWeb();
     return jeton ? new HttpHeaders({Authorization: `Bearer ${jeton}`}) : new HttpHeaders();
   }
 

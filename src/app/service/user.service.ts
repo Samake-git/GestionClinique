@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -20,7 +21,7 @@ export class UserService {
 
   // Méthode pour récupérer le JWT stocké dans localStorage
   private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   // Méthode pour générer les headers avec le JWT
@@ -43,6 +44,11 @@ export class UserService {
 
   getPermissionCatalog(): Observable<Permission[]> {
     return this.http.get<Permission[]>('/api/admin/permissions', { headers: this.getAuthHeaders() });
+  }
+
+  /** Droits par défaut d'un rôle (point de départ quand on choisit les droits à la main). */
+  getRoleDefaults(role: string): Observable<Permission[]> {
+    return this.http.get<Permission[]>(`/api/admin/permissions/roles/${encodeURIComponent(role)}`, { headers: this.getAuthHeaders() });
   }
 
   updatePermissions(id: number, permissions: Permission[] | null) {

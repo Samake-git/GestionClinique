@@ -1,9 +1,11 @@
+import { HistoriqueComponent } from '../shared/historique.component';
+import { EtatTicketComponent } from './etat-ticket.component';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { finalize, map } from 'rxjs';
 import { MotifConsultation } from '../interfaces/motifconsultation.model';
 import { Ticket } from '../interfaces/ticket.model';
@@ -22,6 +24,8 @@ import { AjouterPatientComponent } from '../patient/ajouter-patient/ajouter-pati
 import { AccesPortail, AccesPortailComponent, TitulaireAcces } from '../shared/acces-portail.component';
 import { FicheIdentiteComponent } from '../shared/fiche-identite.component';
 import { resumeIdentite } from '../shared/identite';
+import { PatientService } from '../service/patient.service';
+import { CaisseCentraleService } from '../service/caisse-centrale.service';
 
 /** Les trois étapes d'une visite, dans l'ordre où le patient les passe. */
 export type EtapeVisite = 'caisse' | 'triage' | 'consultation' | 'terminee';
@@ -29,11 +33,13 @@ export type EtapeVisite = 'caisse' | 'triage' | 'consultation' | 'terminee';
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [GuideComponent, AccesPortailComponent, FicheIdentiteComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [HistoriqueComponent, EtatTicketComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
   templateUrl: './tickets.component.html',
   styleUrls: ['./tickets.component.css'],
 })
 export class TicketsComponent implements OnInit {
+  /** Ticket dont on affiche l’historique. */
+  historique: number | null = null;
   readonly auth = inject(AuthService);
   private readonly confirmations = inject(ConfirmationService);
   private readonly ticketService = inject(TicketService);
@@ -51,11 +57,18 @@ export class TicketsComponent implements OnInit {
     motifConsultationId: [0, Validators.min(1)],
   });
 
+  /** « rapide » : nouveau patient inscrit avec le motif, la description et le téléphone ; le reste se complète plus tard. */
+  mode: 'existant' | 'rapide' = 'existant';
+  nomRapide = '';
+  private readonly patients = inject(PatientService);
+  private readonly caisse = inject(CaisseCentraleService);
   motifConsultation: MotifConsultation[] = [];
   modaleOuverte = false;
   selection: Ticket | null = null;
   patient: PatientChoisi | null = null;
   enregistrement = false;
+  /** « Créer et encaisser » : la caisse s'ouvre aussitôt, patient choisi et montant prêt. */
+  encaisserApres = false;
   suppression?: number;
   erreurFormulaire = '';
   acces: AccesPortail | null = null;
@@ -81,6 +94,9 @@ export class TicketsComponent implements OnInit {
     this.selection = null;
     this.patient = null;
     this.erreurFormulaire = '';
+    this.mode = 'existant';
+    this.nomRapide = '';
+    this.encaisserApres = this.peutEncaisser;
     this.form.reset();
     this.modaleOuverte = true;
   }
@@ -135,6 +151,7 @@ export class TicketsComponent implements OnInit {
   enregistrer(): void {
     if (this.enregistrement) return;
     if (!this.auth.hasPermission(this.selection ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
+    if (!this.selection && this.mode === 'rapide') { this.enregistrerRapide(); return; }
     if (!this.selection && !this.patient) { this.erreurFormulaire = 'Choisissez le patient avant de créer le ticket.'; return; }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -160,14 +177,75 @@ export class TicketsComponent implements OnInit {
           this.modaleOuverte = false;
           this.liste.charger();
           if (modification) { this.snackBar.open('Ticket modifié.', 'Fermer', {duration: 3000}); return; }
-          // Étape suivante proposée : la caisse (le patient règle avant le triage et la consultation).
-          const peutEncaisser = this.auth.hasPermission('CAISSE.READ') && !!cree?.id;
-          this.snackBar.open('Ticket créé. Étape suivante : la caisse.', peutEncaisser ? 'Aller à la caisse' : 'OK', {duration: 8000})
-            .onAction().subscribe(() => { if (peutEncaisser) void this.router.navigate(['/caisse', cree.id]); });
+          this.apresCreation(cree, 'Ticket créé.');
         },
         error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error
           ? erreur.error : modification ? 'Impossible de modifier le ticket.' : 'Impossible de créer le ticket.',
       });
+  }
+
+  /** Patient pas encore enregistré : sa fiche minimale et le ticket sont créés ensemble, puis direction la caisse. */
+  private enregistrerRapide(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.erreurFormulaire = 'Choisissez le motif et renseignez le téléphone.';
+      return;
+    }
+    const v = this.form.getRawValue();
+    this.erreurFormulaire = '';
+    this.enregistrement = true;
+    this.ticketService.createTicketRapide({motifConsultationId: Number(v.motifConsultationId), description: v.description, tel: v.tel,
+      nomComplet: this.nomRapide.trim()}).pipe(finalize(() => this.enregistrement = false)).subscribe({
+      next: cree => {
+        this.modaleOuverte = false;
+        this.liste.charger();
+        const dossier = cree?.patientAccueil?.numeroDossier;
+        this.apresCreation(cree, `Patient inscrit${dossier ? ' (dossier ' + dossier + ')' : ''} et ticket créé.`);
+      },
+      error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error ? erreur.error : 'Impossible de créer le ticket.',
+    });
+  }
+
+  /** Triage et consultation ne concernent que les comptes qui les font (pas la caisse). */
+  get voitSoins(): boolean { return this.auth.hasPermission('TRIAGE.READ') || this.auth.hasPermission('CONSULTATIONS.READ'); }
+
+  get peutEncaisser(): boolean { return this.auth.hasPermission('CAISSE.CREATE'); }
+
+  /** Encaisser : la caisse centrale s'ouvre sur le patient, tout ce qu'il doit déjà coché. */
+  encaisser(ticket: Ticket): void {
+    const patient = ticket.patientAccueil?.id ?? ticket.patientId;
+    void this.router.navigate(['/caisse'], {queryParams: patient ? {patient} : {}});
+  }
+
+  /** Après la création : droit à la caisse si demandé, sinon un rappel avec le raccourci. */
+  private apresCreation(cree: Ticket, message: string): void {
+    const patient = cree?.patientAccueil?.id ?? cree?.patientId;
+    if (this.encaisserApres && this.peutEncaisser && patient) {
+      void this.router.navigate(['/caisse'], {queryParams: {patient}});
+      return;
+    }
+    const peutAller = this.auth.hasPermission('CAISSE.READ') && !!patient;
+    this.snackBar.open(`${message} Étape suivante : la caisse.`, peutAller ? 'Encaisser' : 'OK', {duration: 8000})
+      .onAction().subscribe(() => { if (peutAller) void this.router.navigate(['/caisse'], {queryParams: {patient}}); });
+  }
+
+  /** Fiche inscrite en vitesse : on la retrouve par son nº de dossier et on ouvre la fiche complète pour la terminer. */
+  completerFiche(ticket: Ticket): void {
+    const p = ticket.patientAccueil;
+    if (!p) return;
+    this.patients.getPatientsPage(p.numeroDossier || p.phone || p.nom, 0, 10).subscribe({
+      next: page => {
+        const patient = page.contenu?.find(x => x.id === p.id);
+        if (!patient) { this.snackBar.open('Fiche du patient introuvable.', 'Fermer', {duration: 4000}); return; }
+        // Nom provisoire de l'inscription rapide : les champs s'ouvrent vides pour saisir le vrai nom.
+        const provisoire = patient.nom === 'À COMPLÉTER' && patient.prenom === 'Patient';
+        this.dialog.open(AjouterPatientComponent, {width: '720px', maxWidth: '95vw',
+          data: provisoire ? {...patient, nom: '', prenom: ''} : patient}).afterClosed().subscribe(ok => {
+          if (ok) { this.snackBar.open('Fiche du patient complétée.', 'Fermer', {duration: 3000}); this.liste.charger(); }
+        });
+      },
+      error: () => this.snackBar.open('Impossible d’ouvrir la fiche du patient.', 'Fermer', {duration: 4000}),
+    });
   }
 
   supprimer(ticket: Ticket): void {
@@ -184,9 +262,20 @@ export class TicketsComponent implements OnInit {
     });
   }
 
-  etat(ticket: Ticket): string { return ticket.etat === 'Traiter' ? 'Traité' : ticket.etat || 'En attente'; }
 
-  ouvrirConsultation(ticket: Ticket): void { void this.router.navigate(['/consultation'], {queryParams: {ticket: ticket.id}}); }
+  /** Après une action du médecin (prise en charge, remise, clôture). */
+  recharger(): void { this.liste.charger(); }
   ouvrirTriage(ticket: Ticket): void { void this.router.navigate(['/triage', ticket.id]); }
-  imprimerRecu(ticket: Ticket): void { void this.router.navigate(['/recu', ticket.id]); }
+  /** Le reçu de caisse qui a réglé cette visite (le même que celui remis au patient), sinon l'ancien reçu du ticket. */
+  imprimerRecu(ticket: Ticket): void {
+    const patient = ticket.patientAccueil?.id;
+    if (!patient) { void this.router.navigate(['/recu', ticket.id]); return; }
+    this.caisse.situation(patient).subscribe({
+      next: s => {
+        const recu = s.recus.find(r => !r.annuleLe && r.lignes.some(l => l.source === 'VISITE' && l.sourceId === ticket.id));
+        void this.router.navigate(recu ? ['/caisse/recus', recu.id] : ['/recu', ticket.id]);
+      },
+      error: () => void this.router.navigate(['/recu', ticket.id]),
+    });
+  }
 }

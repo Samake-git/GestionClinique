@@ -34,6 +34,12 @@
                 <td><span class="table-person">{{ t.patientAccueil ? t.patientAccueil.prenom + ' ' + t.patientAccueil.nom : 'Patient à associer' }}
                     @if (t.patientAccueil) { <app-fiche-identite [patientId]="t.patientAccueil.id" [nom]="t.patientAccueil.prenom + ' ' + t.patientAccueil.nom" /> }</span>
                   @if (t.patientAccueil) { <span class="table-secondary">{{ resume(t.patientAccueil) }}</span> }
+                  @if (t.patientAccueil?.ficheACompleter) {
+                    @if (auth.hasPermission('PATIENTS.UPDATE')) {
+                      <button type="button" class="a-completer" (click)="completerFiche(t)" [attr.aria-label]="'Compléter la fiche du patient du ticket nº ' + t.id">
+                        <mat-icon aria-hidden="true">edit_note</mat-icon>Fiche à compléter</button>
+                    } @else { <span class="ui-tag warning">Fiche à compléter</span> }
+                  }
                   <span class="table-secondary">Ticket nº {{ t.id }}{{ t.dateCreation ? ' · ' + (t.dateCreation | date:'dd/MM HH:mm') : '' }}</span></td>
                 <td>{{ t.motifConsultation.nom || '—' }}<span class="table-secondary">{{ t.description }}</span></td>
                 <td>{{ t.tel }}</td>
@@ -41,23 +47,24 @@
                   @if (t.patientAccueil) {
                     <ol class="parcours" [attr.aria-label]="'Étapes de la visite du ticket nº ' + t.id">
                       <li [class.fait]="etapeFaite(t, 'caisse')" [class.suivante]="etape(t) === 'caisse'">1. Caisse{{ t.consulte && !t.estPaye ? ' (reste à payer)' : '' }}</li>
-                      <li [class.fait]="etapeFaite(t, 'triage')" [class.suivante]="etape(t) === 'triage'">2. Triage</li>
-                      <li [class.fait]="etapeFaite(t, 'consultation')" [class.suivante]="etape(t) === 'consultation'">3. Consultation</li>
+                      @if (voitSoins) {
+                        <li [class.fait]="etapeFaite(t, 'triage')" [class.suivante]="etape(t) === 'triage'">2. Triage</li>
+                        <li [class.fait]="etapeFaite(t, 'consultation')" [class.suivante]="etape(t) === 'consultation'">3. Consultation</li>
+                      } @else if (t.estPaye) { <li class="fait">Envoyé aux soins</li> }
                     </ol>
+                    @if (voitSoins) { <app-etat-ticket [ticket]="t" (change)="recharger()" /> }
                   } @else {
-                    <span class="ui-tag warning">{{ etat(t) }}</span>
+                    <app-etat-ticket [ticket]="t" (change)="recharger()" />
                   }
                 </td>
                 <td>
                   <div class="table-actions">
                     @if (auth.hasPermission('CAISSE.READ') && t.patientAccueil && !t.estPaye) {
-                      <a class="ui-button" [class.primary]="etape(t) === 'caisse'" [routerLink]="['/caisse', t.id]">1. Caisse</a>
+                      <button type="button" class="ui-button" [class.primary]="etape(t) === 'caisse'" (click)="encaisser(t)">
+                        <mat-icon aria-hidden="true">payments</mat-icon>Encaisser</button>
                     }
                     @if (t.patientAccueil && auth.hasPermission('TRIAGE.READ')) {
                       <button class="ui-button" [class.primary]="etape(t) === 'triage'" type="button" (click)="ouvrirTriage(t)">2. Triage</button>
-                    }
-                    @if (t.patientAccueil && t.etat !== 'Traiter' && auth.hasPermission('CONSULTATIONS.READ') && auth.hasPermission('CONSULTATIONS.CREATE')) {
-                      <button class="ui-button" [class.primary]="etape(t) === 'consultation'" type="button" (click)="ouvrirConsultation(t)">3. Consultation</button>
                     }
                     @if (auth.hasPermission('CAISSE.READ') && t.estPaye) {
                       <button class="ui-button ui-icone" type="button" (click)="imprimerRecu(t)" title="Imprimer le reçu"
@@ -67,6 +74,8 @@
                       <button class="ui-button ui-icone" type="button" (click)="modifier(t)" title="Modifier"
                               [attr.aria-label]="'Modifier le ticket nº ' + t.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
                     }
+                    <button class="ui-button ui-icone" type="button" (click)="historique = t.id" title="Historique : qui a fait quoi, et quand"
+                            [attr.aria-label]="'Historique du ticket nº ' + t.id"><mat-icon aria-hidden="true">history</mat-icon></button>
                     @if (auth.hasPermission('ACCUEIL.DELETE')) {
                       <button class="ui-button ui-icone danger" type="button" (click)="supprimer(t)" title="Supprimer" [disabled]="!!suppression"
                               [attr.aria-label]="'Supprimer le ticket nº ' + t.id"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
@@ -83,12 +92,26 @@
 </main>
 
 <app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le ticket nº ' + selection.id : 'Nouveau ticket'"
-  [sousTitre]="selection ? '' : 'Retrouvez le patient puis indiquez le motif de sa visite.'" icone="confirmation_number"
+  [sousTitre]="selection ? '' : mode === 'rapide' ? 'Motif, description et téléphone suffisent : le reste de la fiche se complète plus tard.' : 'Retrouvez le patient puis indiquez le motif de sa visite.'" icone="confirmation_number"
   largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-ticket" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
+    @if (!selection) {
+      <div class="mode-patient large" role="radiogroup" aria-label="Le patient">
+        <button type="button" role="radio" [attr.aria-checked]="mode === 'existant'" [class.actif]="mode === 'existant'" (click)="mode = 'existant'">
+          <mat-icon aria-hidden="true">person_search</mat-icon><span><strong>Patient déjà enregistré</strong><small>Le retrouver par nom, téléphone ou dossier</small></span></button>
+        <button type="button" role="radio" [attr.aria-checked]="mode === 'rapide'" [class.actif]="mode === 'rapide'" (click)="mode = 'rapide'">
+          <mat-icon aria-hidden="true">bolt</mat-icon><span><strong>Nouveau patient, inscription rapide</strong><small>Motif, description et téléphone, sans attendre</small></span></button>
+      </div>
+    }
+    @if (!selection && mode === 'rapide') {
+      <label class="ui-field large">Nom du patient (facultatif)
+        <input [value]="nomRapide" (input)="nomRapide = $any($event.target).value" maxlength="120" placeholder="Ex. Awa DIARRA : sinon « Patient à compléter »">
+      </label>
+    } @else {
     <app-choix-patient class="large" libelle="Rechercher le patient" [patient]="patient" [source]="sourcePatients"
                        [verrouille]="!!selection?.patientAccueil" (patientChange)="choisirPatient($event)"
                        [peutCreer]="auth.hasPermission('PATIENTS.CREATE')" (creerFiche)="creerFiche($event)" [focusAuto]="!selection" />
+    }
     <label class="ui-field large">Motif de consultation
       <select formControlName="motifConsultationId">
         <option [ngValue]="0" disabled>Choisir un motif</option>
@@ -105,8 +128,15 @@
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-ticket" [disabled]="enregistrement">
+    @if (!selection && peutEncaisser) {
+      <button class="ui-button" type="submit" form="form-ticket" [disabled]="enregistrement" (click)="encaisserApres = false">Créer seulement</button>
+      <button class="ui-button primary" type="submit" form="form-ticket" [disabled]="enregistrement" (click)="encaisserApres = true">
+        <mat-icon aria-hidden="true">payments</mat-icon>{{ enregistrement ? 'Enregistrement…' : 'Créer et encaisser' }}</button>
+    } @else {
+    <button class="ui-button primary" type="submit" form="form-ticket" [disabled]="enregistrement" (click)="encaisserApres = false">
       {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Créer le ticket' }}</button>
+    }
   </ng-container>
 </app-modale>
 <app-acces-portail [acces]="acces" [titulaire]="titulaire" (fermee)="fermerAcces()" />
+<app-historique objet="TICKET" [objetId]="historique" [titre]="'Historique du ticket nº ' + historique" (fermee)="historique = null" />

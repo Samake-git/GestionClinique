@@ -3,7 +3,7 @@
     <div>
       <p><mat-icon aria-hidden="true">calendar_today</mat-icon>{{ dateBamako }}</p>
       <h1>Tableau de bord</h1>
-      <span>Suivez l’activité de la clinique et les demandes en attente.</span>
+      <span>{{ accroche }}</span>
     </div>
     <div class="actions-entete">
       @if (auth.isUserAdmin()) { <app-guide cle="dashboard" /> }
@@ -14,6 +14,47 @@
   </header>
 
   <app-bandeau-abonnement />
+
+  @if (raccourcisVisibles.length) {
+    <nav class="raccourcis" aria-label="Actions rapides">
+      @for (r of raccourcisVisibles; track r.lien) {
+        <a class="raccourci" [routerLink]="url(r.lien)"><mat-icon aria-hidden="true">{{ r.icone }}</mat-icon>{{ r.libelle }}</a>
+      }
+    </nav>
+  }
+
+  @if (aTraiter === undefined) {
+    <p class="chart-empty a-traiter-attente" role="status">Chargement de ce qui vous attend…</p>
+  } @else if (aTraiter.length) {
+    <section class="a-traiter" aria-labelledby="titre-a-traiter">
+      <div class="panel-heading">
+        <h2 id="titre-a-traiter">À traiter</h2>
+        @if (!pointsAttention.length) { <span class="muted">Rien d’urgent pour le moment</span> }
+      </div>
+      @if (pointsAttention.length) {
+        <div class="attention" role="note">
+          <mat-icon aria-hidden="true">priority_high</mat-icon>
+          <span>{{ pointsAttention.length === 1 ? 'À voir maintenant :' : pointsAttention.length + ' points à voir maintenant :' }}</span>
+          @for (c of pointsAttention; track c.cle) {
+            <a class="attention-lien" [routerLink]="url(c.lien)">{{ c.titre }} <strong>{{ c.valeur | number }}</strong>
+              <mat-icon aria-hidden="true">chevron_right</mat-icon></a>
+          }
+        </div>
+      }
+      <div class="cartes">
+        @for (c of aTraiter; track c.cle) {
+          <a class="carte ui-panel" [routerLink]="url(c.lien)" [attr.data-ton]="c.valeur > 0 ? c.ton : 'calme'">
+            <mat-icon class="carte-icone" aria-hidden="true">{{ c.icone }}</mat-icon>
+            <span class="carte-titre">{{ c.titre }}</span>
+            @if (c.valeur > 0 && c.ton !== 'info') { <span class="carte-badge">À voir</span> }
+            <strong>{{ c.valeur | number }}</strong>
+            <small>{{ c.detail }}</small>
+            <span class="carte-ouvrir">Ouvrir <mat-icon aria-hidden="true">chevron_right</mat-icon></span>
+          </a>
+        }
+      </div>
+    </section>
+  }
 
   @if (indicateursVisibles.length) {
     <section class="metrics" aria-label="Indicateurs d’activité">
@@ -42,7 +83,9 @@
         <div class="panel-heading"><h2>Fréquentation</h2><span class="muted">Tickets créés · 14 derniers jours</span></div>
         @if (joursTickets; as jours) {
           @if (ticketsGraphique) {
-            <p-chart aria-hidden="true" type="line" height="13rem" [data]="ticketsGraphique" [options]="optionsTickets" />
+            <div class="chart-canvas" aria-hidden="true">
+              <canvas baseChart [type]="'line'" [data]="ticketsGraphique" [options]="optionsTickets"></canvas>
+            </div>
             <details>
               <summary>Voir les chiffres par date</summary>
               <ul>@for (jour of jours; track jour[0]) { <li>{{ jour[0] | date:'dd/MM/yyyy':'UTC' }} · {{ jour[1] }}</li> }</ul>
@@ -88,7 +131,9 @@
         <div class="panel-heading"><div><h2>Encaissements</h2><span class="muted">14 derniers jours · hors paiements annulés</span></div></div>
         @if (joursCaisse; as jours) {
           @if (caisseGraphique) {
-            <p-chart aria-hidden="true" type="bar" height="13rem" [data]="caisseGraphique" [options]="optionsCaisse" />
+            <div class="chart-canvas" aria-hidden="true">
+              <canvas baseChart [type]="'bar'" [data]="caisseGraphique" [options]="optionsCaisse"></canvas>
+            </div>
             <details>
               <summary>Voir les montants par jour</summary>
               <ul>@for (jour of jours; track jour.date) { <li>{{ jour.date | date:'dd/MM/yyyy':'UTC' }} · {{ jour.montant | number }} FCFA</li> }</ul>
@@ -109,7 +154,11 @@
         <div class="panel-heading"><h2>État des tickets</h2></div>
         @if (totauxEtats; as totaux) {
           <div class="status-chart" [class.has-chart]="!!etatsGraphique">
-            @if (etatsGraphique) { <p-chart aria-hidden="true" type="doughnut" height="9rem" [data]="etatsGraphique" [options]="optionsEtats" /> }
+            @if (etatsGraphique) {
+              <div class="chart-canvas chart-canvas--compact" aria-hidden="true">
+                <canvas baseChart [type]="'doughnut'" [data]="etatsGraphique" [options]="optionsEtats"></canvas>
+              </div>
+            }
             <ul class="status-values">
               @for (etat of etatsTickets; track etat.label; let i = $index) {
                 <li><i aria-hidden="true" [style.background]="etat.couleur"></i><span>{{ etat.label }}</span><strong>{{ totaux[i] | number }}</strong></li>
@@ -129,26 +178,14 @@
           <app-table-pages #pagination [items]="liste" label="Tickets" emptyLabel="Aucun ticket enregistré.">
             <table>
               <thead><tr><th scope="col">Ticket</th><th scope="col">Téléphone</th><th scope="col">État</th>
-                @if (auth.hasPermission('ACCUEIL.UPDATE')) { <th scope="col">Actions</th> }
+<th scope="col">Prise en charge</th>
               </tr></thead>
               <tbody>
                 @for (ticket of pagination.rows; track ticket.id) {
                   <tr>
                     <td><span class="table-person">{{ ticket.description }}</span><span class="table-secondary">Ticket nº {{ ticket.id }}</span></td>
                     <td>{{ ticket.tel || '—' }}</td>
-                    <td><span class="ui-tag" [class.warning]="ticket.etat === 'En attente'" [class.neutral]="ticket.etat === 'En cours'">
-                      {{ ticket.etat === 'Traiter' ? 'Traité' : ticket.etat || 'À renseigner' }}
-                    </span></td>
-                    @if (auth.hasPermission('ACCUEIL.UPDATE')) {
-                      <td><div class="table-actions">
-                        @if (!ticket.patientAccueil || ticket.etat !== 'Traiter') {
-                          <button class="ui-button" type="button" (click)="modifierTicket(ticket)">Prendre en charge</button>
-                        }
-                        @if (!ticket.patientAccueil) {
-                          <button class="ui-button" type="button" (click)="modifierTicket(ticket, true)">Traiter</button>
-                        }
-                      </div></td>
-                    }
+                    <td><app-etat-ticket [ticket]="ticket" (change)="ticketChange()" /></td>
                   </tr>
                 }
               </tbody>

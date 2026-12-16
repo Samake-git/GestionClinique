@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
@@ -16,7 +17,7 @@ export class ResultatExamenService {
 
   // Méthode pour récupérer le JWT stocké dans localStorage
   private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   // Méthode pour générer les headers avec le JWT
