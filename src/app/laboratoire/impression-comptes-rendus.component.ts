@@ -15,9 +15,10 @@ type Filtre = 'aImprimer' | 'tous';
  * Impression des résultats en lot : les comptes rendus validés d’une journée, une feuille par patient,
  * imprimés en une fois. Les demandes non réglées ou partielles sont signalées et ne sont pas cochées d’office.
  */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, MatIconModule, GuideComponent, CompteRenduPapierComponent],
+  imports: [CalendrierComponent, DatePipe, FormsModule, RouterLink, MatIconModule, GuideComponent, CompteRenduPapierComponent],
   templateUrl: './impression-comptes-rendus.component.html',
   styleUrl: './impression-comptes-rendus.component.css',
 })

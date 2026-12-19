@@ -347,7 +347,7 @@
       </div>
     </fieldset>
     <div class="ui-grille">
-      <label class="ui-field">À partir du <input type="date" name="aPartirDu" [(ngModel)]="serie.aPartirDu" [min]="jour" required></label>
+      <label class="ui-field">À partir du <app-calendrier mode="champ" name="aPartirDu" [(ngModel)]="serie.aPartirDu" [min]="jour" required></app-calendrier></label>
       <label class="ui-field">Heure <input type="time" name="heure" [(ngModel)]="serie.heure" step="900" required></label>
       <label class="ui-field"><span>Nombre de séances <small class="facultatif">· toutes si vide</small></span>
         <input type="number" name="nombre" [(ngModel)]="serie.nombre" min="1" [max]="dossier?.compteurs?.aPlanifier ?? 1"></label>
@@ -378,7 +378,7 @@
   icone="event" largeur="30rem" [occupee]="occupe" (fermee)="fermer()">
   <form id="form-seance" class="formulaire" (ngSubmit)="modale === 'deplacer' ? enregistrerDeplacement() : enregistrerSeance()">
     <div class="ui-grille">
-      <label class="ui-field">Date <input type="date" name="date" [(ngModel)]="seance.date" required></label>
+      <label class="ui-field">Date <app-calendrier mode="champ" name="date" [(ngModel)]="seance.date" required></app-calendrier></label>
       <label class="ui-field">Heure <input type="time" name="heure" [(ngModel)]="seance.heure" step="900" required></label>
       <label class="ui-field"><span>Durée (min) <small class="facultatif">· {{ dossier?.dureeSeanceMinutes }} par défaut</small></span>
         <input type="number" name="duree" [(ngModel)]="seance.dureeMinutes" min="10" max="240" step="5"></label>
@@ -504,7 +504,7 @@
           @for (h of horizons; track h[0]) { <option [ngValue]="h[0]">{{ h[1] }}</option> }
         </select></label>
       <label class="ui-field"><span>Échéance <small class="facultatif">· facultatif</small></span>
-        <input type="date" name="echeance" [(ngModel)]="objectif.echeance" [min]="jour"></label>
+        <app-calendrier mode="champ" name="echeance" [(ngModel)]="objectif.echeance" [min]="jour"></app-calendrier></label>
     </div>
     @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   </form>

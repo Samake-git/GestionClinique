@@ -19,9 +19,10 @@ import { GuideComponent } from '../shared/guide.component';
 type Onglet = 'creances' | 'bordereaux' | 'organismes' | 'assures';
 type Modale = 'organisme' | 'convention' | 'couverture' | 'bordereau' | 'rejet' | 'encaissement' | null;
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
   templateUrl: './assurances.component.html',
   styleUrl: './assurances.component.css',
 })

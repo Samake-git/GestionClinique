@@ -47,7 +47,7 @@
 <app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le créneau' : 'Nouveau créneau'" icone="calendar_month"
   largeur="34rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-creneau" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
-    <label class="ui-field large">Jour <input type="date" formControlName="jour"></label>
+    <label class="ui-field large">Jour <app-calendrier mode="champ" formControlName="jour"></app-calendrier></label>
     <label class="ui-field">Début <input type="time" formControlName="heureDebut"></label>
     <label class="ui-field">Fin <input type="time" formControlName="heureFin"></label>
   </form>

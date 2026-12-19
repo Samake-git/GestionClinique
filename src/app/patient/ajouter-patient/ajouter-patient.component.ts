@@ -1,15 +1,14 @@
 import { Component, Inject } from '@angular/core';
 import { FormGroup, FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
-import { MatDialogRef, MAT_DIALOG_DATA, MatDialogActions, MatDialogContent } from '@angular/material/dialog';
+import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { PatientService } from '../../service/patient.service';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatNativeDateModule, MatOption } from '@angular/material/core';
+import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelect } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { AuthService } from '../../service/auth.service';
 import { Patient } from '../../interfaces/patient.model';
@@ -26,10 +25,11 @@ function dateNonFuture(controle: AbstractControl): ValidationErrors | null {
   return isNaN(date.getTime()) || date > new Date() || date < limite ? {dateNaissance: true} : null;
 }
 
+import { CalendrierComponent } from '../../shared/calendrier.component';
 @Component({
   selector: 'app-ajouter-patient',
   standalone: true,
-  imports: [CommonModule,
+  imports: [CalendrierComponent, CommonModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -37,10 +37,6 @@ function dateNonFuture(controle: AbstractControl): ValidationErrors | null {
     MatTableModule,
     MatDatepickerModule,
     MatNativeDateModule,
-    MatSelect,
-    MatDialogActions,
-    MatDialogContent,
-    MatOption,
     ReactiveFormsModule,],
   templateUrl: './ajouter-patient.component.html',
   styleUrl: './ajouter-patient.component.css'
@@ -86,8 +82,17 @@ export class AjouterPatientComponent {
         age: estimee ? (patient.ageActuel ?? patient.age ?? null) : null,
       });
     }
+    // Groupe sanguin et poids relèvent du dossier médical : en modification, seuls les soignants (ou la direction) les changent.
+    if (this.isEditMode && this.donneesCliniquesVerrouillees) {
+      this.patientForm.get('groupeSanguin')?.disable();
+      this.patientForm.get('poids')?.disable();
+    }
     this.appliquerModeNaissance();
     this.patientForm.get('dateNaissanceEstimee')?.valueChanges.subscribe(() => this.appliquerModeNaissance());
+  }
+
+  get donneesCliniquesVerrouillees(): boolean {
+    return this.isEditMode && !this.auth.isUserAdmin() && !this.auth.hasPermission('DOSSIER.UPDATE');
   }
 
   get dateEstimee(): boolean {

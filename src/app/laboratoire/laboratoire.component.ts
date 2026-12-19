@@ -17,6 +17,17 @@ import { AppareilDisponible, etatsControle, QualiteLaboService } from '../servic
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { GuideComponent } from '../shared/guide.component';
 
+type EtapeSuivi = 'regle' | 'prelever' | 'reception' | 'saisie' | 'validation' | 'remise';
+/** Ordre du laboratoire : règlement, prélèvement, réception, saisie, validation, remise du compte rendu. */
+const ETAPES_SUIVI: {cle: EtapeSuivi; libelle: string; court: string; consigne: string}[] = [
+  {cle: 'regle', libelle: 'Règlement à la caisse', court: 'À régler', consigne: 'Hors urgence, l’analyse se règle avant le prélèvement.'},
+  {cle: 'prelever', libelle: 'Prélèvement', court: 'À prélever', consigne: 'Prélevez le patient, vérifiez la nature de l’échantillon, puis passez à la suite.'},
+  {cle: 'reception', libelle: 'Réception de l’échantillon', court: 'À réceptionner', consigne: 'Contrôlez le tube (identité, volume, aspect) : acceptez-le ou refusez-le.'},
+  {cle: 'saisie', libelle: 'Saisie des résultats', court: 'À saisir', consigne: 'Passez l’échantillon sur l’appareil et saisissez les résultats.'},
+  {cle: 'validation', libelle: 'Validation biologique', court: 'À valider', consigne: 'Le biologiste relit les résultats et publie le compte rendu.'},
+  {cle: 'remise', libelle: 'Compte rendu', court: 'Publié', consigne: 'Résultat validé : imprimez le compte rendu pour le patient ou le médecin.'},
+];
+
 @Component({
   standalone: true,
   imports: [GuideComponent, CommonModule, FormsModule, RouterLink, MatIconModule, ServerPagesComponent, ModaleComponent, CatalogueReferenceComponent,
@@ -105,6 +116,87 @@ export class LaboratoireComponent implements OnInit {
   serieChoix = new Set<number>();
   serieErreurs: string[] = [];
   serieRelu = false;
+  /** Filtre instantané sur la page affichée (patient, examen, médecin, nº). */
+  filtreTexte = '';
+
+  /** Les urgences d'abord, puis l'ordre du serveur (le plus récent d'abord) ; filtrées par la saisie. */
+  get demandesAffichees(): DemandeAnalyse[] {
+    const t = this.filtreTexte.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const liste = t ? this.demandes.filter(d => `${d.patient} ${d.examen} ${d.prescripteur ?? ''} ${d.id} ${d.bilan ?? ''} ${d.codeEchantillon ?? ''}`
+      .toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(t)) : this.demandes;
+    const poids = (d: DemandeAnalyse) => (d.etape === 'VALIDEE' || d.etape === 'ANNULEE' ? 4 : 0) + (d.priorite === 'URGENT' ? 0 : 2) - (d.enRetard ? 1 : 0);
+    return [...liste].sort((a, b) => poids(a) - poids(b));
+  }
+
+  /** Les six étapes d'une analyse, dans l'ordre du laboratoire. */
+  suivi(f: DemandeAnalyse): {cle: EtapeSuivi; libelle: string; etat: 'fait' | 'actuelle' | 'avenir' | 'annulee'; quand?: string | null; note?: string}[] {
+    const rang = this.rangEtape(f);
+    const quand: Partial<Record<EtapeSuivi, string | null | undefined>> = {
+      prelever: f.preleveLe, reception: f.recuLe, saisie: f.saisiLe, validation: f.etape === 'VALIDEE' ? f.termineLe : null,
+    };
+    return ETAPES_SUIVI.map((e, i) => ({
+      cle: e.cle, libelle: e.libelle, quand: quand[e.cle] ?? null,
+      note: e.cle === 'regle' && f.regle === false && f.priorite === 'URGENT' ? 'urgence, à régulariser' : undefined,
+      etat: f.etape === 'ANNULEE' ? (i + 1 < rang ? 'fait' : 'annulee') : i + 1 < rang ? 'fait' : i + 1 === rang ? 'actuelle' : 'avenir',
+    }));
+  }
+
+  /** Rang (1 à 6) de l'étape en cours ; 7 quand tout est terminé. */
+  rangEtape(f: DemandeAnalyse): number {
+    switch (f.etape) {
+      case 'DEMANDEE': return f.regle === false && f.priorite !== 'URGENT' ? 1 : 2;
+      case 'PRELEVEE': return f.codeEchantillon && !f.recuLe ? 3 : 4;
+      case 'A_VALIDER': return 5;
+      case 'VALIDEE': return 6;
+      default: return f.preleveLe ? (f.recuLe ? (f.saisiLe ? 5 : 4) : 3) : 2;
+    }
+  }
+
+  etapeActuelle(f: DemandeAnalyse): {cle: EtapeSuivi; libelle: string; consigne: string; rang: number} | null {
+    if (f.etape === 'ANNULEE') return null;
+    const rang = this.rangEtape(f);
+    const e = ETAPES_SUIVI[rang - 1];
+    return e ? {...e, rang} : null;
+  }
+
+  etatCourt(d: DemandeAnalyse): {cle: string; libelle: string} {
+    if (d.etape === 'ANNULEE') return {cle: 'annulee', libelle: 'Annulée'};
+    const e = ETAPES_SUIVI[this.rangEtape(d) - 1];
+    return {cle: e.cle, libelle: e.court};
+  }
+
+  /** Rang de la demande ouverte dans la liste affichée. */
+  positionFiche(f: DemandeAnalyse): {rang: number; total: number} | null {
+    const liste = this.demandesAffichees;
+    const i = liste.findIndex(d => d.id === f.id);
+    return i < 0 ? null : {rang: i + 1, total: liste.length};
+  }
+
+  /** Demande précédente dans la liste affichée (toutes, pour pouvoir revenir en arrière). */
+  demandePrecedente(f: DemandeAnalyse): DemandeAnalyse | null {
+    const liste = this.demandesAffichees;
+    const i = liste.findIndex(d => d.id === f.id);
+    return i > 0 ? liste[i - 1] : null;
+  }
+
+  /** Ferme le suivi ; la liste derrière est rafraîchie. */
+  fermerFiche(): void {
+    if (this.envoi) return;
+    this.selection = undefined;
+    this.confirmation = '';
+    this.etiquettesAImprimer = [];
+    if (this.route.snapshot.queryParamMap.get('demande'))
+      void this.router.navigate([], {relativeTo: this.route, queryParams: {demande: null}, queryParamsHandling: 'merge', replaceUrl: true});
+  }
+
+  /** Prochaine demande à traiter dans la liste (même ordre que l'affichage), pour enchaîner sans chercher. */
+  demandeSuivante(f: DemandeAnalyse): DemandeAnalyse | null {
+    // D'abord la prochaine analyse encore à faire après celle-ci, sinon la première restée à faire.
+    const liste = this.demandesAffichees;
+    const i = liste.findIndex(d => d.id === f.id);
+    const aFaire = (d: DemandeAnalyse) => d.id !== f.id && d.etape !== 'VALIDEE' && d.etape !== 'ANNULEE';
+    return liste.slice(i + 1).find(aFaire) ?? liste.find(aFaire) ?? null;
+  }
 
   ngOnInit(): void {
     this.labo.dictionnaire().subscribe({next: dictionnaire => this.dictionnaire = dictionnaire, error: () => this.dictionnaire = null});
@@ -133,6 +225,7 @@ export class LaboratoireComponent implements OnInit {
         const file = parametres.get('file');
         const suivant: EtapeAnalyse | '' = etape && etape in this.etapes ? etape as EtapeAnalyse : '';
         const fileSuivante: FileLabo | '' = file === 'reception' || file === 'saisie' ? file : '';
+        if (parametres.get('urgentes') && premiereLecture) { this.urgentes = true; premiereLecture = false; this.etape = ''; this.file = ''; this.charger(0); return; }
         if (premiereLecture || suivant !== this.etape || fileSuivante !== this.file) {
           premiereLecture = false;
           this.etape = suivant;
@@ -165,6 +258,15 @@ export class LaboratoireComponent implements OnInit {
   get etapeParcours(): string {
     if (this.file) return this.file;
     return this.etape === 'DEMANDEE' ? 'prelever' : this.etape === 'A_VALIDER' ? 'valider' : '';
+  }
+
+  /** Médecin qui demande sans travailler à la paillasse : il ne voit le résultat qu'une fois validé et payé. */
+  get prescripteurSeul(): boolean {
+    return !this.auth.isUserAdmin() && !this.auth.hasPermission('LABORATOIRE.UPDATE') && !this.auth.hasPermission('LABORATOIRE.VALIDER');
+  }
+
+  get peutPublier(): boolean {
+    return this.auth.getUserRole()?.nom === 'LABORANTIN' && this.auth.hasPermission('LABORATOIRE.VALIDER');
   }
 
   private ouvrirOutil(outil: string | null): void {
@@ -217,10 +319,20 @@ export class LaboratoireComponent implements OnInit {
       switchMap(ids => this.labo.prelevementGroupe(ids.length ? ids : [fiche.id]).pipe(map(etiquettes => ({ids, etiquettes})))),
       finalize(() => this.envoi = false),
     ).subscribe({
-      next: ({ids}) => this.router.navigate(['/laboratoire/etiquettes'], {queryParams: {ids: ids.join(',')}}),
+      next: ({ids}) => {
+        const tous = ids.length ? ids : [fiche.id];
+        this.etiquettesAImprimer = tous;
+        this.confirmation = `${tous.length} examen(s) prélevé(s). Étape suivante : réception de l’échantillon.`;
+        this.labo.fiche(fiche.id).subscribe({next: f => this.choisir(f)});
+        this.charger();
+        this.chargerDelais();
+      },
       error: erreur => this.erreur = erreur.error?.detail || 'Impossible d’enregistrer le prélèvement.',
     });
   }
+
+  /** Étiquettes du dernier prélèvement groupé, à imprimer sans quitter le suivi. */
+  etiquettesAImprimer: number[] = [];
 
   imprimerEtiquette(fiche: DemandeAnalyse): void {
     this.router.navigate(['/laboratoire/etiquettes'], {queryParams: {ids: fiche.id}});
@@ -266,6 +378,7 @@ export class LaboratoireComponent implements OnInit {
   }
 
   choisir(demande: DemandeAnalyse): void {
+    if (this.selection?.id !== demande.id) this.etiquettesAImprimer = [];
     this.selection = demande;
     this.action = null;
     this.texte = '';
@@ -274,7 +387,7 @@ export class LaboratoireComponent implements OnInit {
     this.relu = false;
     this.valeurLibre = '';
     this.codeEchantillon = '';
-    this.natureEchantillon = '';
+    this.natureEchantillon = demande.etape === 'DEMANDEE' ? demande.echantillonAttendu ?? '' : '';
     this.reinitialiserClassement();
   }
 
@@ -297,6 +410,7 @@ export class LaboratoireComponent implements OnInit {
   }
 
   ouvrirFiche(demande: DemandeAnalyse): void {
+    if (this.selection?.id !== demande.id) { this.confirmation = ''; this.erreur = ''; }
     this.choisir(demande);
     afterNextRender(() => this.ficheElement()?.nativeElement.focus(), {injector: this.injector});
   }
@@ -322,7 +436,17 @@ export class LaboratoireComponent implements OnInit {
       ? this.labo.recevoirTube(fiche.codeEchantillon, this.action !== 'refuser', this.texte)
         .pipe(map(demandes => demandes.find(d => d.id === fiche.id) ?? demandes[0]))
       : this.labo.enregistrer(fiche.id, action, options[action]);
-    this.enregistrer(requete, securiserPublication ? 'Compte rendu publié.' : 'Demande mise à jour.');
+    const refus = action === 'reception' && this.action === 'refuser';
+    const messages: Record<ActionLabo, string> = {
+      prelever: 'Prélèvement enregistré. Étape suivante : réception de l’échantillon.',
+      reception: refus ? 'Échantillon refusé : un nouveau prélèvement est à faire.' : 'Échantillon accepté. Étape suivante : saisie des résultats.',
+      saisir: 'Résultats transmis. Étape suivante : validation biologique.',
+      annuler: 'Demande annulée.',
+      retour: 'Résultats renvoyés pour correction.',
+      valider: 'Compte rendu publié. Il ne reste qu’à l’imprimer.',
+      rectifier: 'Rectificatif publié.',
+    };
+    this.enregistrer(requete, messages[action]);
   }
 
   ouvrirSaisie(fiche: DemandeAnalyse, action: 'saisir' | 'rectifier' = 'saisir'): void {
@@ -482,6 +606,7 @@ export class LaboratoireComponent implements OnInit {
 
   /** Demandes à valider dont toutes les mesures sont dans la référence : le biologiste peut les publier en une fois. */
   ouvrirSerie(): void {
+    if (!this.peutPublier) return;
     this.serieOuverte = true;
     this.serieChargement = true;
     this.serieErreurs = [];
@@ -512,7 +637,7 @@ export class LaboratoireComponent implements OnInit {
 
   validerSerie(): void {
     const choisies = this.serie.filter(fiche => this.serieChoix.has(fiche.id));
-    if (!choisies.length || !this.serieRelu || this.serieEnvoi) return;
+    if (!this.peutPublier || !choisies.length || !this.serieRelu || this.serieEnvoi) return;
     this.serieEnvoi = true;
     this.serieErreurs = [];
     from(choisies).pipe(

@@ -29,6 +29,7 @@
                   <a *ngIf="peutVoirDossier; else nomSimple" class="table-person" [routerLink]="['/dossier', patient.id]">{{ patient.prenom }} {{ patient.nom }}</a>
                   <ng-template #nomSimple><span class="table-person">{{ patient.prenom }} {{ patient.nom }}</span></ng-template>
                   <span class="numero">{{ patient.numeroDossier || 'Fiche nº ' + patient.id }}</span>
+                  @if (!patient.sexe || !libelleAge(patient) || libelleAge(patient) === '—') { <span class="ui-tag warning">Fiche à compléter</span> }
                   <app-fiche-identite [patientId]="patient.id" [nom]="patient.prenom + ' ' + patient.nom" />
                 </span>
               </div>
@@ -61,6 +62,10 @@
                         [disabled]="!!reinitialisation" title="Accès au portail : nouveau mot de passe provisoire" aria-label="Donner un nouvel accès au portail">
                     <mat-icon aria-hidden="true">key</mat-icon>
                 </button>
+                <button class="ui-button ui-icone" type="button" (click)="historique = patient" title="Historique : qui a fait quoi, et quand"
+                        [attr.aria-label]="'Historique de ' + patient.prenom + ' ' + patient.nom">
+                    <mat-icon aria-hidden="true">history</mat-icon>
+                </button>
                 <button *ngIf="auth.hasPermission('PATIENTS.DELETE')" class="ui-button ui-icone danger" type="button" (click)="deletePatient(patient.id)" aria-label="Supprimer le patient">
                     <mat-icon aria-hidden="true">delete</mat-icon>
                 </button>
@@ -75,3 +80,5 @@
   </section>
 </main>
 <app-acces-portail [acces]="acces" [titulaire]="titulaire" (fermee)="fermerAcces()" />
+<app-historique objet="PATIENT" [objetId]="historique?.id ?? null" [titre]="'Historique · ' + (historique?.prenom ?? '') + ' ' + (historique?.nom ?? '')"
+                (fermee)="historique = null" />

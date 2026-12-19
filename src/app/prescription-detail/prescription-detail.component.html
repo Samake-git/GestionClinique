@@ -86,7 +86,7 @@
     <label class="ui-field">Quantité à acheter <input formControlName="quantite" maxlength="60" placeholder="Calculée automatiquement"></label>
     <label class="ui-field">Renouvellements <input formControlName="renouvellements" type="number" min="0" max="12"></label>
     <label class="ui-field case"><span><input type="checkbox" formControlName="nonSubstituable"> Non substituable</span></label>
-    <label class="ui-field">Première prise, date <input formControlName="datePremierDose" type="date"></label>
+    <label class="ui-field">Première prise, date <app-calendrier mode="champ" formControlName="datePremierDose"></app-calendrier></label>
     <label class="ui-field">Première prise, heure <input formControlName="heurePremierDose" type="time"></label>
     <label class="ui-field large">Instructions
       <input formControlName="instructions" list="pd-consignes" maxlength="500" placeholder="apres repas → Après le repas" (blur)="enLettres()"></label>

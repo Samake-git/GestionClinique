@@ -1,12 +1,14 @@
+import { EtatTicketComponent } from '../tickets/etat-ticket.component';
+import { jetonWeb } from '../service/session-web';
 import { BandeauAbonnementComponent } from '../abonnement/bandeau-abonnement.component';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink, UrlTree } from '@angular/router';
 import { ChartData, ChartOptions } from 'chart.js';
-import { ChartModule } from 'primeng/chart';
+import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { forkJoin, Observable } from 'rxjs';
 import { Permission } from '../interfaces/permission.model';
 import { Ticket } from '../interfaces/ticket.model';
@@ -16,8 +18,12 @@ import { EtapeAnalyse } from '../service/laboratoire.service';
 import { TicketService } from '../service/ticket.service';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
+import { TableauLaboComponent } from '../laboratoire/tableau-labo.component';
 
 interface Jour { date: string; montant: number; }
+/** Carte « À traiter » calculée par le serveur selon les droits de la personne connectée. */
+interface Carte { cle: string; titre: string; valeur: number; detail: string; lien: string; icone: string; ton: 'info' | 'attention' | 'urgent'; }
+interface Raccourci { libelle: string; lien: string; icone: string; permission: Permission; }
 interface Indicateur {
   titre: string;
   route: string;
@@ -30,7 +36,8 @@ interface Indicateur {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [GuideComponent, CommonModule, ChartModule, MatIconModule, RouterLink, TablePagesComponent, BandeauAbonnementComponent],
+  imports: [TableauLaboComponent, EtatTicketComponent, GuideComponent, CommonModule, BaseChartDirective, MatIconModule, RouterLink, TablePagesComponent, BandeauAbonnementComponent],
+  providers: [provideCharts(withDefaultRegisterables())],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -49,6 +56,30 @@ export class DashboardComponent implements OnInit {
     {titre: 'Analyses', route: '/laboratoire', icone: 'biotech', permission: 'LABORATOIRE.READ'},
     {titre: 'Total des encaissements', route: '/caisse', icone: 'payments', permission: 'CAISSE.READ', unite: 'FCFA'},
   ];
+  private readonly router = inject(Router);
+  /** Ce que chaque rôle fait le plus souvent : seuls les raccourcis permis s'affichent. */
+  readonly raccourcis: Raccourci[] = [
+    {libelle: 'Nouveau ticket', lien: '/tickets', icone: 'confirmation_number', permission: 'ACCUEIL.CREATE'},
+    {libelle: 'Nouveau patient', lien: '/patient', icone: 'person_add', permission: 'PATIENTS.CREATE'},
+    {libelle: 'Encaisser', lien: '/caisse', icone: 'point_of_sale', permission: 'CAISSE.CREATE'},
+    {libelle: 'Mes consultations', lien: '/consultation', icone: 'medical_services', permission: 'CONSULTATIONS.READ'},
+    {libelle: 'Prélèvements', lien: '/laboratoire?etape=DEMANDEE', icone: 'colorize', permission: 'LABORATOIRE.UPDATE'},
+    {libelle: 'Saisie des résultats', lien: '/laboratoire?file=saisie', icone: 'edit_note', permission: 'LABORATOIRE.UPDATE'},
+    {libelle: 'Validation biologique', lien: '/laboratoire?etape=A_VALIDER', icone: 'fact_check', permission: 'LABORATOIRE.VALIDER'},
+    {libelle: 'Délivrer une ordonnance', lien: '/pharmacie', icone: 'medication', permission: 'PHARMACIE.CREATE'},
+    {libelle: 'Soins du service', lien: '/soins', icone: 'vaccines', permission: 'SOINS.CREATE'},
+    {libelle: 'Suivi prénatal', lien: '/maternite', icone: 'pregnant_woman', permission: 'MATERNITE.CREATE'},
+    {libelle: 'Hospitalisation', lien: '/hospitalisation', icone: 'hotel', permission: 'HOSPITALISATION.READ'},
+    {libelle: 'Rééducation', lien: '/reeducation', icone: 'accessibility_new', permission: 'REEDUCATION.READ'},
+    {libelle: 'Saisir une dépense', lien: '/depenses?action=nouvelle', icone: 'receipt_long', permission: 'DEPENSES.CREATE'},
+  ];
+  aTraiter?: Carte[];
+  /** Personnel de paillasse (hors direction et médecins) : tableau de bord dédié au laboratoire. */
+  get paillasse(): boolean {
+    const role = this.auth.getUserRole()?.nom;
+    return !this.auth.isUserAdmin() && role !== 'MEDECIN'
+      && (this.auth.hasPermission('LABORATOIRE.UPDATE') || this.auth.hasPermission('LABORATOIRE.VALIDER'));
+  }
   readonly etapesLabo: {etape: EtapeAnalyse; libelle: string; couleur: string}[] = [
     {etape: 'DEMANDEE', libelle: 'À prélever', couleur: '#328e82'},
     {etape: 'PRELEVEE', libelle: 'Prélevées', couleur: '#3b6f91'},
@@ -58,7 +89,7 @@ export class DashboardComponent implements OnInit {
   ];
   readonly etatsTickets = [
     {label: 'En attente', couleur: '#b67522'},
-    {label: 'En cours', couleur: '#3f748d'},
+    {label: 'Pris en charge / en consultation', couleur: '#3f748d'},
     {label: 'Traités', couleur: '#0d806b'},
   ];
   private readonly sansLegende = {legend: {display: false}};
@@ -82,6 +113,9 @@ export class DashboardComponent implements OnInit {
   readonly erreurs = new Set<string>();
 
   ngOnInit(): void {
+    this.http.get<Carte[]>('/api/tableau-de-bord/a-traiter', this.optionsApi()).subscribe({
+      next: cartes => this.aTraiter = [...cartes].sort((a, b) => this.poids(b) - this.poids(a)), error: () => { this.aTraiter = []; this.erreurs.add('à traiter'); },
+    });
     const lectures: Record<string, () => Observable<number>> = {
       'PATIENTS.READ': () => this.ticketsApi.getTotalPatients(),
       'ACCUEIL.READ': () => this.ticketsApi.getTotalTickets(),
@@ -134,6 +168,29 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  get raccourcisVisibles(): Raccourci[] {
+    const vus = new Set<string>();
+    return this.raccourcis.filter(r => this.auth.hasPermission(r.permission) && !vus.has(r.lien) && vus.add(r.lien)).slice(0, 6);
+  }
+
+  /** Salutation selon le rôle : la page parle à la personne, pas à « la clinique ». */
+  get accroche(): string {
+    if (this.auth.isUserAdmin()) return 'Vue d’ensemble de la structure et de ce qui attend une décision.';
+    if (this.auth.isUserMedecin()) return 'Vos patients, vos demandes au laboratoire et vos consultations.';
+    if (this.auth.hasPermission('CAISSE.CREATE')) return 'Les patients qui attendent à la caisse et les encaissements du jour.';
+    if (this.auth.hasPermission('LABORATOIRE.UPDATE')) return 'Les prélèvements, analyses et validations qui vous attendent.';
+    if (this.auth.hasPermission('ACCUEIL.CREATE')) return 'L’accueil des patients et les tickets du jour.';
+    return 'Ce qui vous concerne aujourd’hui.';
+  }
+
+  /** Chaque point signalé est nommé et cliquable : on n'a jamais à chercher ce que « 1 point » veut dire. */
+  get pointsAttention(): Carte[] { return (this.aTraiter ?? []).filter(c => c.ton !== 'info' && c.valeur > 0); }
+
+  /** Ce qui attend une action d'abord, les compteurs à zéro ensuite. */
+  private poids(c: Carte): number { return c.valeur === 0 ? 0 : c.ton === 'urgent' ? 3 : c.ton === 'attention' ? 2 : 1; }
+
+  url(lien: string): UrlTree { return this.router.parseUrl(lien); }
+
   get indicateursVisibles(): Indicateur[] {
     return this.indicateurs.filter(indicateur => this.auth.hasPermission(indicateur.permission));
   }
@@ -143,7 +200,7 @@ export class DashboardComponent implements OnInit {
   }
 
   private optionsApi() {
-    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
+    return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
   }
 
   private chargerTickets(): void {
@@ -170,16 +227,10 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  modifierTicket(ticket: Ticket, traiter = false): void {
-    if (!this.auth.hasPermission('ACCUEIL.UPDATE')) return;
-    const requete = traiter ? this.ticketsApi.traiter(ticket.id) : this.ticketsApi.prendreEnCharge(ticket.id);
-    requete.subscribe({
-      next: () => {
-        this.chargerTickets();
-        this.chargerEtats();
-        this.snackBar.open(traiter ? 'Ticket traité.' : 'Ticket pris en charge.', 'Fermer', {duration: 3000});
-      },
-      error: () => this.snackBar.open('Impossible de mettre à jour le ticket.', 'Fermer', {duration: 4000}),
-    });
+  /** Après une prise en charge, une remise ou une clôture : la liste et les compteurs se mettent à jour. */
+  ticketChange(): void {
+    this.chargerTickets();
+    this.chargerEtats();
   }
+
 }

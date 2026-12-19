@@ -6,10 +6,11 @@ import { FicheGrossesse, libellesRisques, MaterniteService, Risque, sa } from '.
 import { ChoixGroupesComponent } from './choix-groupes.component';
 
 /** Champs d'une grossesse (dates, antécédents, IIG, VAT, risques), partagés par l'ouverture et la modification. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-formulaire-grossesse',
   standalone: true,
-  imports: [FormsModule, DatePipe, ChoixGroupesComponent],
+  imports: [CalendrierComponent, FormsModule, DatePipe, ChoixGroupesComponent],
   template: `
     @let f = fiche();
     <fieldset class="dates">
@@ -21,10 +22,10 @@ import { ChoixGroupesComponent } from './choix-groupes.component';
       <div class="ui-grille">
         @if (datation === 'ddr') {
           <label class="ui-field">Date des dernières règles
-            <input type="date" name="ddr" [(ngModel)]="f.ddr" [max]="aujourdhui" required></label>
+            <app-calendrier mode="champ" name="ddr" [(ngModel)]="f.ddr" [max]="aujourdhui" required></app-calendrier></label>
         } @else {
           <label class="ui-field">Terme prévu (échographie)
-            <input type="date" name="termePrevu" [(ngModel)]="f.termePrevu" required></label>
+            <app-calendrier mode="champ" name="termePrevu" [(ngModel)]="f.termePrevu" required></app-calendrier></label>
         }
         <div class="calcul" aria-live="polite">
           @if (terme) {
@@ -49,8 +50,8 @@ import { ChoixGroupesComponent } from './choix-groupes.component';
       @if (incoherent) { <p class="ui-erreur-champ">Parité + avortements ne peuvent dépasser la gestité moins un.</p> }
       <div class="compteurs">
         <label class="ui-field">Dernier accouchement
-          <input type="date" name="dernierAccouchement" [(ngModel)]="f.dernierAccouchement" [max]="aujourdhui"
-            [disabled]="!f.parite" [title]="f.parite ? '' : 'Seulement si la parité est d’au moins 1'"></label>
+          <app-calendrier mode="champ" name="dernierAccouchement" [(ngModel)]="f.dernierAccouchement" [max]="aujourdhui"
+            [disabled]="!f.parite" [title]="f.parite ? '' : 'Seulement si la parité est d’au moins 1'"></app-calendrier></label>
         <div class="calcul" [class.alerte]="iig !== null && iig < 24" aria-live="polite">
           @if (iig !== null) {
             <span>Intervalle intergénésique</span>

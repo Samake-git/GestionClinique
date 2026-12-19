@@ -17,9 +17,10 @@ import { GuideComponent } from '../shared/guide.component';
 
 interface LitLibre { id: number; libelle: string; tarif: number; }
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent],
   templateUrl: './hospitalisation.component.html',
   styleUrl: './hospitalisation.component.css',
 })

@@ -1,6 +1,6 @@
 <main class="laboratoire ui-page">
   <header class="ui-heading">
-    <div><h1>{{ consultation ? (demandes[0]?.patient ? 'Analyses de ' + demandes[0].patient : 'Analyses de votre patient') : 'Laboratoire' }}</h1>
+    <div><h1>{{ consultation ? (demandes.at(0)?.patient ? 'Analyses de ' + demandes.at(0)?.patient : 'Analyses de votre patient') : 'Laboratoire' }}</h1>
       <p>{{ consultation ? 'Examens prescrits pendant cette consultation : paiement à la caisse, prélèvement, puis résultat validé.'
         : 'Suivez les échantillons, les résultats à valider et les comptes rendus définitifs.' }}</p></div>
     <div class="table-actions">
@@ -19,9 +19,11 @@
           <mat-icon aria-hidden="true">priority_high</mat-icon> Suivis critiques
           @if (suivisEnAttente) { <span class="ui-tag warning">{{ suivisEnAttente }} à confirmer</span> }
         </a>
-        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
+        @if (peutPublier) {
           <button type="button" class="ui-button" (click)="ouvrirSerie()">
             <mat-icon aria-hidden="true">done_all</mat-icon> Valider en série</button>
+        }
+        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
           <button type="button" class="ui-button" (click)="organisationOuverte = true">
             <mat-icon aria-hidden="true">fact_check</mat-icon> Bilans et délais</button>
           <button type="button" class="ui-button" (click)="ouvrirCatalogue()">
@@ -34,8 +36,8 @@
     </div>
   </header>
 
-  @if (erreur && !action && !demandeOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
-  @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}
+  @if (erreur && !action && !demandeOuverte && !selection) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  @if (confirmation && !selection) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}
     @if (confirmation.includes('publié')) { <a routerLink="/laboratoire/comptes-rendus">Étape suivante : imprimer les résultats</a> }</p> }
 
   @if (!consultation && tableauDelais; as t) {
@@ -76,7 +78,8 @@
     </section>
   }
 
-  <section class="ui-panel" aria-label="Demandes du laboratoire">
+  <div class="poste-labo">
+  <section class="ui-panel liste-demandes" aria-label="Demandes du laboratoire">
     <div class="ui-toolbar">
       @if (!consultation) {
         <label class="ui-field">État de la demande
@@ -99,39 +102,43 @@
         <small id="aide-scan" class="aide-scan">{{ scanMessage || 'Douchette : le tube s’ouvre seul, sans recopier de nom.' }}</small>
       }
     </div>
+    @if (!consultation && demandes.length) {
+      <label class="filtre-local"><mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="filtreTexte" placeholder="Filtrer : patient, examen, médecin, nº…" aria-label="Filtrer les demandes affichées"></label>
+    }
     @if (chargement) { <p role="status">Chargement des demandes…</p> }
     @if (!chargement && !demandes.length && !erreur) {
       <div class="vide"><mat-icon aria-hidden="true">biotech</mat-icon><p>Aucune demande trouvée.</p></div>
     }
     @if (demandes.length) {
-      <div class="data-table-scroll" tabindex="0" role="region" aria-label="Demandes du laboratoire">
-        <table>
-          <thead><tr><th scope="col">Patient</th><th scope="col">Examen</th><th scope="col">Étape</th><th scope="col">Action</th></tr></thead>
-          <tbody>
-            @for (demande of demandes; track demande.id) {
-              <tr [class.current-request]="selection?.id === demande.id">
-                <td><span class="table-person">{{ demande.patient }}</span><span class="table-secondary">Réf. labo {{ demande.id }}</span></td>
-                <td>{{ demande.examen }}
-                  @if (demande.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
-                  @if (demande.bilan) { <span class="table-secondary">{{ demande.bilan }}</span> }</td>
-                <td><span class="ui-tag" [class.waiting]="demande.etape === 'A_VALIDER'" [class.neutral]="demande.etape === 'ANNULEE'">
-                  {{ demande.etape === 'PRELEVEE' && demande.codeEchantillon
-                      ? (demande.recuLe ? 'À saisir' : 'À réceptionner') : etapes[demande.etape] }}
-                </span>
-                  @if (demande.etape === 'DEMANDEE' && demande.regle === false) {
-                    <span class="ui-tag" [class.alert-tag]="demande.priorite !== 'URGENT'">{{ demande.priorite === 'URGENT' ? 'Non réglée · urgence' : 'À régler à la caisse' }}</span>
-                  } @else if (demande.etape === 'DEMANDEE' && demande.regle) { <span class="ui-tag">Réglée</span> }
-                  @if (demande.enRetard) { <span class="ui-tag alert-tag">En retard</span> }
-                  @else if (demande.echeance && (demande.etape === 'PRELEVEE' || demande.etape === 'A_VALIDER')) {
-                    <span class="table-secondary">à rendre avant {{ demande.echeance | date:'dd/MM HH:mm' }}</span> }
-                  @if (demande.dansLesDelais === false) { <span class="table-secondary hors-delai">rendu hors délai</span> }</td>
-                <td><button class="ui-button" type="button" [attr.aria-label]="'Ouvrir la demande ' + demande.id"
-                            (click)="ouvrirFiche(demande)" [disabled]="envoi">Ouvrir</button></td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <ul class="cartes-demandes" aria-label="Demandes prescrites, les urgences d’abord">
+        @for (demande of demandesAffichees; track demande.id) {
+          <li>
+            <button type="button" class="carte-demande" [class.choisie]="selection?.id === demande.id" [class.urgente]="demande.priorite === 'URGENT'"
+                    [class.terminee]="demande.etape === 'VALIDEE' || demande.etape === 'ANNULEE'"
+                    (click)="ouvrirFiche(demande)" [disabled]="envoi" [attr.aria-label]="'Ouvrir ' + demande.examen + ' de ' + demande.patient">
+              <span class="ligne1">
+                <strong>{{ demande.patient }}</strong>
+                @if (demande.priorite === 'URGENT') { <span class="badge urgent"><mat-icon aria-hidden="true">bolt</mat-icon>Urgent</span> }
+                @else { <span class="badge routine">Routine</span> }
+              </span>
+              <span class="examen">{{ demande.examen }}@if (demande.bilan) { <small> · {{ demande.bilan }}</small> }</span>
+              <span class="ligne3">
+                <span class="etat-pastille" [attr.data-etat]="etatCourt(demande).cle">{{ etatCourt(demande).libelle }}</span>
+                <span class="progression" aria-hidden="true">@for (p of [1,2,3,4,5,6]; track p) { <i [class.fait]="p < rangEtape(demande)" [class.actuel]="p === rangEtape(demande)"></i> }</span>
+                @if (demande.enRetard) { <span class="badge retard">En retard</span> }
+                @else if (demande.echeance && (demande.etape === 'PRELEVEE' || demande.etape === 'A_VALIDER')) {
+                  <small class="muet">avant {{ demande.echeance | date:'dd/MM HH:mm' }}</small> }
+              </span>
+              <small class="muet meta">
+                @if (demande.prescripteur) { {{ demande.prescripteur }} · }
+                @if (demande.demandeLe) { prescrite {{ demande.demandeLe | date:'dd/MM HH:mm' }} · }
+                Réf. {{ demande.id }}
+              </small>
+            </button>
+          </li>
+        } @empty { <li class="muet">Aucune demande ne correspond au filtre.</li> }
+      </ul>
     }
     @if (demandes.length || page > 0) {
       <app-server-pages [page]="page" [count]="demandes.length" [hasNext]="suite" [busy]="chargement || envoi"
@@ -139,17 +146,127 @@
     }
   </section>
 
+  </div>
+
+  <!-- Suivi pas à pas de l'analyse ouverte, dans une fenêtre : la liste reste derrière, intacte. -->
+  <app-modale [ouverte]="!!selection" [titre]="selection ? selection.examen : ''" icone="science" largeur="62rem" [occupee]="envoi"
+              [sousTitre]="selection ? selection.patient + ' · Réf. labo ' + selection.id + ' · visite nº ' + selection.ticketId : ''"
+              (fermee)="fermerFiche()">
   @if (selection; as fiche) {
-    <section #ficheElement tabindex="-1" class="ui-panel fiche" aria-labelledby="titre-fiche">
+    <section #ficheElement tabindex="-1" class="fiche" aria-label="Suivi de l’analyse">
       <div class="fiche-tete">
-        <span class="pastille" aria-hidden="true"><mat-icon>science</mat-icon></span>
-        <div>
-          <h2 id="titre-fiche">{{ fiche.examen }} · Réf. labo {{ fiche.id }}</h2>
-          <p>{{ fiche.patient }} · Visite nº {{ fiche.ticketId }}</p>
-        </div>
-        @if (fiche.priorite === 'URGENT') { <span class="ui-tag alert-tag">Urgent</span> }
+        @if (fiche.priorite === 'URGENT') { <span class="badge urgent"><mat-icon aria-hidden="true">bolt</mat-icon>Urgent</span> }
+        @else { <span class="badge routine">Routine</span> }
         <span class="ui-tag" [class.waiting]="fiche.etape === 'A_VALIDER'">{{ etapes[fiche.etape] }}</span>
+        @if (fiche.enRetard) { <span class="badge retard">En retard</span> }
+        @if (positionFiche(fiche); as pos) { <span class="position">Demande {{ pos.rang }} sur {{ pos.total }}</span> }
       </div>
+      @if (confirmation && !action) { <p class="bravo" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
+      @if (erreur && !action) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+      @if (fiche.prescripteur) { <p class="prescrit-par"><mat-icon aria-hidden="true">person</mat-icon> Prescrit par <strong>{{ fiche.prescripteur }}</strong>
+        @if (fiche.demandeLe) { le {{ fiche.demandeLe | date:'dd/MM/yyyy à HH:mm' }} } · visite nº {{ fiche.ticketId }}</p> }
+
+      @if (!prescripteurSeul) {
+        @let etapesF = suivi(fiche);
+        <ol class="stepper" aria-label="Étapes de l’analyse, dans l’ordre">
+          @for (e of etapesF; track e.cle; let i = $index) {
+            <li [attr.data-etat]="e.etat" [attr.aria-current]="e.etat === 'actuelle' ? 'step' : null">
+              <span class="rond">@if (e.etat === 'fait') { <mat-icon aria-hidden="true">check</mat-icon> } @else if (e.etat === 'annulee') { <mat-icon aria-hidden="true">block</mat-icon> } @else { {{ i + 1 }} }</span>
+              <span class="nom">{{ e.libelle }}</span>
+              @if (e.quand) { <small>{{ e.quand | date:'dd/MM HH:mm' }}</small> }
+              @if (e.note) { <small class="note-etape">{{ e.note }}</small> }
+            </li>
+          }
+        </ol>
+
+        @if (etapeActuelle(fiche); as e) {
+          <div class="etape-actuelle" [attr.data-cle]="e.cle" role="region" aria-labelledby="titre-etape">
+            @if (etiquettesAImprimer.length) {
+              <a class="ui-button etiquettes" routerLink="/laboratoire/etiquettes" [queryParams]="{ids: etiquettesAImprimer.join(',')}" target="_blank">
+                <mat-icon aria-hidden="true">qr_code_2</mat-icon> Imprimer les {{ etiquettesAImprimer.length }} étiquette(s) (nouvel onglet)</a>
+            }
+            <div class="etape-entete">
+              <span class="numero">Étape {{ e.rang }} sur 6</span>
+              <h3 id="titre-etape">{{ e.libelle }}</h3>
+              <p>{{ e.consigne }}</p>
+            </div>
+            @if (auth.hasPermission('LABORATOIRE.UPDATE') || peutPublier) {
+              @switch (e.cle) {
+                @case ('regle') {
+                  <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
+                    Envoyez le patient à la caisse avec le ticket nº {{ fiche.ticketId }}. Dès que c’est réglé, actualisez : l’étape passe au vert.</p>
+                  <div class="boutons-etape">
+                    <button class="ui-button primary" type="button" (click)="charger()" [disabled]="chargement"><mat-icon aria-hidden="true">refresh</mat-icon> Vérifier le paiement</button>
+                    @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
+                      <button class="ui-button" type="button" [disabled]="envoi" (click)="changerPriorite(fiche)"><mat-icon aria-hidden="true">bolt</mat-icon> C’est une urgence : prélever avant paiement</button>
+                    }
+                  </div>
+                }
+                @case ('prelever') {
+                  @if (fiche.regle === false) {
+                    <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">bolt</mat-icon> Urgence non réglée : le prélèvement est autorisé et sera tracé pour la caisse.</p>
+                  }
+                  @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
+                    <form class="mini-form" (ngSubmit)="executer('prelever')">
+                      <label class="ui-field">Nature de l’échantillon
+                        <input name="natureEtape" [(ngModel)]="natureEchantillon" maxlength="120" required [placeholder]="fiche.echantillonAttendu || 'Ex. Sang veineux'"></label>
+                      <label class="ui-field">Code du tube (facultatif)
+                        <input name="codeEtape" [(ngModel)]="codeEchantillon" maxlength="60" placeholder="Laisser vide pour le générer"></label>
+                      <div class="boutons-etape">
+                        <button class="ui-button primary suivant" type="submit" [disabled]="envoi || !natureEchantillon.trim()">
+                          <mat-icon aria-hidden="true">colorize</mat-icon> Prélèvement fait · Suivant <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
+                        <button class="ui-button" type="button" [disabled]="envoi" (click)="preleverTout(fiche)">
+                          <mat-icon aria-hidden="true">done_all</mat-icon> Prélever toute la demande du patient</button>
+                      </div>
+                    </form>
+                  }
+                }
+                @case ('reception') {
+                  <div class="sample"><mat-icon aria-hidden="true">colorize</mat-icon>
+                    <span><strong>Tube {{ fiche.codeEchantillon }}</strong> · {{ fiche.natureEchantillon }}</span></div>
+                  @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
+                    <div class="boutons-etape">
+                      <button class="ui-button primary suivant" type="button" [disabled]="envoi" (click)="ouvrirAction(null); executer('reception')">
+                        <mat-icon aria-hidden="true">check</mat-icon> Échantillon conforme, accepté · Suivant <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
+                      <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('refuser')">Refuser l’échantillon</button>
+                      <button class="ui-button" type="button" (click)="imprimerEtiquette(fiche)"><mat-icon aria-hidden="true">qr_code_2</mat-icon> Réimprimer l’étiquette</button>
+                    </div>
+                  }
+                }
+                @case ('saisie') {
+                  @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
+                    <div class="boutons-etape">
+                      <button class="ui-button primary suivant" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche)">
+                        <mat-icon aria-hidden="true">edit_note</mat-icon> Saisir les résultats · Suivant <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
+                    </div>
+                  }
+                }
+                @case ('validation') {
+                  @if (peutPublier) {
+                    <div class="boutons-etape">
+                      <button class="ui-button primary suivant" type="button" [disabled]="envoi" (click)="ouvrirAction('valider')">
+                        <mat-icon aria-hidden="true">verified</mat-icon> Relire et publier · Suivant <mat-icon aria-hidden="true">arrow_forward</mat-icon></button>
+                      <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('retour')">Renvoyer pour correction</button>
+                    </div>
+                  } @else {
+                    <p class="notice"><mat-icon aria-hidden="true">hourglass_top</mat-icon> En attente de la relecture du biologiste.</p>
+                  }
+                }
+                @case ('remise') {
+                  <div class="boutons-etape">
+                    <a class="ui-button primary" [routerLink]="['/laboratoire/comptes-rendus', fiche.consultationId]">
+                      <mat-icon aria-hidden="true">print</mat-icon> Imprimer le compte rendu</a>
+                  </div>
+                }
+              }
+            }
+            @if (e.cle === 'remise' && demandeSuivante(fiche); as suivante) {
+              <button type="button" class="ui-button primary enchainer" (click)="ouvrirFiche(suivante)">
+                <mat-icon aria-hidden="true">skip_next</mat-icon> Analyse terminée : passer à {{ suivante.examen }} · {{ suivante.patient }}</button>
+            }
+          </div>
+        }
+      }
       @if (fiche.renseignements) {
         <p class="renseignements"><mat-icon aria-hidden="true">assignment</mat-icon> <span><strong>Renseignements cliniques</strong> · {{ fiche.renseignements }}</span></p>
       }
@@ -183,6 +300,11 @@
         @if (fiche.motifAnnulation) { <li>Motif d’annulation · {{ fiche.motifAnnulation }}</li> }
       </ul>
 
+      @if (prescripteurSeul && fiche.etape !== 'ANNULEE' && !(fiche.etape === 'VALIDEE' && fiche.regle)) {
+        <p class="notice" role="status"><mat-icon aria-hidden="true">lock_clock</mat-icon>
+          {{ fiche.etape === 'VALIDEE' ? 'Résultat validé : vous le verrez dès que le patient l’aura payé à la caisse.'
+             : 'Le résultat s’affichera ici quand le laboratoire l’aura validé et que le patient l’aura payé.' }}</p>
+      }
       @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
         <p><a class="ui-button primary" [routerLink]="['/laboratoire', fiche.id, 'rapports', fiche.versionRapport]">
           <mat-icon aria-hidden="true">description</mat-icon> Compte rendu définitif · V{{ fiche.versionRapport }}</a>
@@ -220,43 +342,11 @@
       }
 
       <div class="actions-fiche">
-        @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
-          @if (fiche.etape === 'DEMANDEE' && fiche.regle === false && fiche.priorite !== 'URGENT') {
-            <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
-              Analyse non réglée : envoyez le patient à la caisse (ticket nº {{ fiche.ticketId }}). Le prélèvement se fait après
-              le règlement ; seule une demande urgente peut être prélevée avant.</p>
-            @if (auth.hasPermission('CAISSE.READ')) {
-              <a class="ui-button" [routerLink]="['/caisse', fiche.ticketId]"><mat-icon aria-hidden="true">point_of_sale</mat-icon> Encaisser à la caisse</a>
-            }
-          } @else if (fiche.etape === 'DEMANDEE') {
-            @if (fiche.regle === false) {
-              <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">bolt</mat-icon>
-                Urgence non réglée : le prélèvement est autorisé et sera tracé pour régularisation à la caisse.</p>
-            }
-            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="preleverTout(fiche)">
-              <mat-icon aria-hidden="true">colorize</mat-icon> Prélever toute la demande et imprimer les étiquettes</button>
-            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('prelever')">Prélever cet examen seul</button>
-          }
-          @if (fiche.codeEchantillon) {
-            <button class="ui-button" type="button" (click)="imprimerEtiquette(fiche)">
-              <mat-icon aria-hidden="true">qr_code_2</mat-icon> Étiquette</button>
-          }
-          @if (fiche.etape === 'PRELEVEE' && fiche.codeEchantillon && !fiche.recuLe) {
-            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction(null); executer('reception')">
-              <mat-icon aria-hidden="true">check</mat-icon> Accepter l’échantillon</button>
-            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('refuser')">Refuser l’échantillon</button>
-          }
-          @if (fiche.etape === 'PRELEVEE' && (!fiche.codeEchantillon || fiche.recuLe)) {
-            <button class="ui-button primary" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche)">
-              <mat-icon aria-hidden="true">edit_note</mat-icon> Saisir les résultats</button>
-          }
+        @if (fiche.codeEchantillon) {
+          <button class="ui-button" type="button" (click)="imprimerEtiquette(fiche)">
+            <mat-icon aria-hidden="true">qr_code_2</mat-icon> Étiquette</button>
         }
-        @if (auth.hasPermission('LABORATOIRE.VALIDER')) {
-          @if (fiche.etape === 'A_VALIDER') {
-            <button class="ui-button primary" type="button" [disabled]="envoi" (click)="ouvrirAction('valider')">
-              <mat-icon aria-hidden="true">verified</mat-icon> Relire et publier</button>
-            <button class="ui-button" type="button" [disabled]="envoi" (click)="ouvrirAction('retour')">Renvoyer pour correction</button>
-          }
+        @if (peutPublier) {
           @if (fiche.etape === 'VALIDEE' && fiche.versionRapport) {
             <button class="ui-button" type="button" [disabled]="envoi || saisieEnChargement" (click)="ouvrirSaisie(fiche, 'rectifier')">
               <mat-icon aria-hidden="true">history_edu</mat-icon> Préparer un rectificatif</button>
@@ -287,6 +377,17 @@
       }
     </section>
   }
+  <ng-container actions>
+    @if (selection; as fiche) {
+      <button type="button" class="ui-button" [disabled]="envoi || !demandePrecedente(fiche)" (click)="ouvrirFiche(demandePrecedente(fiche)!)">
+        <mat-icon aria-hidden="true">chevron_left</mat-icon> Précédente</button>
+      <button type="button" class="ui-button" [disabled]="envoi || !demandeSuivante(fiche)" (click)="ouvrirFiche(demandeSuivante(fiche)!)">
+        Suivante <mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+      <span class="espace"></span>
+      <button type="button" class="ui-button" [disabled]="envoi" (click)="fermerFiche()">Fermer</button>
+    }
+  </ng-container>
+  </app-modale>
 </main>
 
 <!-- Actions sur la demande ouverte -->

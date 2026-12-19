@@ -22,10 +22,11 @@ function finApresDebut(groupe: AbstractControl): ValidationErrors | null {
   return heureDebut && heureFin && heureFin <= heureDebut ? {ordre: true} : null;
 }
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-emplois-du-temps',
   standalone: true,
-  imports: [GuideComponent, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
+  imports: [CalendrierComponent, GuideComponent, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './emplois-du-temps.component.html',
   styleUrls: ['./emplois-du-temps.component.css'],
 })

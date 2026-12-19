@@ -45,10 +45,7 @@
     @if (onglet === 'planning') {
       <div class="outils">
         <div class="navigation-jour">
-          <button class="ui-button icone" type="button" (click)="decaler(-1)" aria-label="Jour précédent"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
-          <input type="date" [(ngModel)]="jour" (change)="chargerPlanning()" aria-label="Jour affiché">
-          <button class="ui-button icone" type="button" (click)="decaler(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
-          @if (!estAujourdhui) { <button class="ui-button" type="button" (click)="revenirAujourdhui()">Aujourd’hui</button> }
+          <app-calendrier [jour]="jour" (jourChange)="jour = $event; chargerPlanning()" libelle="Jour affiché" />
         </div>
         <label class="ui-field filtre-kine">
           <select [(ngModel)]="therapeute" (change)="chargerPlanning()" aria-label="Kinésithérapeute">

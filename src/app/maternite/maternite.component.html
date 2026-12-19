@@ -28,7 +28,7 @@
 
     <nav class="ui-onglets onglets" aria-label="Listes de la maternité">
       <button type="button" [class.actif]="onglet === 'enCours'" [attr.aria-pressed]="onglet === 'enCours'" (click)="afficher('enCours')">
-        <mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesses en cours <em>{{ tableau.enCours.length }}</em></button>
+        <mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesses en cours <em>{{ tableau.indicateurs.enCours }}</em></button>
       <button type="button" [class.actif]="onglet === 'recentes'" [attr.aria-pressed]="onglet === 'recentes'" (click)="afficher('recentes')">
         <mat-icon aria-hidden="true">child_friendly</mat-icon> Issues des 60 derniers jours</button>
       <button type="button" [class.actif]="onglet === 'pf'" [attr.aria-pressed]="onglet === 'pf'" (click)="afficher('pf')">
@@ -37,7 +37,7 @@
 
     <div class="outils">
       <label class="ui-recherche-code"><mat-icon class="loupe" aria-hidden="true">search</mat-icon>
-        <input type="search" [(ngModel)]="recherche" placeholder="Patiente, nº de dossier, téléphone…" aria-label="Rechercher une patiente"></label>
+        <input type="search" [ngModel]="recherche" (ngModelChange)="rechercher($event)" placeholder="Patiente, nº de dossier, téléphone…" aria-label="Rechercher une patiente"></label>
       @if (onglet === 'enCours') {
         <div class="ui-choix-groupe" role="radiogroup" aria-label="Filtrer">
           <label class="ui-choix"><input type="radio" name="filtre" value="toutes" [ngModel]="filtre" (ngModelChange)="afficher('enCours', $event)"> Toutes</label>
@@ -71,9 +71,11 @@
           </table>
         </div>
       }
+    } @else if (!liste) {
+      <div class="ui-squelette" aria-hidden="true" style="height: 14rem"></div>
     } @else if (!visibles.length) {
       <div class="ui-etat-vide"><mat-icon aria-hidden="true">{{ onglet === 'enCours' ? 'pregnant_woman' : 'child_friendly' }}</mat-icon>
-        <h3>{{ onglet === 'enCours' ? 'Aucune grossesse à afficher' : 'Aucune issue récente' }}</h3>
+        <h3>{{ recherche.trim() ? 'Aucune patiente ne correspond à « ' + recherche.trim() + ' »' : onglet === 'enCours' ? 'Aucune grossesse à afficher' : 'Aucune issue récente' }}</h3>
         <p>{{ onglet === 'enCours' ? 'Ouvrez un suivi avec « Nouvelle grossesse » dès la première consultation prénatale.'
           : 'Les accouchements et interruptions des 60 derniers jours apparaissent ici.' }}</p></div>
     } @else if (onglet === 'enCours') {
@@ -128,6 +130,15 @@
         </table>
       </div>
     }
+    @if (onglet !== 'pf' && liste && liste.pages > 1) {
+      <nav class="pagination" aria-label="Pages de la liste">
+        <button class="ui-button" type="button" (click)="allerPage(liste.page - 1)" [disabled]="liste.page === 0 || chargementListe"><mat-icon aria-hidden="true">chevron_left</mat-icon> Précédentes</button>
+        <span>Page {{ liste.page + 1 }} sur {{ liste.pages }} · {{ liste.total }} grossesse(s)</span>
+        <button class="ui-button" type="button" (click)="allerPage(liste.page + 1)" [disabled]="liste.page + 1 >= liste.pages || chargementListe">Suivantes <mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+      </nav>
+    } @else if (onglet !== 'pf' && liste?.total) {
+      <p class="total-liste">{{ liste!.total }} grossesse(s)</p>
+    }
   }
 </main>
 
@@ -148,7 +159,7 @@
     <form id="form-pf" class="formulaire" (ngSubmit)="enregistrerPf()">
       <app-choix-patient [patient]="patiente" libelle="Patiente" (patientChange)="patiente = $event" />
       <div class="ui-grille">
-        <label class="ui-field">Date <input type="date" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Date <app-calendrier mode="champ" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></app-calendrier></label>
         <label class="ui-field">Type
           <select name="typePf" [(ngModel)]="pf.type">@for (t of ref.typesPf; track t.code) { <option [ngValue]="t.code">{{ t.libelle }}</option> }</select></label>
         <label class="ui-field large">Méthode
@@ -159,7 +170,7 @@
         <label class="ui-field">Poids (kg) <input type="number" name="poidsPf" [(ngModel)]="pf.poids" min="30" max="200" step="0.1"></label>
         <label class="ui-field">TA systolique <input type="number" name="tasPf" [(ngModel)]="pf.tensionSystolique" min="60" max="260"></label>
         <label class="ui-field">TA diastolique <input type="number" name="tadPf" [(ngModel)]="pf.tensionDiastolique" min="30" max="180"></label>
-        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></label>
+        <label class="ui-field">Prochain rendez-vous <app-calendrier mode="champ" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></app-calendrier></label>
       </div>
       <p class="aide">Laissez le rendez-vous vide pour qu’il soit calculé selon la méthode ; la date de retrait d’un implant ou d’un DIU se calcule aussi.</p>
       <label class="ui-field"><span>Effets secondaires <small class="facultatif">· facultatif</small></span><input name="effets" [(ngModel)]="pf.effetsSecondaires" maxlength="500"></label>

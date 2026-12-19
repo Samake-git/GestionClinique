@@ -150,6 +150,8 @@
 .bilan[data-etat=EN_ATTENTE] { border-left-color: #d9a400; }
 .bilan[data-etat=MANQUANT] { border-left-color: #c2410c; background: #fffaf7; }
 .actions-ligne { display: inline-flex; align-items: center; gap: .5rem; }
+.enfant header .dossier-enfant { margin-left: auto; }
+.enfant header .dossier-enfant + .modifier-enfant { margin-left: .3rem; }
 .enfant header .modifier-enfant { margin-left: auto; }
 .suites .jour { width: 4.2rem; height: 3.4rem; text-align: center; font-size: .8rem; line-height: 1.1; }
 .suites .jour small { display: block; color: #8a5670; font-weight: 400; }
@@ -181,3 +183,4 @@
 .repris mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
 
 .actions-bilan { display: flex; flex-wrap: wrap; gap: .5rem; }
+.formulaire [hidden] { display: none !important; }

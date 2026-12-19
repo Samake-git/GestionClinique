@@ -24,9 +24,10 @@ const tarifMemorise = (): number | null => Number(localStorage.getItem(TARIF_MEM
 const ONGLETS: Onglet[] = ['planning', 'prescriptions', 'programmes', 'suivi', 'paiements', 'resultats'];
 
 /** Centre de rééducation : planning du jour, programmes des patients, points à surveiller et chiffres du centre. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireProgrammeComponent],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireProgrammeComponent],
   templateUrl: './reeducation.component.html',
   styleUrl: './reeducation.component.css',
 })

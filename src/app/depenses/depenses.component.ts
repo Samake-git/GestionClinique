@@ -20,9 +20,10 @@ const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes'
  * Dépenses de la structure : tableau de bord (budget, recettes − dépenses, espèces du jour), saisie avec pièce jointe,
  * validation par la direction, paiement tracé, charges mensuelles, fournisseurs, catégories et budgets.
  */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, ModaleComponent],
+  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, ModaleComponent],
   template: `
 <main class="ui-page depenses">
   <header class="ui-heading">
@@ -144,8 +145,8 @@ const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes'
     @case ('liste') {
       <section class="ui-panel">
         <form class="filtres" (ngSubmit)="chercher(0)">
-          <label>Du <input type="date" name="du" [(ngModel)]="filtres.du"></label>
-          <label>Au <input type="date" name="au" [(ngModel)]="filtres.au"></label>
+          <label>Du <app-calendrier mode="champ" name="du" [(ngModel)]="filtres.du"></app-calendrier></label>
+          <label>Au <app-calendrier mode="champ" name="au" [(ngModel)]="filtres.au"></app-calendrier></label>
           <label>Statut <select name="statut" [(ngModel)]="filtres.statut">
             <option value="">Tous</option>
             @for (s of statuts; track s.cle) { <option [value]="s.cle">{{ s.libelle }}</option> }
@@ -290,7 +291,7 @@ const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes'
     <label class="ui-field">Montant (FCFA) *
       <input type="number" name="montant" [(ngModel)]="formulaire.demande.montant" min="1" required inputmode="numeric"></label>
     <label class="ui-field">Date de la dépense *
-      <input type="date" name="date" [(ngModel)]="formulaire.demande.dateDepense" required></label>
+      <app-calendrier mode="champ" name="date" [(ngModel)]="formulaire.demande.dateDepense" required></app-calendrier></label>
     <label class="ui-field">Catégorie *
       <select name="categorie" [(ngModel)]="formulaire.demande.categorieId" required>
         <option [ngValue]="null" disabled>Choisir…</option>

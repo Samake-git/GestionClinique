@@ -7,9 +7,10 @@ import { aujourdhui, decaler, heure, libellesEtats, LigneTableau, Prise, SoinsSe
 import { GuideComponent } from '../shared/guide.component';
 
 /** Tableau du service infirmier : tous les patients hospitalisés et leurs prises du jour. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink],
   templateUrl: './soins.component.html',
   styleUrl: './soins.component.css',
 })
@@ -57,6 +58,8 @@ export class SoinsComponent implements OnInit, OnDestroy {
     this.lignes = null;
     this.charger();
   }
+
+  choisirJour(j: string): void { if (!j || j === this.jour) return; this.jour = j; this.lignes = null; this.charger(); }
 
   revenirAujourdhui(): void { this.jour = aujourdhui(); this.lignes = null; this.charger(); }
 

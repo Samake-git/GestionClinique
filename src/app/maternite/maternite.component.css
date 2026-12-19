@@ -68,3 +68,6 @@
 .ind.pf { border-left-color: #7c3aed; }
 .tableau tr.en-retard td { background: #fff8f5; }
 .tableau td small { display: block; color: var(--muted); font-size: .8rem; }
+
+.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; color: var(--muted); }
+.total-liste { text-align: center; color: var(--muted); font-size: .86rem; margin-top: .8rem; }

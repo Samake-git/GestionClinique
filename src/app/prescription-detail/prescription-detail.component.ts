@@ -16,10 +16,11 @@ import { TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
 
 /** Médicaments d'une ordonnance : ajout et modification en fenêtre modale. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-prescription-detail',
   standalone: true,
-  imports: [GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
+  imports: [CalendrierComponent, GuideComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, TablePagesComponent, ModaleComponent],
   templateUrl: './prescription-detail.component.html',
   styleUrls: ['./prescription-detail.component.css'],
 })

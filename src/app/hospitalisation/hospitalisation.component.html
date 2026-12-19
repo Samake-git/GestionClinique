@@ -213,7 +213,7 @@
     <label class="ui-field">Médecin référent <small class="aide">· facultatif</small>
       <input name="medecin" [(ngModel)]="medecin" maxlength="160" placeholder="Dr …"></label>
     <label class="ui-field">Sortie prévue <small class="aide">· facultatif</small>
-      <input name="sortiePrevue" type="date" [(ngModel)]="sortiePrevue" [min]="aujourdhui"></label>
+      <app-calendrier mode="champ" name="sortiePrevue" [(ngModel)]="sortiePrevue" [min]="aujourdhui"></app-calendrier></label>
   </form>
   @if (erreur && admissionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   <ng-container actions>

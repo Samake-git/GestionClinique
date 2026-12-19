@@ -17,9 +17,10 @@ import { ReferentielComponent } from './referentiel.component';
 import { GuideComponent } from '../shared/guide.component';
 import { quantiteEnPresentations } from '../prescription/posologie';
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
+  imports: [CalendrierComponent, SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
     PriseEnChargeComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',

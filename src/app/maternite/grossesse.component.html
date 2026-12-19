@@ -38,6 +38,7 @@
         @if (enCours && peutGerer) {
           <button class="ui-button" type="button" (click)="ouvrirInterruption()"><mat-icon aria-hidden="true">block</mat-icon> Interruption</button>
         }
+        <a class="ui-button" [routerLink]="['/maternite/femmes', d.patientId]"><mat-icon aria-hidden="true">woman</mat-icon> Dossier de la femme</a>
         <a class="ui-button primary" [routerLink]="['/maternite/grossesses', d.id, 'carnet']"><mat-icon aria-hidden="true">menu_book</mat-icon> Carnet complet</a>
       </div>
     </header>
@@ -54,6 +55,7 @@
     }
 
     <nav class="ui-onglets onglets no-print" aria-label="Dossier de grossesse">
+      <button type="button" [class.actif]="onglet === 'obstetrical'" (click)="changerOnglet('obstetrical')"><mat-icon aria-hidden="true">assignment</mat-icon> Dossier obstétrical</button>
       <button type="button" [class.actif]="onglet === 'prenatal'" (click)="changerOnglet('prenatal')"><mat-icon aria-hidden="true">monitor_heart</mat-icon> CPN <em>{{ cpnActives.length }}</em></button>
       <button type="button" [class.actif]="onglet === 'bilans'" (click)="changerOnglet('bilans')"><mat-icon aria-hidden="true">biotech</mat-icon> Bilans <em>{{ d.examens.length }}</em></button>
       <button type="button" [class.actif]="onglet === 'ptme'" (click)="changerOnglet('ptme')"><mat-icon aria-hidden="true">health_and_safety</mat-icon> PTME</button>
@@ -66,6 +68,10 @@
 
     @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
     @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+    @if (onglet === 'obstetrical') {
+      <app-dossier-obstetrical [grossesseId]="d.id" [patientId]="d.patientId" [version]="versionCaisse" />
+    }
 
     <!-- ================================================= CPN -->
     @if (onglet === 'prenatal') {
@@ -311,6 +317,7 @@
                 <header>
                   <span class="pastille"><mat-icon aria-hidden="true">{{ e.issue === 'VIVANT' ? 'child_care' : 'heart_broken' }}</mat-icon></span>
                   <span><strong>{{ e.patient ?? l.sexes[e.sexe] }}</strong><small>{{ a.enfants.length > 1 ? 'Enfant ' + e.rang + ' · ' : '' }}{{ l.sexes[e.sexe] }} · {{ l.issues[e.issue] }}</small></span>
+                  <a class="ui-button ui-icone no-print dossier-enfant" [routerLink]="['/maternite/enfants', e.id]" aria-label="Dossier de l’enfant" title="Dossier de l’enfant"><mat-icon aria-hidden="true">folder_open</mat-icon></a>
                   @if (peutGerer) { <button class="ui-button ui-icone no-print modifier-enfant" type="button" (click)="ouvrirEnfant(e)" aria-label="Modifier le nouveau-né" title="Modifier"><mat-icon aria-hidden="true">edit</mat-icon></button> }
                 </header>
                 <dl>
@@ -548,13 +555,14 @@
 <!-- ================================================= Modale CPN -->
 <app-modale [ouverte]="modale === 'cpn'" [titre]="editionId ? 'Modifier la consultation prénatale' : 'Consultation prénatale'" icone="monitor_heart" largeur="52rem" [occupee]="occupe" (fermee)="fermer()">
   @if (modale === 'cpn' && ref) {
+    <app-etapes [etapes]="etapesCpn" [courante]="'' + pas" [libre]="!!editionId" libelle="Étapes de la consultation" (choisie)="aller(+$event)" />
     <form id="form-cpn" class="formulaire" (ngSubmit)="enregistrerCpn()">
-      <div class="ui-grille">
-        <label class="ui-field">Date <input type="date" name="faiteLe" [(ngModel)]="cpn.faiteLe" [max]="aujourdhui" required></label>
+      <div class="ui-grille" [hidden]="pas !== 0">
+        <label class="ui-field">Date <app-calendrier mode="champ" name="faiteLe" [(ngModel)]="cpn.faiteLe" [max]="aujourdhui" required></app-calendrier></label>
         <div class="calcul">@if (ageA(cpn.faiteLe); as j) { Âge gestationnel ce jour : <strong>{{ sa(j) }}</strong> }</div>
       </div>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 0">
         <legend>Plaintes · ce qui gêne la patiente</legend>
         <div class="ui-choix-groupe">
           @for (p of ref.plaintes; track p.code) {
@@ -566,7 +574,7 @@
         @if (plaintesDanger.length) { <p class="ui-alerte">Signe de danger : examinez sans attendre et envisagez une référence.</p> }
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 1">
         <legend>Examen général</legend>
         <div class="mesures">
           <label class="ui-field">Poids (kg) <input type="number" name="poids" [(ngModel)]="cpn.poids" min="30" max="200" step="0.1"></label>
@@ -586,7 +594,7 @@
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 2">
         <legend>Examen obstétrical</legend>
         <div class="mesures">
           <label class="ui-field">Hauteur utérine (cm) <input type="number" name="hu" [(ngModel)]="cpn.hauteurUterine" min="4" max="50"></label>
@@ -603,7 +611,7 @@
         @if (cpn.bruitsCoeur != null && (cpn.bruitsCoeur < 110 || cpn.bruitsCoeur > 160)) { <p class="ui-alerte">BCF hors de 110–160/min : souffrance fœtale possible.</p> }
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 3">
         <legend>Préventions données</legend>
         <div class="ui-choix-groupe">
           <label class="ui-choix" [class.desactive]="tpiInterdite && cpn.dosePaludisme == null">
@@ -621,12 +629,12 @@
         @if (cpn.doseTetanos && cpn.doseTetanos !== doseVatSuivante) { <p class="aide alerte-douce">Dose attendue : VAT {{ doseVatSuivante }}. Le serveur vérifie l’ordre et les délais entre doses.</p> }
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 3">
         <legend>Antécédents (mis à jour sur le dossier)</legend>
         <app-choix-groupes [choix]="ref.antecedents" [valeur]="cpn.antecedents ?? []" (valeurChange)="cpn.antecedents = $event" titre="Antécédents" invite="— Cocher un antécédent (médical, chirurgical, obstétrical…) —" />
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 4">
         <legend>Conseils donnés à la patiente</legend>
         <label class="ui-field">Ce qui a été dit à la femme, avec ses mots
           <textarea name="conseilsTexte" rows="4" maxlength="1500" [(ngModel)]="cpn.conseilsTexte"
@@ -640,12 +648,12 @@
         </div>
       </fieldset>
 
-      <div class="ui-grille">
+      <div class="ui-grille" [hidden]="pas !== 4">
         <label class="ui-field large"><span>Examens demandés <small class="facultatif">· facultatif — les résultats se saisissent dans « Bilans »</small></span>
           <input name="examens" [(ngModel)]="cpn.examens" maxlength="500" placeholder="Ex. échographie T3, NFS de contrôle…"></label>
         <label class="ui-field large"><span>Observations <small class="facultatif">· facultatif</small></span>
           <textarea name="observations" [(ngModel)]="cpn.observations" maxlength="1000" rows="2"></textarea></label>
-        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdv" [(ngModel)]="cpn.prochainRendezVous" [min]="cpn.faiteLe ?? ''"></label>
+        <label class="ui-field">Prochain rendez-vous <app-calendrier mode="champ" name="rdv" [(ngModel)]="cpn.prochainRendezVous" [min]="cpn.faiteLe ?? ''"></app-calendrier></label>
       </div>
       @if ((cpn.tensionSystolique == null) !== (cpn.tensionDiastolique == null)) { <p class="ui-erreur-champ">Indiquez les deux chiffres de la tension.</p> }
       @if (taElevee(cpn.tensionSystolique, cpn.tensionDiastolique)) {
@@ -656,7 +664,13 @@
   }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-cpn" [disabled]="occupe || !cpnValide">{{ editionId ? 'Enregistrer les modifications' : 'Enregistrer la CPN' }}</button>
+    @if (pas > 0) { <button class="ui-button" type="button" (click)="aller(pas - 1)"><mat-icon aria-hidden="true">arrow_back</mat-icon> Précédent</button> }
+    @if (pas < etapesCpn.length - 1) {
+      <button class="ui-button" [class.primary]="!editionId" type="button" (click)="suivant('cpn')"><mat-icon aria-hidden="true">arrow_forward</mat-icon> Valider et continuer</button>
+    }
+    @if (editionId || pas === etapesCpn.length - 1) {
+      <button class="ui-button primary" type="submit" form="form-cpn" [disabled]="occupe || !cpnValide">{{ editionId ? 'Enregistrer les modifications' : 'Enregistrer la CPN' }}</button>
+    }
   </ng-container>
 </app-modale>
 
@@ -668,7 +682,7 @@
         <label class="ui-field large">Examen
           <select name="code" [(ngModel)]="examen.code" required><option [ngValue]="null" disabled>— Choisir —</option>
             @for (b of ref.bilans; track b.code) { <option [ngValue]="b.code">{{ b.libelle }}{{ b.essentiel ? ' ★' : '' }}</option> }</select></label>
-        <label class="ui-field">Date <input type="date" name="faitLeE" [(ngModel)]="examen.faitLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Date <app-calendrier mode="champ" name="faitLeE" [(ngModel)]="examen.faitLe" [max]="aujourdhui" required></app-calendrier></label>
         <label class="ui-field">Interprétation
           <select name="interpretation" [(ngModel)]="examen.interpretation">@for (p of liste(l.interpretations); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
       </div>
@@ -696,7 +710,7 @@
         <div class="ui-grille">
           <label class="ui-field">Statut VIH
             <select name="statut" [(ngModel)]="ptmeFiche.statut">@for (s of ref.statutsVih; track s.code) { <option [ngValue]="s.code">{{ s.libelle }}</option> }</select></label>
-          <label class="ui-field">Date du dépistage <input type="date" name="dateDepistage" [(ngModel)]="ptmeFiche.dateDepistage" [max]="aujourdhui"></label>
+          <label class="ui-field">Date du dépistage <app-calendrier mode="champ" name="dateDepistage" [(ngModel)]="ptmeFiche.dateDepistage" [max]="aujourdhui"></app-calendrier></label>
           <label class="ui-field">Statut du partenaire
             <select name="partenaire" [(ngModel)]="ptmeFiche.partenaire"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
         </div>
@@ -707,12 +721,12 @@
         @if (vihPositive) {
           <div class="ui-grille">
             <label class="ui-choix"><input type="checkbox" name="sousArv" [(ngModel)]="ptmeFiche.sousArv"> Sous traitement ARV</label>
-            <label class="ui-field">Début des ARV <input type="date" name="debutArv" [(ngModel)]="ptmeFiche.debutArv" [max]="aujourdhui"></label>
+            <label class="ui-field">Début des ARV <app-calendrier mode="champ" name="debutArv" [(ngModel)]="ptmeFiche.debutArv" [max]="aujourdhui"></app-calendrier></label>
             <label class="ui-field">Schéma <input name="schemaArv" [(ngModel)]="ptmeFiche.schemaArv" maxlength="120" placeholder="Ex. TDF/3TC/DTG"></label>
             <label class="ui-field">Observance
               <select name="observance" [(ngModel)]="ptmeFiche.observance"><option [ngValue]="null">—</option>@for (p of liste(l.observances); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
             <label class="ui-field">Charge virale (copies/mL) <input type="number" name="cv" [(ngModel)]="ptmeFiche.chargeVirale" min="0"></label>
-            <label class="ui-field">Date de la charge virale <input type="date" name="dateCv" [(ngModel)]="ptmeFiche.dateChargeVirale" [max]="aujourdhui"></label>
+            <label class="ui-field">Date de la charge virale <app-calendrier mode="champ" name="dateCv" [(ngModel)]="ptmeFiche.dateChargeVirale" [max]="aujourdhui"></app-calendrier></label>
           </div>
         }
       </fieldset>
@@ -721,12 +735,12 @@
           <legend>Enfant exposé</legend>
           <div class="ui-grille">
             <label class="ui-field">Prophylaxie <input name="prophylaxie" [(ngModel)]="ptmeFiche.prophylaxieEnfant" maxlength="120" placeholder="Ex. NVP sirop 6 semaines"></label>
-            <label class="ui-field">Début <input type="date" name="debutProphylaxie" [(ngModel)]="ptmeFiche.debutProphylaxie"></label>
+            <label class="ui-field">Début <app-calendrier mode="champ" name="debutProphylaxie" [(ngModel)]="ptmeFiche.debutProphylaxie"></app-calendrier></label>
             <label class="ui-field">Alimentation
               <select name="alimentation" [(ngModel)]="ptmeFiche.alimentation"><option [ngValue]="null">—</option>@for (p of liste(l.alimentations); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
             <label class="ui-field">PCR à 6 semaines
               <select name="pcr" [(ngModel)]="ptmeFiche.pcrEnfant"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
-            <label class="ui-field">Date de la PCR <input type="date" name="datePcr" [(ngModel)]="ptmeFiche.datePcr"></label>
+            <label class="ui-field">Date de la PCR <app-calendrier mode="champ" name="datePcr" [(ngModel)]="ptmeFiche.datePcr"></app-calendrier></label>
             <label class="ui-field">Sérologie à 18 mois
               <select name="sero" [(ngModel)]="ptmeFiche.serologie18Mois"><option [ngValue]="null">—</option>@for (p of liste(l.resultats); track p[0]) { <option [ngValue]="p[0]">{{ p[1] }}</option> }</select></label>
           </div>
@@ -747,8 +761,9 @@
 <!-- ================================================= Modale accouchement (OMS) -->
 <app-modale [ouverte]="modale === 'accouchement'" [titre]="editionId ? 'Modifier l’accouchement' : 'Enregistrer l’accouchement'" icone="child_friendly" largeur="58rem" [occupee]="occupe" (fermee)="fermer()">
   @if (modale === 'accouchement' && ref && accouchement) {
+    <app-etapes [etapes]="etapesAccouchement" [courante]="'' + pas" [libre]="!!editionId" libelle="Étapes de l’accouchement" (choisie)="aller(+$event)" />
     <form id="form-accouchement" class="formulaire" (ngSubmit)="enregistrerAccouchement()">
-      <fieldset>
+      <fieldset [hidden]="pas !== 0">
         <legend>1re période · Travail</legend>
         @if (!editionId && dossier?.admission; as adm) {
           <p class="repris"><mat-icon aria-hidden="true">auto_fix_high</mat-icon> Repris de l’admission du {{ adm.admiseLe | date:'d MMM à HH:mm':'UTC':'fr' }}
@@ -772,7 +787,7 @@
         @if (accouchement.liquide === 'MECONIAL') { <p class="ui-alerte">Liquide méconial : surveillez le rythme cardiaque fœtal et préparez la réanimation.</p> }
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 1">
         <legend>2e période · Naissance</legend>
         <div class="ui-grille">
           <label class="ui-field">Date et heure de naissance (Bamako) <input type="datetime-local" name="survenuLe" [(ngModel)]="accouchement.survenuLe" required></label>
@@ -807,7 +822,7 @@
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 2">
         <legend>3e période · Délivrance (GATPA)</legend>
         <div class="mesures">
           <label class="ui-field large-2">Utérotonique dans la minute
@@ -830,7 +845,7 @@
         @if (accouchement.mode !== 'CESARIENNE' && !gatpaComplete) { <p class="aide alerte-douce">GATPA incomplète : utérotonique, traction contrôlée et massage utérin sont recommandés pour prévenir l’hémorragie.</p> }
       </fieldset>
 
-      <fieldset>
+      <fieldset [hidden]="pas !== 3">
         <legend>Mère · pertes, complications et traitements</legend>
         <div class="mesures">
           <label class="ui-field">Perte sanguine (mL) <input type="number" name="perte" [(ngModel)]="accouchement.perteSanguine" min="0" max="6000" step="50"></label>
@@ -857,6 +872,7 @@
         </div>
       </fieldset>
 
+      <div [hidden]="pas !== 4">
       @if (!editionId) {
         @for (e of accouchement.enfants; track $index; let i = $index) {
           <fieldset class="carte-enfant">
@@ -871,12 +887,19 @@
       } @else {
         <p class="aide">Les nouveau-nés se modifient chacun depuis leur carte, avec le bouton crayon.</p>
       }
+      </div>
       @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
     </form>
   }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
-    <button class="ui-button primary" type="submit" form="form-accouchement" [disabled]="occupe || !accouchementValide">Enregistrer</button>
+    @if (pas > 0) { <button class="ui-button" type="button" (click)="aller(pas - 1)"><mat-icon aria-hidden="true">arrow_back</mat-icon> Précédent</button> }
+    @if (pas < etapesAccouchement.length - 1) {
+      <button class="ui-button" [class.primary]="!editionId" type="button" (click)="suivant('accouchement')"><mat-icon aria-hidden="true">arrow_forward</mat-icon> Valider et continuer</button>
+    }
+    @if (editionId || pas === etapesAccouchement.length - 1) {
+      <button class="ui-button primary" type="submit" form="form-accouchement" [disabled]="occupe || !accouchementValide">Enregistrer l’accouchement</button>
+    }
   </ng-container>
 </app-modale>
 
@@ -984,7 +1007,7 @@
   @if (modale === 'cpon' && ref) {
     <form id="form-cpon" class="formulaire" (ngSubmit)="enregistrerCpon()">
       <div class="ui-grille">
-        <label class="ui-field">Date <input type="date" name="faiteLeS" [(ngModel)]="cpon.faiteLe" [min]="dossier?.finLe ?? ''" [max]="aujourdhui"></label>
+        <label class="ui-field">Date <app-calendrier mode="champ" name="faiteLeS" [(ngModel)]="cpon.faiteLe" [min]="dossier?.finLe ?? ''" [max]="aujourdhui"></app-calendrier></label>
         <div class="calcul">@if (joursCpon !== null) { <strong>J{{ joursCpon }}</strong> après l’accouchement }</div>
       </div>
       <fieldset>
@@ -1031,7 +1054,7 @@
           <label class="ui-field">Méthode choisie
             <select name="methodePf" [(ngModel)]="cpon.methodePf"><option [ngValue]="null">— Aucune / conseil seulement —</option>@for (m of ref.methodesPf; track m.code) { <option [ngValue]="m.code">{{ m.libelle }}</option> }</select></label>
           <label class="ui-field"><span>Précisions PF <small class="facultatif">· facultatif</small></span><input name="pf" [(ngModel)]="cpon.planification" maxlength="120"></label>
-          <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvS" [(ngModel)]="cpon.prochainRendezVous" [min]="cpon.faiteLe ?? ''"></label>
+          <label class="ui-field">Prochain rendez-vous <app-calendrier mode="champ" name="rdvS" [(ngModel)]="cpon.prochainRendezVous" [min]="cpon.faiteLe ?? ''"></app-calendrier></label>
         </div>
         <label class="ui-field"><span>Observations <small class="facultatif">· facultatif</small></span>
           <textarea name="obsS" [(ngModel)]="cpon.observations" maxlength="1000" rows="2"></textarea></label>
@@ -1050,7 +1073,7 @@
   @if (modale === 'pf' && ref && pf) {
     <form id="form-pf" class="formulaire" (ngSubmit)="enregistrerPf()">
       <div class="ui-grille">
-        <label class="ui-field">Date <input type="date" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></label>
+        <label class="ui-field">Date <app-calendrier mode="champ" name="faiteLePf" [(ngModel)]="pf.faiteLe" [max]="aujourdhui" required></app-calendrier></label>
         <label class="ui-field">Type
           <select name="typePf" [(ngModel)]="pf.type">@for (t of ref.typesPf; track t.code) { <option [ngValue]="t.code">{{ t.libelle }}</option> }</select></label>
         <label class="ui-field large">Méthode
@@ -1061,8 +1084,8 @@
         <label class="ui-field">Poids (kg) <input type="number" name="poidsPf" [(ngModel)]="pf.poids" min="30" max="200" step="0.1"></label>
         <label class="ui-field">TA systolique <input type="number" name="tasPf" [(ngModel)]="pf.tensionSystolique" min="60" max="260"></label>
         <label class="ui-field">TA diastolique <input type="number" name="tadPf" [(ngModel)]="pf.tensionDiastolique" min="30" max="180"></label>
-        <label class="ui-field">Prochain rendez-vous <input type="date" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></label>
-        <label class="ui-field">Retrait prévu <input type="date" name="retrait" [(ngModel)]="pf.retraitPrevu" [min]="pf.faiteLe"></label>
+        <label class="ui-field">Prochain rendez-vous <app-calendrier mode="champ" name="rdvPf" [(ngModel)]="pf.prochainRendezVous" [min]="pf.faiteLe"></app-calendrier></label>
+        <label class="ui-field">Retrait prévu <app-calendrier mode="champ" name="retrait" [(ngModel)]="pf.retraitPrevu" [min]="pf.faiteLe"></app-calendrier></label>
       </div>
       <p class="aide">Laissez le rendez-vous et le retrait vides pour qu’ils soient calculés selon la méthode@if (methodePf?.jours) { ({{ methodePf!.jours }} jours@if (methodePf?.parUnite) { par unité }@if (methodePf?.annees) {, retrait à {{ methodePf!.annees }} an(s)}) }.</p>
       <label class="ui-field"><span>Effets secondaires <small class="facultatif">· facultatif</small></span><input name="effets" [(ngModel)]="pf.effetsSecondaires" maxlength="500"></label>
@@ -1093,7 +1116,7 @@
 <app-modale [ouverte]="modale === 'interruption'" titre="Interruption de grossesse" icone="block" [occupee]="occupe" (fermee)="fermer()">
   <form id="form-interruption" class="formulaire" (ngSubmit)="enregistrerInterruption()">
     <p class="aide">À utiliser pour une fausse couche, une grossesse extra-utérine, une interruption médicale ou un transfert définitif. Le suivi sera clos.</p>
-    <label class="ui-field">Date <input type="date" name="dateI" [(ngModel)]="interruption.date" [max]="aujourdhui" required></label>
+    <label class="ui-field">Date <app-calendrier mode="champ" name="dateI" [(ngModel)]="interruption.date" [max]="aujourdhui" required></app-calendrier></label>
     <label class="ui-field">Motif <textarea name="motifI" [(ngModel)]="interruption.motif" maxlength="300" rows="2" required></textarea></label>
     @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   </form>

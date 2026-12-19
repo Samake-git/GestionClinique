@@ -301,8 +301,8 @@
     @if (ficheCouverture.qualite !== 'ASSURE_PRINCIPAL') {
       <label class="ui-field large">Nom de l’assuré principal <input name="principal" [(ngModel)]="ficheCouverture.assurePrincipal" maxlength="160" required></label>
     }
-    <label class="ui-field">Droits ouverts le <input name="debut" type="date" [(ngModel)]="ficheCouverture.debut"></label>
-    <label class="ui-field"><span>Jusqu’au <small class="aide">· facultatif</small></span> <input name="fin" type="date" [(ngModel)]="ficheCouverture.fin"></label>
+    <label class="ui-field">Droits ouverts le <app-calendrier mode="champ" name="debut" [(ngModel)]="ficheCouverture.debut"></app-calendrier></label>
+    <label class="ui-field"><span>Jusqu’au <small class="aide">· facultatif</small></span> <app-calendrier mode="champ" name="fin" [(ngModel)]="ficheCouverture.fin"></app-calendrier></label>
   </form>
   @if (erreur && modale === 'couverture') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
   <ng-container actions>
@@ -319,8 +319,8 @@
         <option [ngValue]="null">Choisir</option>
         @for (o of organismes ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nom }}</option> }
       </select></label>
-    <label class="ui-field">Du <input name="debut" type="date" [(ngModel)]="nouveau.debut" (ngModelChange)="previsualiser()" required></label>
-    <label class="ui-field">Au <input name="fin" type="date" [(ngModel)]="nouveau.fin" (ngModelChange)="previsualiser()" required></label>
+    <label class="ui-field">Du <app-calendrier mode="champ" name="debut" [(ngModel)]="nouveau.debut" (ngModelChange)="previsualiser()" required></app-calendrier></label>
+    <label class="ui-field">Au <app-calendrier mode="champ" name="fin" [(ngModel)]="nouveau.fin" (ngModelChange)="previsualiser()" required></app-calendrier></label>
     @if (nouveau.organismeId) {
       <div class="large apercu">
         @if (apercu === null) { <p class="aide">Recherche des documents…</p> }

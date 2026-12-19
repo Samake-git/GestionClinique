@@ -9,6 +9,8 @@ export interface PatientAccueil {
   age?: number | null;
   ageEstime?: boolean | null;
   dateNaissance?: string | null;
+  /** Inscrit en vitesse à l’accueil : sexe et âge restent à saisir. */
+  ficheACompleter?: boolean | null;
 }
 
 export interface Ticket {
@@ -28,6 +30,12 @@ export interface Ticket {
   estPaye?: boolean;
   dateCreation?: string;
   medecinId?: number;  // Optionnel : ID du médecin qui prend en charge le ticket
+  /** Libellé de l'état, le même partout : En attente, Pris en charge, En consultation, Traité. */
+  etatLibelle?: string;
+  /** Médecin qui a pris le ticket (null tant qu'il est en attente). */
+  priseEnCharge?: {medecinId: number; medecin: string; le?: string | null} | null;
+  /** Vrai quand le ticket est pris par la personne connectée. */
+  prisParMoi?: boolean;
   /** Triage déjà saisi / consultation déjà ouverte (liste de l'accueil). */
   trie?: boolean | null;
   consulte?: boolean | null;

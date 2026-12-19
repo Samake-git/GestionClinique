@@ -2,10 +2,7 @@
   <header class="ui-heading">
     <div><h1>Soins infirmiers</h1><p>Prises du jour, surveillance et transmissions des patients hospitalisés.</p></div>
     <div class="jour" role="group" aria-label="Jour affiché">
-      <button class="ui-button ui-icone" type="button" (click)="changerJour(-1)" aria-label="Jour précédent"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
-      <strong>{{ jour | date:'EEEE d MMMM':'':'fr' }}</strong>
-      <button class="ui-button ui-icone" type="button" (click)="changerJour(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
-      @if (!estAujourdhui) { <button class="ui-button" type="button" (click)="revenirAujourdhui()">Aujourd’hui</button> }
+      <app-calendrier [jour]="jour" (jourChange)="choisirJour($event)" libelle="Jour affiché" />
     </div>
     <app-guide cle="soins" />
       </header>

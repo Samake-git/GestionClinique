@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 
 // services/type-analyse.service.ts
 import { Injectable } from '@angular/core';
@@ -16,7 +17,7 @@ export class TypeAnalyseService {
 
   // Méthode pour récupérer le JWT stocké dans localStorage
   private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   // Méthode pour générer les headers avec le JWT

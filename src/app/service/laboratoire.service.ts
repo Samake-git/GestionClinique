@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, shareReplay } from 'rxjs';
@@ -345,6 +346,8 @@ export interface DemandeAnalyse {
   categorie?: string | null;
   /** L'analyse est réglée à la caisse (null : information non calculée). Hors urgence, pas de prélèvement avant. */
   regle?: boolean | null;
+  /** Médecin (ou compte) qui a demandé l'examen. */
+  prescripteur?: string | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -503,6 +506,6 @@ export class LaboratoireService {
   }
 
   private options() {
-    return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}};
+    return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
   }
 }

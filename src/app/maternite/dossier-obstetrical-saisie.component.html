@@ -1,0 +1,377 @@
+<app-modale [ouverte]="ouverte()" titre="Dossier obstétrical" icone="assignment"
+  [sousTitre]="vue() ? (vue()!.patiente + (vue()!.fiche.numero ? ' · ' + vue()!.fiche.numero : ' · nouveau dossier')) : ''"
+  largeur="72rem" [occupee]="occupe()" (fermee)="fermer()">
+  @if (!vue()) {
+    @if (erreur()) { <p class="ui-alerte" role="alert">{{ erreur() }}</p> } @else { <p class="chargement">Chargement du dossier…</p> }
+  } @else {
+    <app-etapes [etapes]="etapes()" [courante]="etape()" [libre]="vue()!.creee" libelle="Étapes du dossier obstétrical" (choisie)="aller($event)" />
+
+    <div class="consigne"><mat-icon aria-hidden="true">lightbulb</mat-icon>
+      <div><strong>{{ explications[etape()].titre }}</strong><span>{{ explications[etape()].texte }}</span></div></div>
+
+    @if (message()) { <p class="succes" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ message() }}</p> }
+    @if (erreur()) { <p class="ui-alerte" role="alert">{{ erreur() }}</p> }
+
+    <form id="form-dossier-obs" class="saisie" (ngSubmit)="valider()">
+      @switch (etape()) {
+
+        @case ('ADMISSION') {
+          <fieldset>
+            <legend>Hospitalisation</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>Date et heure d’entrée <b class="requis">*</b></span>
+                <span class="avec-bouton"><input type="datetime-local" name="entreeLe" [(ngModel)]="f.entreeLe" [max]="maintenant">
+                  <button type="button" class="mini" (click)="maintenantDans('entreeLe')">Maintenant</button></span></label>
+              <label class="ui-field">Salle <input name="salle" [(ngModel)]="f.salle" maxlength="60" placeholder="Ex. Salle d’accouchement 2"></label>
+              <label class="ui-field">Lit <input name="lit" [(ngModel)]="f.lit" maxlength="30" placeholder="Ex. 4"></label>
+              <label class="ui-field">Date et heure de sortie <input type="datetime-local" name="sortieLe" [(ngModel)]="f.sortieLe" [max]="maintenant"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Référence</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Adressée par <input name="adresseePar" [(ngModel)]="f.adresseePar" maxlength="150" placeholder="Ex. CSCom de Sabalibougou, venue d’elle-même…"></label>
+              <label class="ui-field">Pour (motif de la référence) <input name="motifReference" [(ngModel)]="f.motifReference" maxlength="300" placeholder="Ex. travail prolongé, HTA, utérus cicatriciel"></label>
+              <label class="ui-field large">Résumé <textarea name="resume" [(ngModel)]="f.resume" maxlength="2000" rows="3" placeholder="Résumé de l’histoire à l’arrivée"></textarea></label>
+            </div>
+          </fieldset>
+        }
+
+        @case ('IDENTITE') {
+          <div class="identite"><mat-icon aria-hidden="true">badge</mat-icon>
+            <div><strong>{{ vue()!.patiente }}</strong>
+              <span>{{ vue()!.numeroDossierPatient ?? 'Sans n° de dossier' }}@if (vue()!.age) { · {{ vue()!.age }} ans }@if (vue()!.adresse) { · {{ vue()!.adresse }} }@if (vue()!.telephone) { · {{ vue()!.telephone }} }</span>
+              <small>Nom, âge, adresse et téléphone viennent de la fiche patient (modifiables depuis « Patients »).</small></div></div>
+          <fieldset>
+            <legend>Situation</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>État matrimonial <b class="requis">*</b></span>
+                <select name="etatMatrimonial" [(ngModel)]="f.etatMatrimonial"><option [ngValue]="null">—</option>
+                  @for (o of liste(L.etatMatrimonial); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              @if (f.etatMatrimonial === 'MARIEE_POLYGAME') {
+                <label class="ui-field">Nombre de coépouses <input type="number" name="coepouses" [(ngModel)]="f.nombreCoepouses" min="1" max="10"></label>
+              }
+              <label class="ui-field"><span>Nationalité <b class="requis">*</b></span> <input name="nationalite" [(ngModel)]="f.nationalite" maxlength="60" list="nationalites"></label>
+              <label class="ui-field">Ethnie <input name="ethnie" [(ngModel)]="f.ethnie" maxlength="60" list="ethnies"></label>
+              <label class="ui-field">Profession <input name="profession" [(ngModel)]="f.profession" maxlength="100"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Groupe sanguin et dépistages</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Groupe sanguin <select name="groupe" [(ngModel)]="f.groupeSanguin"><option [ngValue]="null">Inconnu</option>
+                @for (o of liste(L.groupe); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Rhésus <select name="rhesus" [(ngModel)]="f.rhesus"><option [ngValue]="null">Inconnu</option>
+                @for (o of liste(L.rhesus); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Test d’Emmel <select name="emmel" [(ngModel)]="f.testEmmel"><option [ngValue]="null">—</option>
+                @for (o of liste(L.resultat); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Électrophorèse de l’hémoglobine <input name="electro" [(ngModel)]="f.electrophorese" maxlength="10" list="electros" placeholder="AA, AS, SS, SC…"></label>
+              <label class="ui-field">Sérologie VIH <select name="vih" [(ngModel)]="f.serologieVih"><option [ngValue]="null">—</option>
+                @for (o of liste(L.vih); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+            </div>
+            @if (!f.groupeSanguin || !f.rhesus) { <p class="aide"><mat-icon aria-hidden="true">info</mat-icon> Sans groupe sanguin ni rhésus, demandez-les au laboratoire : ils sont indispensables en cas d’hémorragie.</p> }
+            @if (f.rhesus === 'NEGATIF') { <p class="ui-alerte">Rhésus négatif : notez le rhésus du procréateur à l’étape suivante. Anti-D dans les 72 heures si l’enfant est rhésus positif.</p> }
+            @if (f.serologieVih === 'POSITIF') { <p class="ui-alerte">VIH positif : appliquez le protocole PTME (onglet PTME du dossier).</p> }
+          </fieldset>
+        }
+
+        @case ('PROCREATEUR') {
+          <fieldset>
+            <legend>Identité</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Nom <input name="pereNom" [(ngModel)]="f.pereNom" maxlength="80"></label>
+              <label class="ui-field">Prénom <input name="perePrenom" [(ngModel)]="f.perePrenom" maxlength="80"></label>
+              <label class="ui-field">Âge <input type="number" name="pereAge" [(ngModel)]="f.pereAge" min="14" max="100"></label>
+              <label class="ui-field">Téléphone <input name="pereTel" [(ngModel)]="f.pereTelephone" maxlength="30" inputmode="tel"></label>
+              <label class="ui-field">Ethnie <input name="pereEthnie" [(ngModel)]="f.pereEthnie" maxlength="60" list="ethnies"></label>
+              <label class="ui-field">Profession <input name="pereProfession" [(ngModel)]="f.pereProfession" maxlength="100"></label>
+              <label class="ui-field">Nationalité <input name="pereNationalite" [(ngModel)]="f.pereNationalite" maxlength="60" list="nationalites"></label>
+              <label class="ui-field large">Adresse <input name="pereAdresse" [(ngModel)]="f.pereAdresse" maxlength="200"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Groupe sanguin et dépistages</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Groupe sanguin <select name="pereGroupe" [(ngModel)]="f.pereGroupeSanguin"><option [ngValue]="null">Inconnu</option>
+                @for (o of liste(L.groupe); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Rhésus <select name="pereRhesus" [(ngModel)]="f.pereRhesus"><option [ngValue]="null">Inconnu</option>
+                @for (o of liste(L.rhesus); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Test d’Emmel <select name="pereEmmel" [(ngModel)]="f.pereTestEmmel"><option [ngValue]="null">—</option>
+                @for (o of liste(L.resultat); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Électrophorèse <input name="pereElectro" [(ngModel)]="f.pereElectrophorese" maxlength="10" list="electros"></label>
+              <label class="ui-field">Sérologie VIH <select name="pereVih" [(ngModel)]="f.pereSerologieVih"><option [ngValue]="null">—</option>
+                @for (o of liste(L.vih); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+            </div>
+            @if (f.rhesus === 'NEGATIF' && f.pereRhesus === 'POSITIF') { <p class="ui-alerte">Femme rhésus négatif et procréateur positif : risque d’incompatibilité, anti-D après l’accouchement si l’enfant est positif.</p> }
+          </fieldset>
+        }
+
+        @case ('ANTECEDENTS') {
+          <fieldset>
+            <legend>Antécédents personnels</legend>
+            <div class="ui-grille deux">
+              @for (c of [['atcdMedicaux', 'Médicaux', 'HTA, diabète, drépanocytose, asthme, épilepsie…'], ['atcdChirurgicaux', 'Chirurgicaux', 'Césarienne, myomectomie, appendicectomie…'],
+                         ['atcdFamiliaux', 'Familiaux', 'HTA, diabète, jumeaux, malformations…'], ['atcdGynecologiques', 'Gynécologiques', 'Infertilité, fibrome, IST, excision, cycles…']]; track c[0]) {
+                <label class="ui-field"><span>{{ c[1] }} <b class="requis">*</b></span>
+                  <span class="avec-bouton haut"><textarea [name]="c[0]" [(ngModel)]="$any(f)[c[0]]" maxlength="1000" rows="2" [placeholder]="c[2]"></textarea>
+                    <button type="button" class="mini" (click)="ras($any(c[0]))">RAS</button></span></label>
+              }
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Antécédents obstétricaux (grossesses précédentes)</legend>
+            @if (antecedents(); as a) {
+              <p class="resume-atcd">Gestité <b>{{ a.gestite + 1 }}</b> (avec celle-ci) · parité <b>{{ a.parite }}</b> · avortements <b>{{ a.avortements }}</b>
+                · enfants vivants <b>{{ a.enfantsVivants }}</b>@if (a.cesariennes) { · <b class="rouge">{{ a.cesariennes }} césarienne(s) : utérus cicatriciel</b> }@if (a.mortsNes) { · mort-nés <b>{{ a.mortsNes }}</b> }</p>
+              @if (a.liste.length) {
+                <div class="data-table-scroll"><table class="tableau-atcd">
+                  <thead><tr><th>N° / année</th><th>Issue</th><th>Accouchement</th><th>Enfant</th><th></th></tr></thead>
+                  <tbody>@for (x of a.liste; track x.id) {
+                    <tr><td>{{ x.rang ?? '—' }} / {{ x.annee ?? '—' }}</td>
+                      <td>{{ x.issueLibelle }}@if (x.termeSemaines) { · {{ x.termeSemaines }} SA }</td>
+                      <td>{{ x.mode ? L.modeAnterieur[x.mode] : '—' }}@if (x.lieu) { · {{ x.lieu }} }@if (x.complications) { <small>{{ x.complications }}</small> }</td>
+                      <td>@if (x.enfantEtat) { {{ L.etatEnfant[x.enfantEtat] }}@if (x.enfantSexe) { · {{ x.enfantSexe === 'F' ? 'fille' : 'garçon' }} }@if (x.enfantPoids) { · {{ x.enfantPoids }} g } } @else { — }</td>
+                      <td><button type="button" class="icone" (click)="retirerAntecedent(x.id)" aria-label="Retirer cet antécédent"><mat-icon>delete_outline</mat-icon></button></td></tr>
+                  }</tbody></table></div>
+              } @else { <p class="aide">Aucune grossesse antérieure enregistrée (primigeste, ou à compléter ci-dessous).</p> }
+            }
+            <div class="ajout-atcd">
+              <label class="ui-field">N° <input type="number" name="nRang" [(ngModel)]="nouvel.rang" min="1" max="30"></label>
+              <label class="ui-field">Année <input type="number" name="nAnnee" [(ngModel)]="nouvel.annee" min="1960" [max]="anneeMax"></label>
+              <label class="ui-field">Issue <select name="nIssue" [(ngModel)]="nouvel.issue">@for (o of liste(L.issue); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field">Terme (SA) <input type="number" name="nTerme" [(ngModel)]="nouvel.termeSemaines" min="4" max="45"></label>
+              @if (nouvel.issue === 'ACCOUCHEMENT') {
+                <label class="ui-field">Mode <select name="nMode" [(ngModel)]="nouvel.mode">@for (o of liste(L.modeAnterieur); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+                <label class="ui-field">Enfant <select name="nEtat" [(ngModel)]="nouvel.enfantEtat">@for (o of liste(L.etatEnfant); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+                <label class="ui-field">Sexe <select name="nSexe" [(ngModel)]="nouvel.enfantSexe"><option [ngValue]="null">—</option><option value="F">Fille</option><option value="M">Garçon</option></select></label>
+                <label class="ui-field">Poids (g) <input type="number" name="nPoids" [(ngModel)]="nouvel.enfantPoids" min="300" max="6500"></label>
+              }
+              <label class="ui-field">Lieu <input name="nLieu" [(ngModel)]="nouvel.lieu" maxlength="120" placeholder="Domicile, CSCom…"></label>
+              <label class="ui-field">Complications <input name="nCompl" [(ngModel)]="nouvel.complications" maxlength="300" placeholder="Hémorragie, éclampsie…"></label>
+              <button type="button" class="ui-button" (click)="ajouterAntecedent()" [disabled]="occupe() || !nouvel.issue"><mat-icon aria-hidden="true">add</mat-icon> Ajouter</button>
+            </div>
+          </fieldset>
+        }
+
+        @case ('GROSSESSE') {
+          <fieldset>
+            <legend>Grossesse actuelle</legend>
+            <div class="ui-grille">
+              <div class="calcul">Intervalle intergénésique :
+                <strong>{{ vue()!.durees.intervalleIntergenesiqueMois === null ? 'non calculable (date du dernier accouchement inconnue)' : vue()!.durees.intervalleIntergenesiqueMois + ' mois' }}</strong></div>
+              <label class="ui-field">Intervention intergénésique <input name="iig" [(ngModel)]="f.interventionIntergenesique" maxlength="300" placeholder="Ex. curetage en 2023, aucune"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Examen médical</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Poids avant la grossesse (kg) <input type="number" name="poidsAvant" [(ngModel)]="f.poidsAvantGrossesse" min="30" max="200" step="0.1"></label>
+              <label class="ui-field"><span>Tension artérielle <b class="requis">*</b></span>
+                <span class="tension"><input type="number" name="tas" [(ngModel)]="f.tensionSystolique" min="60" max="260" aria-label="Systolique"> /
+                  <input type="number" name="tad" [(ngModel)]="f.tensionDiastolique" min="30" max="160" aria-label="Diastolique"> mmHg</span></label>
+              <label class="ui-field"><span>Coloration des muqueuses <b class="requis">*</b></span>
+                <select name="muq" [(ngModel)]="f.muqueuses"><option [ngValue]="null">—</option>@for (o of liste(L.muqueuses); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+            </div>
+            <div class="entete-ligne"><span>Appareils</span><button type="button" class="mini" (click)="toutNormal()">Tout normal</button></div>
+            <div class="ui-grille">
+              <label class="ui-field">Cardio-vasculaire <input name="cardio" [(ngModel)]="f.appareilCardio" maxlength="300"></label>
+              <label class="ui-field">Respiratoire <input name="respi" [(ngModel)]="f.appareilRespiratoire" maxlength="300"></label>
+              <label class="ui-field">Digestif <input name="digestif" [(ngModel)]="f.appareilDigestif" maxlength="300"></label>
+              <label class="ui-field">Urinaire <input name="urinaire" [(ngModel)]="f.appareilUrinaire" maxlength="300"></label>
+              <label class="ui-field">Locomoteur <input name="loco" [(ngModel)]="f.appareilLocomoteur" maxlength="300"></label>
+            </div>
+            <p class="aide"><mat-icon aria-hidden="true">table_view</mat-icon> Le tableau « Surveillance de la grossesse » (CPN 1 à 4) se remplit dans l’onglet Consultations prénatales ; il est repris tel quel à l’impression du dossier.</p>
+          </fieldset>
+        }
+
+        @case ('ENTREE') {
+          <fieldset>
+            <legend>Entrée en salle de travail</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>Date et heure d’entrée en salle <b class="requis">*</b></span>
+                <span class="avec-bouton"><input type="datetime-local" name="entreeSalle" [(ngModel)]="f.entreeSalleTravail" [max]="maintenant">
+                  <button type="button" class="mini" (click)="maintenantDans('entreeSalleTravail')">Maintenant</button></span></label>
+              <label class="ui-field">Surveillance du travail effectuée par <input name="surv" [(ngModel)]="f.surveillancePar" maxlength="120"></label>
+              <label class="ui-field">Accouchement effectué par <input name="accPar" [(ngModel)]="f.accouchementPar" maxlength="120"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>1 · Examen obstétrical</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Inspection <input name="insp" [(ngModel)]="f.inspection" maxlength="300" placeholder="Utérus ovoïde, cicatrice…"></label>
+              <label class="ui-field">Palpation <input name="palp" [(ngModel)]="f.palpation" maxlength="300" placeholder="Contractions, présentation…"></label>
+              <label class="ui-field"><span>Hauteur utérine (cm) <b class="requis">*</b></span> <input type="number" name="hu" [(ngModel)]="f.hauteurUterine" min="10" max="50" step="0.5"></label>
+              <label class="ui-field"><span>BCF (battements/min) <b class="requis">*</b></span> <input type="number" name="bcf" [(ngModel)]="f.bruitsCoeur" min="50" max="220" [class.hors-norme]="alerteBcf"></label>
+            </div>
+            @if (alerteBcf) { <p class="ui-alerte">BCF hors de la normale (110 à 160) : décubitus latéral gauche, recontrôle dans 15 minutes, avis médical si persistant.</p> }
+            <div class="ui-grille">
+              <label class="ui-field"><span>Présentation · nature <b class="requis">*</b></span> <input name="presNat" [(ngModel)]="f.presentationNature" maxlength="60" list="presentations" placeholder="Sommet, siège, face…"></label>
+              <label class="ui-field">Orientation <input name="presOr" [(ngModel)]="f.presentationOrientation" maxlength="60" placeholder="OIGA, OIDP…"></label>
+              <label class="ui-field">Hauteur <select name="presH" [(ngModel)]="f.presentationHauteur"><option [ngValue]="null">—</option>@for (o of liste(L.hauteur); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+            </div>
+            <div class="ui-grille">
+              <label class="ui-field">Col · longueur <input name="colL" [(ngModel)]="f.colLongueur" maxlength="30" placeholder="Long, mi-long, court, effacé"></label>
+              <label class="ui-field">Direction <select name="colD" [(ngModel)]="f.colDirection"><option [ngValue]="null">—</option>@for (o of liste(L.direction); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              <label class="ui-field"><span>Dilatation (cm) <b class="requis">*</b></span> <input type="number" name="colDil" [(ngModel)]="f.colDilatation" min="0" max="10"></label>
+              <label class="ui-field"><span>Membranes <b class="requis">*</b></span> <select name="memb" [(ngModel)]="f.membranes"><option [ngValue]="null">—</option>@for (o of liste(L.membranes); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+              @if (f.membranes === 'ROMPUES') { <label class="ui-field">Rompues le <input type="datetime-local" name="membLe" [(ngModel)]="f.membranesRompuesLe" [max]="maintenant"></label> }
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Bassin</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Bi-crête (cm) <input type="number" name="biCrete" [(ngModel)]="f.bassinBiCrete" min="18" max="40" step="0.5"><small>Normale ≈ 28 cm</small></label>
+              <label class="ui-field">Bitrochantérien (cm) <input type="number" name="biTroch" [(ngModel)]="f.bassinBitrochanterien" min="22" max="45" step="0.5"><small>Normale ≈ 32 cm</small></label>
+              <label class="ui-field">Conjuguée externe (cm) <input type="number" name="conj" [(ngModel)]="f.bassinConjugueeExterne" min="12" max="28" step="0.5"><small>Baudelocque, normale ≥ 18 cm</small></label>
+            </div>
+            <div class="ui-choix-groupe" role="radiogroup" aria-label="Appréciation du bassin"><span class="etiquette">Appréciation <b class="requis">*</b></span>
+              @for (o of liste(L.bassin); track o[0]) { <label class="ui-choix"><input type="radio" name="bassin" [value]="o[0]" [(ngModel)]="f.bassin"> {{ o[1] }}</label> }</div>
+            @if (alerteBassin) { <p class="ui-alerte">Bassin rétréci : risque de disproportion fœto-pelvienne, avis médical (épreuve du travail ou césarienne).</p> }
+          </fieldset>
+          <fieldset>
+            <legend>2 · Examen général</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Taille (cm) <input type="number" name="taille" [(ngModel)]="f.tailleEntree" min="120" max="200"></label>
+              <label class="ui-field">Poids (kg) <input type="number" name="poids" [(ngModel)]="f.poidsEntree" min="30" max="220" step="0.1"></label>
+              <label class="ui-field"><span>Tension artérielle <b class="requis">*</b></span>
+                <span class="tension"><input type="number" name="etas" [(ngModel)]="f.entreeSystolique" min="60" max="260" aria-label="Systolique" [class.hors-norme]="alerteTension"> /
+                  <input type="number" name="etad" [(ngModel)]="f.entreeDiastolique" min="30" max="160" aria-label="Diastolique" [class.hors-norme]="alerteTension"></span></label>
+              <label class="ui-field"><span>Température (°C) <b class="requis">*</b></span> <input type="number" name="temp" [(ngModel)]="f.temperatureEntree" min="34" max="43" step="0.1"></label>
+              <label class="ui-field">Cœur <input name="coeur" [(ngModel)]="f.coeur" maxlength="200" placeholder="Normal"></label>
+              <label class="ui-field">Poumons <input name="poumons" [(ngModel)]="f.poumons" maxlength="200" placeholder="Normal"></label>
+            </div>
+            <div class="ui-choix-groupe">
+              <label class="ui-choix"><input type="checkbox" name="oedemes" [(ngModel)]="f.oedemes"> Œdèmes</label>
+              <label class="ui-choix"><input type="checkbox" name="anemie" [(ngModel)]="f.anemie"> Anémie clinique</label>
+            </div>
+            @if (alerteTension) { <p class="ui-alerte">Tension ≥ 140/90 : recherchez une pré-éclampsie (protéinurie, céphalées, troubles visuels).</p> }
+          </fieldset>
+          <fieldset>
+            <legend>3 · Pronostic de l’accouchement <b class="requis">*</b></legend>
+            <div class="ui-choix-groupe">@for (o of liste(L.pronostic); track o[0]) { <label class="ui-choix"><input type="radio" name="pronostic" [value]="o[0]" [(ngModel)]="f.pronostic"> {{ o[1] }}</label> }</div>
+          </fieldset>
+        }
+
+        @case ('TRAVAIL') {
+          <fieldset>
+            <legend>Dilatation</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Début <input type="datetime-local" name="dilD" [(ngModel)]="f.dilatationDebut" [max]="maintenant"></label>
+              <label class="ui-field">Fin (dilatation complète) <input type="datetime-local" name="dilF" [(ngModel)]="f.dilatationFin" [max]="maintenant"></label>
+              <div class="calcul">Durée : <strong>{{ ecart(f.dilatationDebut, f.dilatationFin) }}</strong></div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Membranes et liquide amniotique</legend>
+            <div class="ui-grille">
+              <div class="ui-choix-groupe">@for (o of liste(L.rupture); track o[0]) { <label class="ui-choix"><input type="radio" name="rupture" [value]="o[0]" [(ngModel)]="f.rupture"> {{ o[1] }}</label> }</div>
+              <label class="ui-field">Date et heure de la rupture <input type="datetime-local" name="rupLe" [(ngModel)]="f.ruptureLe" [max]="maintenant"></label>
+            </div>
+            <div class="ui-choix-groupe"><span class="etiquette">Liquide</span>@for (o of liste(L.liquide); track o[0]) { <label class="ui-choix"><input type="radio" name="liquide" [value]="o[0]" [(ngModel)]="f.liquide"> {{ o[1] }}</label> }</div>
+            @if (f.liquide === 'TEINTE') { <p class="ui-alerte">Liquide teinté : surveillance rapprochée des BCF et préparation à la réanimation du nouveau-né.</p> }
+            <label class="ui-field">Hauteur de la présentation <select name="hpt" [(ngModel)]="f.hauteurPresentationTravail"><option [ngValue]="null">—</option>@for (o of liste(L.hauteur); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+          </fieldset>
+          <fieldset>
+            <legend>Expulsion</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Début <input type="datetime-local" name="expD" [(ngModel)]="f.expulsionDebut" [max]="maintenant"></label>
+              <label class="ui-field">Fin (naissance) <input type="datetime-local" name="expF" [(ngModel)]="f.expulsionFin" [max]="maintenant"></label>
+              <div class="calcul">Durée : <strong>{{ ecart(f.expulsionDebut, f.expulsionFin) }}</strong><br>Durée totale du travail : <strong>{{ ecart(f.dilatationDebut || f.entreeSalleTravail, f.expulsionFin) }}</strong></div>
+            </div>
+            <label class="ui-choix"><input type="checkbox" name="episio" [(ngModel)]="f.episiotomie"> Épisiotomie</label>
+            <label class="ui-field">Thérapeutiques <textarea name="therap" [(ngModel)]="f.therapeutiques" maxlength="1000" rows="2" placeholder="Ocytocine, antibiotiques, sulfate de magnésium, perfusion…"></textarea></label>
+          </fieldset>
+        }
+
+        @case ('DELIVRANCE') {
+          <fieldset>
+            <legend>Délivrance</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>Date et heure <b class="requis">*</b></span> <input type="datetime-local" name="delLe" [(ngModel)]="f.delivranceLe" [max]="maintenant"></label>
+              <label class="ui-field"><span>Pertes de sang (mL) <b class="requis">*</b></span> <input type="number" name="pertes" [(ngModel)]="f.pertesSang" min="0" max="6000" step="50" [class.hors-norme]="alertePertes"></label>
+              <div class="calcul">Délai après la naissance : <strong>{{ ecart(f.expulsionFin, f.delivranceLe) }}</strong></div>
+            </div>
+            <div class="ui-choix-groupe"><span class="etiquette">Type <b class="requis">*</b></span>@for (o of liste(L.delivrance); track o[0]) { <label class="ui-choix"><input type="radio" name="typeDel" [value]="o[0]" [(ngModel)]="f.typeDelivrance"> {{ o[1] }}</label> }</div>
+            @if (alertePertes) { <p class="ui-alerte">500 mL ou plus : hémorragie du post-partum (voie basse). Massage utérin, ocytocine, révision utérine, voie veineuse.</p> }
+          </fieldset>
+          <fieldset>
+            <legend>Examen du délivre</legend>
+            <div class="trois">
+              <div class="bloc-delivre"><h4>Placenta</h4>
+                <div class="ui-choix-groupe"><label class="ui-choix"><input type="radio" name="plInt" [value]="true" [(ngModel)]="f.placentaIntegre"> Complet</label>
+                  <label class="ui-choix"><input type="radio" name="plInt" [value]="false" [(ngModel)]="f.placentaIntegre"> Incomplet</label></div>
+                <label class="ui-field">Poids (g) <input type="number" name="plPoids" [(ngModel)]="f.placentaPoids" min="100" max="2000" step="10"></label>
+                <label class="ui-field">Anomalies <input name="plAno" [(ngModel)]="f.placentaAnomalies" maxlength="300" placeholder="Infarctus, cotylédon manquant…"></label></div>
+              <div class="bloc-delivre"><h4>Membranes</h4>
+                <div class="ui-choix-groupe"><label class="ui-choix"><input type="radio" name="mbInt" [value]="true" [(ngModel)]="f.membranesIntegres"> Complètes</label>
+                  <label class="ui-choix"><input type="radio" name="mbInt" [value]="false" [(ngModel)]="f.membranesIntegres"> Incomplètes</label></div>
+                <label class="ui-field">Point de rupture (cm du bord) <input type="number" name="ptRup" [(ngModel)]="f.pointRupture" min="0" max="40" step="0.5"></label></div>
+              <div class="bloc-delivre"><h4>Cordon</h4>
+                <label class="ui-field">Longueur (cm) <input type="number" name="cdL" [(ngModel)]="f.cordonLongueur" min="10" max="150"></label>
+                <label class="ui-field">Insertion <select name="cdIns" [(ngModel)]="f.cordonInsertion"><option [ngValue]="null">—</option>@for (o of liste(L.insertion); track o[0]) { <option [ngValue]="o[0]">{{ o[1] }}</option> }</select></label>
+                <label class="ui-field">Anomalies <input name="cdAno" [(ngModel)]="f.cordonAnomalies" maxlength="300" placeholder="Circulaire, nœud, artère unique…"></label></div>
+            </div>
+            @if (f.placentaIntegre === false || f.membranesIntegres === false) { <p class="ui-alerte">Délivre incomplet : révision utérine (risque d’hémorragie et d’infection).</p> }
+          </fieldset>
+          @if (!vue()!.cesarienne) {
+            <label class="ui-choix intervention"><input type="checkbox" name="avecInt" [ngModel]="avecIntervention()" (ngModelChange)="avecIntervention.set($event)"> Il y a eu une intervention au bloc (ajoute l’étape « Intervention »)</label>
+          }
+        }
+
+        @case ('INTERVENTION') {
+          <fieldset>
+            <legend>Intervention</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>Date <b class="requis">*</b></span> <app-calendrier mode="champ" name="intLe" [(ngModel)]="f.interventionLe" [max]="maintenant.slice(0, 10)" /></label>
+              <label class="ui-field"><span>Nature <b class="requis">*</b></span> <input name="intNat" [(ngModel)]="f.interventionNature" maxlength="150" list="interventions"></label>
+              <label class="ui-field large"><span>Indications <b class="requis">*</b></span> <input name="intInd" [(ngModel)]="f.interventionIndications" maxlength="500" placeholder="Disproportion fœto-pelvienne, souffrance fœtale aiguë, utérus bicicatriciel…"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Horaires</legend>
+            <div class="ui-grille">
+              <label class="ui-field">Entrée en salle d’opération <input type="datetime-local" name="bloc" [(ngModel)]="f.entreeBloc" [max]="maintenant"></label>
+              <label class="ui-field">Début de l’intervention <input type="datetime-local" name="intDeb" [(ngModel)]="f.debutIntervention" [max]="maintenant"></label>
+              <label class="ui-field">Extraction du fœtus <input type="datetime-local" name="extr" [(ngModel)]="f.extractionFoetus" [max]="maintenant"></label>
+              <label class="ui-field">Fin de l’intervention <input type="datetime-local" name="intFin" [(ngModel)]="f.finIntervention" [max]="maintenant"></label>
+            </div>
+            <p class="calcul">Délai incision → extraction : <strong>{{ ecart(f.debutIntervention, f.extractionFoetus) }}</strong> · durée totale : <strong>{{ ecart(f.debutIntervention, f.finIntervention) }}</strong></p>
+          </fieldset>
+          <fieldset>
+            <legend>Équipe et compte rendu</legend>
+            <div class="ui-grille">
+              <label class="ui-field"><span>Opérateur <b class="requis">*</b></span> <input name="op" [(ngModel)]="f.operateur" maxlength="120"></label>
+              <label class="ui-field">Aide <input name="aide" [(ngModel)]="f.aide" maxlength="120"></label>
+              <label class="ui-field"><span>Anesthésiste <b class="requis">*</b></span> <input name="anest" [(ngModel)]="f.anesthesiste" maxlength="120"></label>
+            </div>
+            <label class="ui-field">Compte rendu opératoire <textarea name="cro" [(ngModel)]="f.compteRenduOperatoire" maxlength="4000" rows="6"
+              placeholder="Installation, anesthésie, incision, extraction, délivrance, hystérorraphie, fermeture, incidents…"></textarea></label>
+          </fieldset>
+        }
+      }
+
+      @if (vue()!.alertes.length) {
+        <details class="points" open><summary><mat-icon aria-hidden="true">notification_important</mat-icon> {{ vue()!.alertes.length }} point(s) d’attention dans ce dossier</summary>
+          <ul>@for (a of vue()!.alertes; track a.titre) { <li [attr.data-niveau]="a.niveau"><strong>{{ a.titre }}</strong><span>{{ a.conduite }}</span></li> }</ul></details>
+      }
+    </form>
+
+    <datalist id="nationalites"><option value="Malienne"></option><option value="Burkinabè"></option><option value="Ivoirienne"></option><option value="Guinéenne"></option><option value="Sénégalaise"></option><option value="Nigérienne"></option><option value="Mauritanienne"></option></datalist>
+    <datalist id="ethnies">@for (e of ['Bambara', 'Peulh', 'Soninké', 'Malinké', 'Sonrhaï', 'Dogon', 'Sénoufo', 'Minianka', 'Bobo', 'Bozo', 'Touareg', 'Maure', 'Khassonké', 'Kassonké', 'Dafing']; track e) { <option [value]="e"></option> }</datalist>
+    <datalist id="electros">@for (e of ['AA', 'AS', 'AC', 'SS', 'SC', 'CC']; track e) { <option [value]="e"></option> }</datalist>
+    <datalist id="presentations">@for (e of ['Sommet', 'Siège complet', 'Siège décomplété', 'Face', 'Front', 'Épaule', 'Transverse']; track e) { <option [value]="e"></option> }</datalist>
+    <datalist id="interventions">@for (e of ['Césarienne', 'Laparotomie', 'Hystérectomie d’hémostase', 'Révision utérine sous AG', 'Cerclage', 'Ligature des artères utérines']; track e) { <option [value]="e"></option> }</datalist>
+  }
+
+  <div actions class="pied">
+    @if (vue()) {
+      <button class="ui-button" type="button" (click)="precedent()" [disabled]="occupe() || rang() === 0"><mat-icon aria-hidden="true">arrow_back</mat-icon> Précédent</button>
+      <span class="espace"></span>
+      <button class="ui-button" type="button" (click)="brouillon()" [disabled]="occupe()"><mat-icon aria-hidden="true">save</mat-icon> Brouillon</button>
+      <button class="ui-button primary" type="submit" form="form-dossier-obs" [disabled]="occupe()">
+        <mat-icon aria-hidden="true">{{ derniere() ? 'task_alt' : 'arrow_forward' }}</mat-icon> {{ occupe() ? 'Enregistrement…' : derniere() ? 'Valider' : 'Valider et continuer' }}</button>
+    } @else {
+      <button class="ui-button" type="button" (click)="fermer()">Fermer</button>
+    }
+  </div>
+</app-modale>

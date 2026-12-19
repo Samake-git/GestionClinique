@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
@@ -83,7 +84,7 @@ export class DepensesService {
   parametres() { return this.http.get<{seuilValidation: number}>(`${this.base}/parametres`, this.options()); }
   fixerParametres(seuilValidation: number) { return this.http.put<{seuilValidation: number}>(`${this.base}/parametres`, {seuilValidation}, this.options()); }
 
-  private options() { return {headers: {Authorization: `Bearer ${localStorage.getItem('jwt')}`}}; }
+  private options() { return {headers: {Authorization: `Bearer ${jetonWeb()}`}}; }
 }
 
 export const STATUTS_DEPENSE: Record<StatutDepense, {libelle: string; icone: string}> = {

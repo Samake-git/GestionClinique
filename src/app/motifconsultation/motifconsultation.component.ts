@@ -22,8 +22,8 @@ export class MotifconsultationComponent {
       {cle: 'description', libelle: 'Description', type: 'zone'},
     ],
     lister: () => this.service.getAllmotifconsultations(),
-    creer: this.auth.hasPermission('ACCUEIL.CREATE') ? v => this.service.createMotifconsultation(v) : undefined,
-    modifier: this.auth.hasPermission('ACCUEIL.UPDATE') ? (id, v) => this.service.updateMotifconsultation({...v, id}) : undefined,
-    supprimer: this.auth.hasPermission('ACCUEIL.DELETE') ? id => this.service.deleteMotifconsultation(id) : undefined,
+    creer: this.auth.hasPermission('ACCUEIL.MOTIFS') ? v => this.service.createMotifconsultation(v) : undefined,
+    modifier: this.auth.hasPermission('ACCUEIL.MOTIFS') ? (id, v) => this.service.updateMotifconsultation({...v, id}) : undefined,
+    supprimer: this.auth.hasPermission('ACCUEIL.MOTIFS') ? id => this.service.deleteMotifconsultation(id) : undefined,
   };
 }

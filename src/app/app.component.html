@@ -1,4 +1,4 @@
-@if (auth.isAuthenticated()) {
+@if (auth.isAuthenticated() && !auth.doitChangerMotDePasse()) {
   <a class="skip-link" href="#workspace" (click)="$event.preventDefault(); workspace.focus()">Aller au contenu</a>
   <header class="app-bar">
     <div class="app-brand">
@@ -15,6 +15,10 @@
         <span class="staff-profile"><mat-icon aria-hidden="true">verified_user</mat-icon> Administration</span>
       } @else {
         <span class="staff-profile"><mat-icon aria-hidden="true">badge</mat-icon> Espace du personnel</span>
+      }
+      @if (!auth.isPlatformAdmin()) {
+        <a class="mon-compte" routerLink="/mon-compte" routerLinkActive="actif" title="Mon compte : informations et mot de passe">
+          <mat-icon aria-hidden="true">manage_accounts</mat-icon><span>Mon compte</span></a>
       }
       <button mat-icon-button type="button" aria-label="Se déconnecter" title="Se déconnecter" (click)="logout()">
         <mat-icon>logout</mat-icon>
@@ -67,11 +71,15 @@
       </mat-nav-list>
     </mat-drawer>
     <mat-drawer-content class="workspace-content">
+      <app-bandeau-hors-ligne />
       <div #workspace id="workspace" tabindex="-1" role="region" aria-label="Espace de travail">
         <router-outlet></router-outlet>
       </div>
     </mat-drawer-content>
   </mat-drawer-container>
+  @if (!auth.isPlatformAdmin() && !assistantEnPleinePage()) {
+    <app-assistant-flottant />
+  }
 } @else {
   <router-outlet></router-outlet>
 }

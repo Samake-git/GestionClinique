@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -15,7 +16,7 @@ export class EmploiDuTempsService {
 
    // Méthode pour récupérer le JWT stocké dans localStorage
    private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   // Méthode pour générer les headers avec le JWT

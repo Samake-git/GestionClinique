@@ -1,6 +1,6 @@
 type Service = 'ACCUEIL' | 'PATIENTS' | 'CONSULTATIONS' | 'PRESCRIPTIONS'
-  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION' | 'DEPENSES';
-type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE' | 'PAYER';
+  | 'LABORATOIRE' | 'RENDEZ_VOUS' | 'CAISSE' | 'TRIAGE' | 'DOSSIER' | 'PHARMACIE' | 'HOSPITALISATION' | 'ASSURANCES' | 'SOINS' | 'MATERNITE' | 'REEDUCATION' | 'DEPENSES' | 'VACCINATION' | 'RAPPORTS';
+type Action = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'FACTURER' | 'VALIDER' | 'STOCK' | 'GERER' | 'PRESCRIRE' | 'PAYER' | 'MOTIFS';
 
 export type Permission = `${Service}.${Action}`;
 
@@ -21,6 +21,8 @@ export const permissionServiceLabels: Record<string, string> = {
   MATERNITE: 'Maternité',
   REEDUCATION: 'Rééducation et kinésithérapie',
   DEPENSES: 'Dépenses de la structure',
+  VACCINATION: 'Vaccination des enfants (PEV)',
+  RAPPORTS: 'Rapports mensuels du district (SNIS / DHIS2)',
 };
 
 export const permissionActionLabels: Record<string, string> = {
@@ -28,6 +30,9 @@ export const permissionActionLabels: Record<string, string> = {
   CREATE: 'Créer',
   UPDATE: 'Modifier',
   DELETE: 'Supprimer',
+  'ACCUEIL.MOTIFS': 'Créer et modifier les motifs de consultation et leur prix',
+  'LABORATOIRE.CREATE': 'Demander des analyses',
+  'LABORATOIRE.UPDATE': 'Prélever, saisir les résultats et annuler une demande',
   'CAISSE.CREATE': 'Encaisser',
   'CAISSE.UPDATE': 'Annuler un encaissement',
   'CAISSE.FACTURER': 'Créer une facture et modifier ses lignes',
@@ -51,4 +56,7 @@ export const permissionActionLabels: Record<string, string> = {
   'DEPENSES.CREATE': 'Saisir une dépense, joindre la facture, gérer les fournisseurs',
   'DEPENSES.VALIDER': 'Valider ou rejeter les dépenses, fixer catégories, budgets et charges mensuelles',
   'DEPENSES.PAYER': 'Payer une dépense validée (sortie d’argent)',
+  'VACCINATION.CREATE': 'Vacciner, recopier un carnet, relancer les familles',
+  'VACCINATION.UPDATE': 'Annuler une dose saisie par erreur',
+  'RAPPORTS.READ': 'Produire et exporter le rapport mensuel du district',
 };

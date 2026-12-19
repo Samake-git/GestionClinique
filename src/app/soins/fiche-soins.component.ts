@@ -17,9 +17,10 @@ import { CourbeConstanteComponent, PointConstante } from '../dossier/courbe-cons
 type Onglet = 'planning' | 'traitement' | 'surveillance' | 'transmissions';
 type Modale = 'prescription' | 'nonFait' | 'constantes' | null;
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, CourbeConstanteComponent],
+  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, CourbeConstanteComponent],
   templateUrl: './fiche-soins.component.html',
   styleUrl: './fiche-soins.component.css',
 })
@@ -125,6 +126,7 @@ export class FicheSoinsComponent implements OnInit {
 
   changerOnglet(onglet: Onglet): void { this.onglet = onglet; this.confirmation = ''; this.erreur = ''; }
 
+  choisirJour(j: string): void { if (!j || j === this.jour) return; this.jour = j; this.confirmation = ''; this.charger(); }
   changerJour(decalage: number): void { this.jour = decaler(this.jour, decalage); this.confirmation = ''; this.charger(); }
 
   // ------------------------------------------------------------ Prises
@@ -266,6 +268,13 @@ export class FicheSoinsComponent implements OnInit {
     requete.subscribe({
       next: f => {
         this.occupe = false;
+        if (!f) {
+          // Coupure : la saisie est gardée dans le navigateur et partira seule au retour du réseau, à son heure réelle.
+          if (fermer) this.modale = null;
+          this.confirmation = message.replace(/\.$/, '') + ' hors connexion : envoi automatique au retour du réseau.';
+          ensuite?.();
+          return;
+        }
         this.fiche = f.jour === this.jour ? f : this.fiche;
         if (f.jour !== this.jour) this.charger();
         if (fermer) this.modale = null;

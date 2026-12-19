@@ -307,7 +307,7 @@
       <label class="ui-field">Valeur cible <input type="number" step="any" name="cible" [(ngModel)]="e.saisie.cible" required [disabled]="e.avecMesures"></label>
       <label class="ui-field">Écart-type <input type="number" step="any" min="0" name="et" [(ngModel)]="e.saisie.ecartType" required [disabled]="e.avecMesures"></label>
       <label class="ui-field">Fabricant du contrôle <input name="fabricant" [(ngModel)]="e.saisie.fabricant" maxlength="80"></label>
-      <label class="ui-field">Péremption <input type="date" name="peremption" [(ngModel)]="e.saisie.peremption"></label>
+      <label class="ui-field">Péremption <app-calendrier mode="champ" name="peremption" [(ngModel)]="e.saisie.peremption"></app-calendrier></label>
       @if (e.saisie.cible !== null && e.saisie.ecartType) {
         <p class="muted plein">Zone acceptable (± 2 ET) : {{ e.saisie.cible - 2 * e.saisie.ecartType | number:'1.0-4' }} à {{ e.saisie.cible + 2 * e.saisie.ecartType | number:'1.0-4' }}
           · rejet au-delà de {{ e.saisie.cible - 3 * e.saisie.ecartType | number:'1.0-4' }} / {{ e.saisie.cible + 3 * e.saisie.ecartType | number:'1.0-4' }}</p>
@@ -332,7 +332,7 @@
       <label class="ui-field">Modèle <input name="modele" [(ngModel)]="e.saisie.modele" maxlength="80"></label>
       <label class="ui-field">Numéro de série <input name="serie" [(ngModel)]="e.saisie.numeroSerie" maxlength="80"></label>
       <label class="ui-field">Section <input name="section" [(ngModel)]="e.saisie.section" maxlength="60" placeholder="Biochimie, hématologie…"></label>
-      <label class="ui-field">Mise en service <input type="date" name="miseEnService" [(ngModel)]="e.saisie.miseEnService"></label>
+      <label class="ui-field">Mise en service <app-calendrier mode="champ" name="miseEnService" [(ngModel)]="e.saisie.miseEnService"></app-calendrier></label>
       <label class="ui-field">Maintenance tous les (jours) <input type="number" min="1" max="3650" name="fm" [(ngModel)]="e.saisie.frequenceMaintenance"></label>
       <label class="ui-field">Étalonnage tous les (jours) <input type="number" min="1" max="3650" name="fe" [(ngModel)]="e.saisie.frequenceEtalonnage"></label>
       <label class="ui-field plein">Notes <input name="notes" [(ngModel)]="e.saisie.notes" maxlength="500" placeholder="Contrat de maintenance, contact du technicien…"></label>
@@ -364,7 +364,7 @@
         <select name="nature" [(ngModel)]="i.nature">
           @for (n of naturesPossibles; track n) { <option [value]="n">{{ naturesIntervention[n] }}</option> }
         </select></label>
-      <label class="ui-field">Date <input type="date" name="date" [(ngModel)]="i.date"></label>
+      <label class="ui-field">Date <app-calendrier mode="champ" name="date" [(ngModel)]="i.date"></app-calendrier></label>
       <label class="ui-field plein">Description <textarea name="description" rows="3" [(ngModel)]="i.description" maxlength="500" required
         placeholder="Ex. Changement de la lampe, nettoyage des aiguilles"></textarea></label>
       <label class="ui-field plein">Intervenant (facultatif) <input name="intervenant" [(ngModel)]="i.intervenant" maxlength="120" placeholder="Technicien, société"></label>

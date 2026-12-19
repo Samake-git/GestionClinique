@@ -1,3 +1,4 @@
+import { jetonWeb } from '../service/session-web';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, HostListener, inject, input } from '@angular/core';
@@ -84,7 +85,7 @@ export class FicheIdentiteComponent {
     if (this.fiche?.id === this.patientId()) return;
     this.fiche = undefined;
     this.erreur = '';
-    const jeton = localStorage.getItem('jwt');
+    const jeton = jetonWeb();
     this.http.get<IdentificationPatient>(`/api/medecin/patients/${this.patientId()}/identification`,
       {headers: jeton ? {Authorization: `Bearer ${jeton}`} : {}}).subscribe({
       next: fiche => this.fiche = fiche,

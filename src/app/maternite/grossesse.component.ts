@@ -21,7 +21,7 @@ import { CourbesGrossesseComponent, HU_MAXIMUM, HU_MINIMUM_TERME, huAnormale } f
 import { ficheDe, ficheValide, FormulaireGrossesseComponent } from './formulaire-grossesse.component';
 import { SalleNaissanceComponent } from './salle-naissance.component';
 
-type Onglet = 'prenatal' | 'bilans' | 'ptme' | 'accouchement' | 'suites' | 'cpon' | 'pf' | 'historique';
+type Onglet = 'obstetrical' | 'prenatal' | 'bilans' | 'ptme' | 'accouchement' | 'suites' | 'cpon' | 'pf' | 'historique';
 type Modale = 'cpn' | 'examen' | 'ptme' | 'accouchement' | 'enfant' | 'surveillance' | 'cpon' | 'pf' | 'modifier' | 'interruption' | null;
 /** Bornes et repères cliniques, identiques à ceux du serveur. */
 export const TPI_DEBUT_SA = 13;
@@ -29,9 +29,12 @@ export const TPI_LIMITE_SA = 15;
 export const VAT_DELAIS = ['au premier contact', '≥ 4 semaines après VAT 1', '≥ 6 mois après VAT 2', '≥ 1 an après VAT 3', '≥ 1 an après VAT 4'];
 
 /** Dossier d'une grossesse : CPN, bilans, PTME, accouchement, suites de couches (6 h), CPoN et planification familiale. */
+import { CalendrierComponent } from '../shared/calendrier.component';
+import { DossierObstetricalComponent } from './dossier-obstetrical.component';
+import { EtapeGuidee, EtapesComponent } from '../shared/etapes.component';
 @Component({
   standalone: true,
-  imports: [SituationCaisseComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
+  imports: [DossierObstetricalComponent, EtapesComponent, CalendrierComponent, SituationCaisseComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
     CourbesGrossesseComponent, SalleNaissanceComponent],
   templateUrl: './grossesse.component.html',
   styleUrl: './grossesse.component.css',
@@ -184,6 +187,56 @@ export class GrossesseComponent implements OnInit {
     return (this.cpn.plaintes ?? []).filter(p => this.ref?.plaintes.find(c => c.code === p)?.groupe === 'DANGER');
   }
 
+  // ------------------------------------------------------------ Saisie en étapes (CPN et accouchement)
+
+  /** Étape affichée dans la fenêtre de saisie en cours ; chaque étape est vérifiée avant de passer à la suivante. */
+  pas = 0;
+  private etapesVues = new Set<number>();
+
+  get etapesCpn(): EtapeGuidee[] {
+    return ['Date et plaintes', 'Examen général', 'Examen obstétrical', 'Préventions', 'Conseils et rendez-vous']
+      .map((libelle, i) => ({cle: String(i), libelle, faite: this.etapesVues.has(i) && !this.problemeCpn(i)}));
+  }
+
+  get etapesAccouchement(): EtapeGuidee[] {
+    const noms = ['Travail', 'Naissance', 'Délivrance', 'Mère'];
+    if (!this.editionId) noms.push(this.accouchement && this.accouchement.enfants.length > 1 ? 'Nouveau-nés' : 'Nouveau-né');
+    return noms.map((libelle, i) => ({cle: String(i), libelle, faite: this.etapesVues.has(i) && !this.problemeAccouchement(i)}));
+  }
+
+  /** Ce qui empêche de quitter l'étape i de la CPN (null : rien). */
+  problemeCpn(i: number): string | null {
+    const c = this.cpn;
+    if (i === 0 && !c.faiteLe) return 'Indiquez la date de la consultation.';
+    if (i === 1 && (c.tensionSystolique == null) !== (c.tensionDiastolique == null)) return 'Indiquez les deux chiffres de la tension.';
+    if (i === 3 && c.dosePaludisme != null && this.tpiInterdite) return 'La TPI ne peut pas être donnée à ce terme : retirez la dose.';
+    if (i === 4 && c.prochainRendezVous && c.faiteLe && c.prochainRendezVous <= c.faiteLe) return 'Le prochain rendez-vous doit être après la consultation.';
+    return null;
+  }
+
+  /** Ce qui empêche de quitter l'étape i de l'accouchement (null : rien). */
+  problemeAccouchement(i: number): string | null {
+    const a = this.accouchement;
+    if (!a) return null;
+    if (i === 1) {
+      if (!a.survenuLe) return 'Indiquez la date et l’heure de la naissance.';
+      if (!a.mode) return 'Choisissez le mode d’accouchement.';
+      if ((this.ageAccouchement ?? 0) < 22 * 7) return 'Avant 22 SA, enregistrez une interruption de grossesse et non un accouchement.';
+      if (a.debutTravail && a.debutTravail > a.survenuLe) return 'Le début du travail doit précéder la naissance.';
+    }
+    if (i === 4 && !a.enfants.every(e => !!e.sexe)) return 'Indiquez le sexe de chaque nouveau-né.';
+    return null;
+  }
+
+  aller(i: number): void { this.erreur = ''; this.pas = i; }
+
+  suivant(quelle: 'cpn' | 'accouchement'): void {
+    const probleme = quelle === 'cpn' ? this.problemeCpn(this.pas) : this.problemeAccouchement(this.pas);
+    if (probleme) { this.erreur = probleme; return; }
+    this.etapesVues.add(this.pas);
+    this.aller(this.pas + 1);
+  }
+
   get cpnValide(): boolean {
     const c = this.cpn;
     return !!c.faiteLe && (c.tensionSystolique == null) === (c.tensionDiastolique == null)
@@ -191,6 +244,8 @@ export class GrossesseComponent implements OnInit {
   }
 
   ouvrirCpn(c?: Cpn): void {
+    this.pas = 0;
+    this.etapesVues = new Set(c ? [0, 1, 2, 3, 4] : []);
     this.editionId = c?.id ?? null;
     this.cpn = c ? {
       faiteLe: c.faiteLe, plaintes: [...c.plaintes], plaintesDetail: c.plaintesDetail, poids: c.poids, tensionSystolique: c.tensionSystolique,
@@ -305,6 +360,8 @@ export class GrossesseComponent implements OnInit {
   // ------------------------------------------------------------ Accouchement
 
   ouvrirAccouchement(a?: VueAccouchement): void {
+    this.pas = 0;
+    this.etapesVues = new Set(a ? [0, 1, 2, 3, 4] : []);
     this.editionId = a?.id ?? null;
     if (a) {
       this.accouchement = {...a, survenuLe: this.local(a.survenuLe)!, debutTravail: this.local(a.debutTravail),

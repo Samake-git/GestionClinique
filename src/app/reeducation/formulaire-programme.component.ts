@@ -4,10 +4,11 @@ import { aujourdhui, Cote, FicheProgramme, libellesCotes, libellesSpecialites, S
 import { ChoixDiagnosticComponent } from './choix-diagnostic.component';
 
 /** Champs d'un programme de rééducation (indication, prescription, séances, tarif), partagés par l'ouverture et la modification. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-formulaire-programme',
   standalone: true,
-  imports: [FormsModule, ChoixDiagnosticComponent],
+  imports: [CalendrierComponent, FormsModule, ChoixDiagnosticComponent],
   template: `
     @let f = fiche();
     <fieldset>
@@ -44,7 +45,7 @@ import { ChoixDiagnosticComponent } from './choix-diagnostic.component';
         <label class="ui-field"><span>Médecin prescripteur <small class="facultatif">· facultatif</small></span>
           <input name="prescripteur" [(ngModel)]="f.prescripteur" maxlength="120" placeholder="Dr …"></label>
         <label class="ui-field"><span>Date de la prescription <small class="facultatif">· facultatif</small></span>
-          <input type="date" name="datePrescription" [(ngModel)]="f.datePrescription" [max]="jour"></label>
+          <app-calendrier mode="champ" name="datePrescription" [(ngModel)]="f.datePrescription" [max]="jour"></app-calendrier></label>
         <label class="ui-choix large"><input type="checkbox" name="prescriptionRecue" [(ngModel)]="f.prescriptionRecue">
           J’ai l’ordonnance de rééducation (original ou copie) — exigée par les assurances</label>
       </div>
@@ -60,7 +61,7 @@ import { ChoixDiagnosticComponent } from './choix-diagnostic.component';
         <label class="ui-field">Durée (minutes)
           <input type="number" name="dureeSeanceMinutes" [(ngModel)]="f.dureeSeanceMinutes" min="10" max="240" step="5"></label>
         <label class="ui-field">Début
-          <input type="date" name="dateDebut" [(ngModel)]="f.dateDebut"></label>
+          <app-calendrier mode="champ" name="dateDebut" [(ngModel)]="f.dateDebut"></app-calendrier></label>
         <label class="ui-field deux">Kinésithérapeute référent
           <select name="therapeuteId" [(ngModel)]="f.therapeuteId">
             <option [ngValue]="null">— À attribuer —</option>

@@ -1,3 +1,4 @@
+import { jetonWeb } from './session-web';
 // ticket.service.ts
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -17,7 +18,7 @@ export class TicketService {
   constructor(private http: HttpClient) {}
 
   private getJwtToken(): string | null {
-    return localStorage.getItem('jwt');
+    return jetonWeb();
   }
 
   private getAuthHeaders(): HttpHeaders {
@@ -29,8 +30,19 @@ export class TicketService {
   }
 
   /** Une page de la file d'accueil, filtrée côté serveur. */
-  getTicketsPage(q: string, page: number, taille: number): Observable<PageResultat<Ticket>> {
-    return this.http.get<PageResultat<Ticket>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(), params: {q, page, taille} });
+  getTicketsPage(q: string, page: number, taille: number, filtres: {etat?: string; periode?: string; ordre?: string} = {}): Observable<PageResultat<Ticket>> {
+    return this.http.get<PageResultat<Ticket>>(`${this.baseUrl}/page`, { headers: this.getAuthHeaders(),
+      params: {q, page, taille, etat: filtres.etat ?? '', periode: filtres.periode ?? 'tout', ordre: filtres.ordre ?? 'recent'} });
+  }
+
+  /** Nombre de tickets par onglet (TOUS, ATTENTE, PRIS, CONSULTATION, TRAITE, MES). */
+  compteurs(periode: string): Observable<Record<string, number>> {
+    return this.http.get<Record<string, number>>(`${this.baseUrl}/compteurs`, { headers: this.getAuthHeaders(), params: {periode} });
+  }
+
+  /** Le médecin prend le patient qui attend depuis le plus longtemps aujourd'hui. */
+  prendreSuivant(): Observable<Ticket> {
+    return this.http.put<Ticket>(`${this.baseUrl1}/suivant`, {}, { headers: this.getAuthHeaders() });
   }
 
   getAllTickets(): Observable<Ticket[]> {
@@ -42,6 +54,11 @@ export class TicketService {
       headers: this.getAuthHeaders(),
       params: {recherche},
     });
+  }
+
+  /** Inscription rapide : la fiche du patient (nom facultatif, téléphone) et son ticket en une seule fois. */
+  createTicketRapide(demande: {motifConsultationId: number; description: string; tel: string; nomComplet: string}): Observable<Ticket> {
+    return this.http.post<Ticket>(`${this.baseUrl}/rapide`, demande, { headers: this.getAuthHeaders() });
   }
 
   createTicket(ticket: Ticket): Observable<Ticket> {
@@ -92,6 +109,11 @@ export class TicketService {
    // Méthodes pour prendre en charge un ticket
    prendreEnCharge(ticketId: number): Observable<Ticket> {
     return this.http.put<Ticket>(`${this.baseUrl1}/prise-en-charge/${ticketId}`, {}, { headers: this.getAuthHeaders() });
+  }
+
+  /** Rendre le ticket à la file d'attente (avant la consultation). */
+  liberer(ticketId: number): Observable<Ticket> {
+    return this.http.put<Ticket>(`${this.baseUrl1}/liberer/${ticketId}`, {}, { headers: this.getAuthHeaders() });
   }
 
     // Méthode pour traiter un ticket

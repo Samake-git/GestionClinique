@@ -8,7 +8,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, finalize, Observable, of, Subject, switchMap } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import {
-  AllergieDossier, AntecedentDossier, CategorieAllergie, CategorieAntecedent, CodeCim10, DiagnosticDossier,
+  AccesDossier, AllergieDossier, AntecedentDossier, CategorieAllergie, CategorieAntecedent, CodeCim10, DiagnosticDossier,
   DossierPatient, DossierService, LIBELLES_ALLERGIE, LIBELLES_ANTECEDENT, LIBELLES_SEVERITE, SeveriteAllergie,
 } from '../service/dossier.service';
 import { RevisionTriage } from '../service/triage.service';
@@ -29,12 +29,13 @@ interface Courbe {
   mesures: PointConstante[];
 }
 
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-dossier-patient',
   standalone: true,
-  imports: [DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent, CourbeConstanteComponent],
+  imports: [CalendrierComponent, DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent, CourbeConstanteComponent],
   templateUrl: './dossier-patient.component.html',
-  styleUrl: './dossier-patient.component.css',
+  styleUrls: ['./dossier-patient.component.css', './dossier-protection.component.css'],
 })
 export class DossierPatientComponent implements OnInit {
   readonly libelleSexe = libelleSexe;
@@ -64,6 +65,14 @@ export class DossierPatientComponent implements OnInit {
   readonly vueTableau = signal(false);
   chargement = true;
   erreur = '';
+  /** Dossier protégé : il faut retaper son mot de passe (« mdp »), ou l'accès est refusé (« refus »). */
+  verrou: 'mdp' | 'refus' | null = null;
+  readonly motDePasse = this.fb.nonNullable.control('', Validators.required);
+  erreurVerrou = '';
+  ouvertureEnCours = false;
+  readonly acces = signal<AccesDossier | null>(null);
+  gestionAcces = false;
+  readonly medecinChoisi = this.fb.nonNullable.control(0);
   confirmation = '';
   private patientId = 0;
 
@@ -181,9 +190,48 @@ export class DossierPatientComponent implements OnInit {
     this.chargement = true;
     this.erreur = '';
     this.dossiers.consulter(this.patientId).pipe(finalize(() => this.chargement = false)).subscribe({
-      next: dossier => this.dossier.set(dossier),
-      error: e => this.erreur = e.status === 403 ? 'Vous n’avez pas accès au dossier médical.'
-        : e.status === 404 ? 'Ce patient n’existe pas dans votre structure.' : 'Impossible de charger le dossier.',
+      next: dossier => { this.verrou = null; this.dossier.set(dossier); this.chargerAcces(); },
+      error: e => {
+        if (e.status === 428) { this.dossiers.oublier(this.patientId); this.dossier.set(null); this.verrou = 'mdp'; return; }
+        const texte = typeof e.error === 'object' && e.error?.detail ? String(e.error.detail) : '';
+        this.erreur = e.status === 403 ? (texte || 'Vous n’avez pas accès au dossier médical.')
+          : e.status === 404 ? 'Ce patient n’existe pas dans votre structure.' : 'Impossible de charger le dossier.';
+      },
+    });
+  }
+
+  /** Retaper son mot de passe pour ouvrir le dossier (secret médical). */
+  deverrouiller(): void {
+    if (this.motDePasse.invalid || this.ouvertureEnCours) { this.motDePasse.markAsTouched(); return; }
+    this.ouvertureEnCours = true;
+    this.erreurVerrou = '';
+    this.dossiers.ouvrir(this.patientId, this.motDePasse.value).pipe(finalize(() => this.ouvertureEnCours = false)).subscribe({
+      next: () => { this.motDePasse.reset(''); this.charger(); },
+      error: e => {
+        const texte = typeof e.error === 'object' && e.error?.detail ? String(e.error.detail) : '';
+        if (e.status === 403) { this.verrou = 'refus'; this.erreurVerrou = texte || 'Ce dossier est réservé à son médecin.'; }
+        else this.erreurVerrou = e.status === 401 ? 'Mot de passe incorrect.' : texte || 'Ouverture impossible. Réessayez.';
+      },
+    });
+  }
+
+  private chargerAcces(): void {
+    this.dossiers.acces(this.patientId).subscribe({next: a => this.acces.set(a), error: () => this.acces.set(null)});
+  }
+
+  associerMedecin(): void {
+    const id = Number(this.medecinChoisi.value);
+    if (!id) return;
+    this.dossiers.associer(this.patientId, id).subscribe({
+      next: a => { this.acces.set(a); this.medecinChoisi.setValue(0); this.confirmation = 'Médecin associé : il peut maintenant ouvrir ce dossier avec son mot de passe.'; },
+      error: e => this.erreur = e.error?.detail ?? 'Association impossible.',
+    });
+  }
+
+  retirerMedecin(id: number): void {
+    this.dossiers.retirer(this.patientId, id).subscribe({
+      next: a => { this.acces.set(a); this.confirmation = 'Médecin retiré du dossier.'; },
+      error: e => this.erreur = e.error?.detail ?? 'Retrait impossible.',
     });
   }
 
@@ -275,7 +323,8 @@ export class DossierPatientComponent implements OnInit {
       },
       error: e => {
         const texte = typeof e.error === 'object' && e.error?.detail ? String(e.error.detail) : '';
-        this.erreurSaisie = e.status === 403 ? 'Vous n’avez pas le droit de modifier le dossier médical.'
+        if (e.status === 428) { this.saisie = null; this.retrait = null; this.dossiers.oublier(this.patientId); this.dossier.set(null); this.verrou = 'mdp'; return; }
+        this.erreurSaisie = e.status === 403 ? (texte || 'Vous n’avez pas le droit de modifier le dossier médical.')
           : e.status === 409 ? 'Le dossier a changé entre-temps. Rechargez la page.'
           : texte || 'Enregistrement impossible. Vérifiez la saisie et réessayez.';
         if (!this.saisie && !this.retrait) this.erreur = this.erreurSaisie;

@@ -13,13 +13,16 @@ import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.co
 import { ModaleComponent } from '../shared/modale.component';
 import { ficheValide, ficheVide, FormulaireGrossesseComponent } from './formulaire-grossesse.component';
 import { GuideComponent } from '../shared/guide.component';
+import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
+import { DossierObstetricalService, PageGrossesses } from './dossier-obstetrical.service';
 
 type Filtre = 'toutes' | 'risque' | 'terme' | 'manque';
 
 /** Tableau de la maternité : grossesses suivies, alertes, issues récentes et chiffres du mois. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireGrossesseComponent],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ChoixPatientComponent, FormulaireGrossesseComponent],
   templateUrl: './maternite.component.html',
   styleUrl: './maternite.component.css',
 })
@@ -39,6 +42,13 @@ export class MaterniteComponent implements OnInit {
   onglet: 'enCours' | 'recentes' | 'pf' = 'enCours';
   filtre: Filtre = 'toutes';
   recherche = '';
+  /** Grossesses en cours et issues récentes : paginées par le serveur (la structure peut en suivre des dizaines de milliers). */
+  liste?: PageGrossesses;
+  page = 0;
+  chargementListe = false;
+  private readonly dossiers = inject(DossierObstetricalService);
+  private readonly demandes = new Subject<void>();
+  private readonly frappes = new Subject<string>();
 
   ouverture = false;
   occupe = false;
@@ -53,15 +63,7 @@ export class MaterniteComponent implements OnInit {
   get peutCreer(): boolean { return this.auth.hasPermission('MATERNITE.CREATE'); }
   get ficheValide(): boolean { return !!this.patiente && ficheValide(this.fiche); }
 
-  get visibles(): ResumeGrossesse[] {
-    const terme = this.recherche.trim().toLowerCase();
-    const liste = this.onglet === 'enCours' ? this.tableau?.enCours ?? [] : this.tableau?.recentes ?? [];
-    return liste.filter(g => (!terme || `${g.patiente} ${g.numeroDossier ?? ''} ${g.telephone ?? ''}`.toLowerCase().includes(terme))
-      && (this.onglet === 'recentes' || this.filtre === 'toutes'
-        || (this.filtre === 'risque' && g.alertes.some(a => a.niveau === 'DANGER'))
-        || (this.filtre === 'terme' && this.joursAvantTerme(g) <= 14)
-        || (this.filtre === 'manque' && !!g.prochainRendezVous && g.prochainRendezVous < (this.tableau?.jour ?? ''))));
-  }
+  get visibles(): ResumeGrossesse[] { return this.liste?.lignes ?? []; }
 
   get pfVisibles(): RendezVousPf[] {
     const terme = this.recherche.trim().toLowerCase();
@@ -70,12 +72,23 @@ export class MaterniteComponent implements OnInit {
 
   ngOnInit(): void {
     this.charger();
+    this.demandes.pipe(switchMap(() => {
+      this.chargementListe = true;
+      return this.dossiers.liste(this.onglet === 'recentes' ? 'RECENTES' : 'EN_COURS', this.filtre.toUpperCase(), this.recherche.trim(), this.page);
+    }), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: p => { this.liste = p; this.chargementListe = false; },
+      error: () => { this.chargementListe = false; this.erreur = 'Impossible de charger la liste des grossesses.'; },
+    });
+    this.frappes.pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { this.page = 0; this.chargerListe(); });
     // Le sous-menu « Maternité » choisit la liste (?onglet=, ?filtre=) ou ouvre une nouvelle grossesse (?action=nouvelle).
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametres => {
       const onglet = parametres.get('onglet');
       const filtre = parametres.get('filtre');
       this.onglet = onglet === 'recentes' || onglet === 'pf' ? onglet : 'enCours';
       this.filtre = filtre === 'risque' || filtre === 'terme' || filtre === 'manque' ? filtre : 'toutes';
+      this.page = 0;
+      if (this.onglet !== 'pf') this.chargerListe();
       if (parametres.get('action') === 'nouvelle') {
         if (this.peutCreer) this.ouvrir();
         void this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
@@ -97,6 +110,10 @@ export class MaterniteComponent implements OnInit {
       error: e => this.erreur = e.status === 403 ? 'Votre compte ne permet pas de consulter la maternité.' : 'Impossible de charger la maternité.',
     });
   }
+
+  chargerListe(): void { this.demandes.next(); }
+  rechercher(texte: string): void { this.recherche = texte; this.frappes.next(texte.trim()); }
+  allerPage(page: number): void { this.page = page; this.chargerListe(); }
 
   /** Position sur la frise 0–42 SA, en pourcentage. */
   progression(g: ResumeGrossesse): number { return Math.min(100, Math.max(0, g.ageGestationnel / (42 * 7) * 100)); }

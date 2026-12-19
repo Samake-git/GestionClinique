@@ -44,9 +44,7 @@
         <div class="bloc-tete">
           <h2>Prises prévues</h2>
           <div class="jour no-print" role="group" aria-label="Jour affiché">
-            <button class="ui-button ui-icone" type="button" (click)="changerJour(-1)" aria-label="Jour précédent"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
-            <strong>{{ jour | date:'EEEE d MMMM':'':'fr' }}</strong>
-            <button class="ui-button ui-icone" type="button" (click)="changerJour(1)" aria-label="Jour suivant"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+            <app-calendrier [jour]="jour" (jourChange)="choisirJour($event)" libelle="Jour affiché" />
           </div>
         </div>
         @if (!fiche.planning.length) {
@@ -335,9 +333,9 @@
     </fieldset>
 
     <div class="ui-grille">
-      <label class="ui-field">Début <input type="date" name="debut" [(ngModel)]="ligne.debut" required></label>
+      <label class="ui-field">Début <app-calendrier mode="champ" name="debut" [(ngModel)]="ligne.debut" required></app-calendrier></label>
       <label class="ui-field"><span>Fin <small class="facultatif">· facultatif</small></span>
-        <input type="date" name="fin" [(ngModel)]="ligne.fin" [min]="ligne.debut ?? ''"></label>
+        <app-calendrier mode="champ" name="fin" [(ngModel)]="ligne.fin" [min]="ligne.debut ?? ''"></app-calendrier></label>
       <label class="ui-field"><span>Prescripteur <small class="facultatif">· facultatif</small></span>
         <input name="prescripteur" [(ngModel)]="ligne.prescripteur" maxlength="120"></label>
       <label class="ui-field large"><span>Instructions <small class="facultatif">· facultatif</small></span>

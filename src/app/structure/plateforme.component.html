@@ -1,84 +1,221 @@
 <main class="platform-page">
-  <header class="platform-header">
+  <header class="hero">
     <div>
-      <p class="eyebrow">Administration de la plateforme</p>
-      <h1>Structures et abonnements</h1>
-      <p>Pilotez les accès aux services de chaque établissement depuis un seul endroit.</p>
+      <p class="eyebrow">Administration Keneyaso</p>
+      <h1>Vos établissements</h1>
+      <p>{{ aujourdhui | date:'EEEE d MMMM y':'':'fr' }} · abonnements, modules et tarifs de tout le réseau.</p>
     </div>
-    <button type="button" class="ui-button primary" (click)="creation = !creation; fermer()">
-      {{ creation ? 'Fermer' : '+ Nouvelle structure' }}
-    </button>
+    <div class="hero-actions">
+      <button type="button" class="ui-button" (click)="rafraichir()" [disabled]="chargement"><mat-icon aria-hidden="true">refresh</mat-icon> Actualiser</button>
+      <button type="button" class="ui-button primary" (click)="creation = !creation; fermer()">
+        <mat-icon aria-hidden="true">{{ creation ? 'close' : 'add_business' }}</mat-icon> {{ creation ? 'Fermer' : 'Nouvel établissement' }}
+      </button>
+    </div>
   </header>
 
-  <p *ngIf="message" class="platform-notice success" role="status">{{ message }}</p>
-  <p *ngIf="erreur" class="platform-notice error" role="alert">{{ erreur }}</p>
+  @if (message) { <p class="notice success" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ message }}</p> }
+  @if (erreur) { <p class="notice error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ erreur }}</p> }
 
-  <section class="summary-grid" aria-label="Résumé de la plateforme">
-    <div class="summary-card"><span>Structures</span><strong>{{ structures.length }}</strong><small>Espaces créés</small></div>
-    <div class="summary-card"><span>Abonnements actifs</span><strong>{{ actives }}</strong><small>Structures utilisables</small></div>
-    <div class="summary-card"><span>Modules en service</span><strong>{{ modulesActifs }}</strong><small>Tous établissements confondus</small></div>
-  </section>
-
-  <section *ngIf="creation" class="ui-panel creation-panel" aria-labelledby="titre-creation">
-    <div class="section-title"><h2 id="titre-creation">Créer une structure</h2><p>Un premier compte administrateur sera créé. Les modules pourront ensuite être activés.</p></div>
-    <form #form="ngForm" (ngSubmit)="creer()" class="form-grid">
-      <label>Nom officiel<input name="nom" [(ngModel)]="nom" required maxlength="180" autocomplete="organization"></label>
-      <label>Email de l’administrateur<input name="email" type="email" email [(ngModel)]="email" required autocomplete="email"></label>
-      <label>Mot de passe initial<input name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required minlength="12" maxlength="72"></label>
-      <div class="form-actions"><button type="button" class="ui-button" (click)="creation = false">Annuler</button>
-        <button type="submit" class="ui-button primary" [disabled]="form.invalid || busy">{{ busy ? 'Création…' : 'Créer la structure' }}</button></div>
-    </form>
-  </section>
-
-  <section class="ui-panel list-panel" aria-labelledby="titre-structures">
-    <div class="section-title"><h2 id="titre-structures">Établissements</h2><p>Choisissez « Gérer » pour modifier les modules et la durée d’accès.</p></div>
-    <label class="search-field">Rechercher une structure<input type="search" [(ngModel)]="recherche" placeholder="Nom ou numéro de structure"></label>
-    <p *ngIf="chargement" role="status">Chargement des structures…</p>
-    <app-table-pages *ngIf="!chargement" #pages [items]="visibles" [filterKey]="recherche" label="Structures de la plateforme" [emptyLabel]="recherche ? 'Aucune structure ne correspond à la recherche.' : 'Aucune structure créée. Commencez par Nouvelle structure.'">
-      <table>
-        <thead><tr><th scope="col">Structure</th><th scope="col">État</th><th scope="col">Échéance</th><th scope="col">Modules</th><th scope="col">Coût indicatif</th><th scope="col">Action</th></tr></thead>
-        <tbody><tr *ngFor="let s of pages.rows">
-          <th scope="row"><strong>{{ s.nom }}</strong><small>Structure nº {{ s.id }}</small></th>
-          <td><span class="status" [class.ok]="statut(s) === 'Active'" [class.warn]="statut(s) !== 'Active'">{{ statut(s) }}</span></td>
-          <td>{{ s.abonnementJusquau ? (s.abonnementJusquau | date:'dd/MM/yyyy') : 'Sans échéance' }}</td>
-          <td>{{ s.modules.length }} / {{ modules.length }}</td>
-          <td>{{ totalMensuel(s) }}</td>
-          <td><button type="button" class="ui-button" (click)="ouvrir(s)">Gérer</button></td>
-        </tr></tbody>
-      </table>
-    </app-table-pages>
-  </section>
-
-  <section *ngIf="brouillon as s" id="abonnement-details" class="ui-panel manage-panel" aria-labelledby="titre-abonnement">
-    <div class="section-title"><div><p class="eyebrow">Structure nº {{ s.id }}</p><h2 id="titre-abonnement">Abonnement de {{ s.nom }}</h2></div>
-      <button type="button" class="ui-button" (click)="fermer()">Fermer</button></div>
-    <form (ngSubmit)="enregistrer()">
-      <div class="subscription-grid">
-        <label class="switch-field"><input type="checkbox" name="active" [(ngModel)]="s.active"><span><strong>Structure active</strong><small>Une suspension coupe l’accès aux services.</small></span></label>
-        <label class="date-field">Fin de l’abonnement<input type="date" name="abonnementJusquau" [(ngModel)]="s.abonnementJusquau"><small>Laissez vide pour un accès sans échéance.</small></label>
-      </div>
-      <h3>Modules souscrits</h3>
-      <div class="module-grid">
-        <label *ngFor="let module of modules" class="module-card" [class.selected]="s.modules.includes(module.code)">
-          <input type="checkbox" [checked]="s.modules.includes(module.code)" (change)="choisir(module.code, $event)">
-          <span><strong>{{ module.nom }}</strong><small>{{ module.description }}</small>
-            <em>{{ tarifs[module.code] === null || tarifs[module.code] === undefined ? 'Tarif à définir' : (tarifs[module.code] | number:'1.0-0') + ' FCFA / mois' }}</em></span>
-        </label>
-      </div>
-      <div class="subscription-footer"><p>Coût mensuel indicatif <strong>{{ totalMensuel(s) }}</strong></p>
-        <div><button type="button" class="ui-button" (click)="fermer()">Annuler</button>
-          <button type="submit" class="ui-button primary" [disabled]="busy">{{ busy ? 'Enregistrement…' : 'Enregistrer l’abonnement' }}</button></div>
-      </div>
-    </form>
-  </section>
-
-  <section class="ui-panel tariffs-panel" aria-labelledby="titre-tarifs">
-    <div class="section-title"><h2 id="titre-tarifs">Tarifs des modules</h2><p>Renseignez vos prix mensuels en FCFA. Aucun tarif n’est imposé par défaut.</p></div>
-    <div class="tariff-row" *ngFor="let module of modules">
-      <label>{{ module.nom }}<input type="number" min="0" max="1000000000" step="1" [name]="'tarif-' + module.code" [(ngModel)]="tarifsBrouillon[module.code]" placeholder="À définir"></label>
-      <span>FCFA / mois</span>
-      <button type="button" class="ui-button" [disabled]="busy || !tarifValide(module.code) || tarifsBrouillon[module.code] === tarifs[module.code]" (click)="enregistrerTarif(module.code)">Enregistrer</button>
+  <!-- Chiffres clés : un clic filtre la liste -->
+  <section class="kpis" aria-label="Chiffres clés">
+    <button type="button" class="kpi total" [class.on]="etat === 'TOUS'" (click)="filtrer('TOUS')">
+      <mat-icon aria-hidden="true">domain</mat-icon><span>Établissements</span>
+      <strong>{{ (indicateurs?.total ?? 0) | number:'1.0-0':'fr' }}</strong><small>sur la plateforme</small>
+    </button>
+    <button type="button" class="kpi ok" [class.on]="etat === 'ACTIVE'" (click)="filtrer('ACTIVE')">
+      <mat-icon aria-hidden="true">verified</mat-icon><span>Actifs</span>
+      <strong>{{ (indicateurs?.actives ?? 0) | number:'1.0-0':'fr' }}</strong><small>{{ part(indicateurs?.actives ?? 0) }} % du réseau</small>
+    </button>
+    <button type="button" class="kpi warn" [class.on]="etat === 'EXPIRE_BIENTOT'" (click)="filtrer('EXPIRE_BIENTOT')">
+      <mat-icon aria-hidden="true">schedule</mat-icon><span>Expirent sous 30 j</span>
+      <strong>{{ (indicateurs?.expirentBientot ?? 0) | number:'1.0-0':'fr' }}</strong><small>à relancer</small>
+    </button>
+    <button type="button" class="kpi danger" [class.on]="etat === 'EXPIREE'" (click)="filtrer('EXPIREE')">
+      <mat-icon aria-hidden="true">event_busy</mat-icon><span>Expirés</span>
+      <strong>{{ (indicateurs?.expirees ?? 0) | number:'1.0-0':'fr' }}</strong><small>accès coupé</small>
+    </button>
+    <button type="button" class="kpi off" [class.on]="etat === 'SUSPENDUE'" (click)="filtrer('SUSPENDUE')">
+      <mat-icon aria-hidden="true">pause_circle</mat-icon><span>Suspendus</span>
+      <strong>{{ (indicateurs?.suspendues ?? 0) | number:'1.0-0':'fr' }}</strong><small>par vous</small>
+    </button>
+    <div class="kpi revenu">
+      <mat-icon aria-hidden="true">payments</mat-icon><span>Revenu mensuel attendu</span>
+      <strong [title]="((indicateurs?.revenuMensuel ?? 0) | number:'1.0-0':'fr') + ' FCFA'">{{ compact(indicateurs?.revenuMensuel ?? 0) }} <em>FCFA</em></strong>
+      <small>{{ indicateurs?.tarifsManquants ? 'Certains modules n’ont pas de tarif' : 'Modules actifs × tarifs' }}</small>
     </div>
-    <p class="footnote">Ces montants servent au calcul indicatif. L’encaissement des abonnements se fait actuellement hors de l’application.</p>
+  </section>
+
+  <div class="duo">
+    <section class="ui-panel" aria-labelledby="titre-echeances">
+      <div class="titre"><h2 id="titre-echeances"><mat-icon aria-hidden="true">notifications_active</mat-icon> Échéances proches</h2>
+        @if ((indicateurs?.expirentBientot ?? 0) > echeances.length) {
+          <button type="button" class="lien" (click)="filtrer('EXPIRE_BIENTOT')">Tout voir ({{ indicateurs?.expirentBientot | number:'1.0-0':'fr' }})</button>
+        }
+      </div>
+      @for (s of echeances; track s.id) {
+        <button type="button" class="echeance" (click)="ouvrir(s)">
+          <span class="avatar small">{{ initiales(s.nom) }}</span>
+          <span class="nom"><strong>{{ s.nom }}</strong><small>{{ s.modules.length }} module(s) · {{ totalMensuel(s) }}</small></span>
+          <span class="pill" [class.danger]="(joursRestants(s) ?? 99) <= 7" [class.warn]="(joursRestants(s) ?? 99) > 7">{{ delai(s) }}</span>
+        </button>
+      } @empty {
+        <p class="vide"><mat-icon aria-hidden="true">celebration</mat-icon> Aucun abonnement n’expire dans les 30 prochains jours.</p>
+      }
+    </section>
+
+    <section class="ui-panel" aria-labelledby="titre-modules">
+      <div class="titre"><h2 id="titre-modules"><mat-icon aria-hidden="true">widgets</mat-icon> Modules en service</h2></div>
+      <ul class="barres">
+        @for (m of indicateurs?.modules ?? []; track m.module) {
+          <li>
+            <button type="button" class="barre" [class.on]="module === m.module" (click)="module = module === m.module ? '' : m.module; chercher(0)"
+                    [attr.aria-pressed]="module === m.module">
+              <span class="libelle">{{ nomModule(m.module) }}</span>
+              <span class="piste"><span class="rempli" [style.width.%]="100 * m.structures / maxModule"></span></span>
+              <span class="valeur">{{ m.structures | number:'1.0-0':'fr' }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="note">Cliquez un module pour lister les établissements qui l’utilisent.</p>
+    </section>
+  </div>
+
+  @if (creation) {
+    <section class="ui-panel creation" aria-labelledby="titre-creation">
+      <div class="titre"><h2 id="titre-creation"><mat-icon aria-hidden="true">add_business</mat-icon> Nouvel établissement</h2></div>
+      <p class="note">Un premier compte administrateur est créé. Vous activerez ensuite ses modules.</p>
+      <form #form="ngForm" (ngSubmit)="creer()" class="form-grid">
+        <label>Nom officiel<input name="nom" [(ngModel)]="nom" required maxlength="180" autocomplete="organization"></label>
+        <label>E-mail de l’administrateur<input name="email" type="email" email [(ngModel)]="email" required autocomplete="email"></label>
+        <label>Mot de passe initial (12 caractères au moins)<input name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required minlength="12" maxlength="72"></label>
+        <div class="form-actions"><button type="button" class="ui-button" (click)="creation = false">Annuler</button>
+          <button type="submit" class="ui-button primary" [disabled]="form.invalid || busy">{{ busy ? 'Création…' : 'Créer l’établissement' }}</button></div>
+      </form>
+    </section>
+  }
+
+  <section class="ui-panel liste" aria-labelledby="titre-liste">
+    <div class="titre">
+      <h2 id="titre-liste"><mat-icon aria-hidden="true">list_alt</mat-icon> Établissements</h2>
+      <span class="compte">{{ page.total | number:'1.0-0':'fr' }} résultat(s)</span>
+    </div>
+    <div class="filtres">
+      <label class="recherche"><mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" [ngModel]="recherche" (ngModelChange)="saisirRecherche($event)" placeholder="Nom, téléphone, e-mail, ville ou numéro"
+               aria-label="Rechercher un établissement" maxlength="120"></label>
+      <label class="select">Module
+        <select [(ngModel)]="module" (ngModelChange)="chercher(0)">
+          <option value="">Tous</option>
+          @for (m of modules; track m.code) { <option [value]="m.code">{{ m.nom }}</option> }
+        </select></label>
+      <label class="select">Trier par
+        <select [(ngModel)]="tri" (ngModelChange)="chercher(0)">
+          <option value="recent">Plus récents</option><option value="nom">Nom</option><option value="echeance">Échéance la plus proche</option>
+        </select></label>
+    </div>
+    <div class="puces" role="group" aria-label="État de l’abonnement">
+      @for (e of etats; track e.code) {
+        <button type="button" class="puce" [class.on]="etat === e.code" [attr.aria-pressed]="etat === e.code" (click)="filtrer(e.code)">{{ e.libelle }}</button>
+      }
+      @if (filtreActif) { <button type="button" class="lien" (click)="effacerFiltres()">Effacer les filtres</button> }
+    </div>
+
+    <div class="table" [class.charge]="chargement" [attr.aria-busy]="chargement">
+      <table>
+        <thead><tr><th scope="col">Établissement</th><th scope="col">État</th><th scope="col">Échéance</th><th scope="col">Modules</th><th scope="col">Mensuel</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+        <tbody>
+          @for (s of page.contenu; track s.id) {
+            <tr (click)="ouvrir(s)" [class.choisi]="selection?.id === s.id">
+              <th scope="row"><span class="ident"><span class="avatar">{{ initiales(s.nom) }}</span>
+                <span><strong>{{ s.nom }}</strong><small>nº {{ s.id }}{{ s.typeStructure ? ' · ' + s.typeStructure : '' }}{{ s.telephone ? ' · ' + s.telephone : '' }}</small></span></span></th>
+              <td><span class="pill" [ngClass]="classeStatut(s)">{{ statut(s) }}</span></td>
+              <td><span class="date">{{ s.abonnementJusquau ? (s.abonnementJusquau | date:'dd/MM/yyyy') : '—' }}</span><small>{{ delai(s) }}</small></td>
+              <td><span class="mods">
+                @for (m of s.modules.slice(0, 3); track m) { <span class="mod">{{ nomModule(m) }}</span> }
+                @if (s.modules.length > 3) { <span class="mod plus">+{{ s.modules.length - 3 }}</span> }
+                @if (!s.modules.length) { <span class="muted">Aucun</span> }
+              </span></td>
+              <td class="montant">{{ montant(s) === null ? (s.modules.length ? 'À définir' : '—') : (montant(s) | number:'1.0-0':'fr') + ' F' }}</td>
+              <td><button type="button" class="ui-button petit" (click)="$event.stopPropagation(); ouvrir(s)">Gérer</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="vide">{{ chargement ? 'Chargement…' : (filtreActif ? 'Aucun établissement ne correspond à ces filtres.' : 'Aucun établissement. Créez le premier avec « Nouvel établissement ».') }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="Pages">
+      <span>{{ premiere | number:'1.0-0':'fr' }}–{{ derniere | number:'1.0-0':'fr' }} sur {{ page.total | number:'1.0-0':'fr' }}</span>
+      <label class="select">Par page
+        <select [(ngModel)]="taille" (ngModelChange)="chercher(0)"><option [ngValue]="25">25</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+      <span class="nav">
+        <button type="button" class="ui-button petit" [disabled]="page.page === 0 || chargement" (click)="chercher(0)" aria-label="Première page"><mat-icon>first_page</mat-icon></button>
+        <button type="button" class="ui-button petit" [disabled]="page.page === 0 || chargement" (click)="chercher(page.page - 1)" aria-label="Page précédente"><mat-icon>chevron_left</mat-icon></button>
+        <span>Page {{ page.page + 1 }} / {{ pages | number:'1.0-0':'fr' }}</span>
+        <button type="button" class="ui-button petit" [disabled]="page.page + 1 >= pages || chargement" (click)="chercher(page.page + 1)" aria-label="Page suivante"><mat-icon>chevron_right</mat-icon></button>
+        <button type="button" class="ui-button petit" [disabled]="page.page + 1 >= pages || chargement" (click)="chercher(pages - 1)" aria-label="Dernière page"><mat-icon>last_page</mat-icon></button>
+      </span>
+    </nav>
+  </section>
+
+  <section class="ui-panel tarifs" aria-labelledby="titre-tarifs">
+    <button type="button" class="titre repli" (click)="tarifsOuverts = !tarifsOuverts" [attr.aria-expanded]="tarifsOuverts">
+      <h2 id="titre-tarifs"><mat-icon aria-hidden="true">sell</mat-icon> Tarifs des modules</h2>
+      <mat-icon aria-hidden="true">{{ tarifsOuverts ? 'expand_less' : 'expand_more' }}</mat-icon>
+    </button>
+    @if (tarifsOuverts) {
+      <p class="note">Prix mensuels en FCFA. Ils servent au revenu attendu et au coût affiché pour chaque établissement.</p>
+      <div class="tarif-grille">
+        @for (m of modules; track m.code) {
+          <div class="tarif">
+            <label [for]="'tarif-' + m.code">{{ m.nom }}</label>
+            <input [id]="'tarif-' + m.code" type="number" min="0" max="1000000000" step="1" [(ngModel)]="tarifsBrouillon[m.code]" placeholder="À définir">
+            <button type="button" class="ui-button petit" [disabled]="busy || !tarifValide(m.code) || tarifsBrouillon[m.code] === tarifs[m.code]" (click)="enregistrerTarif(m.code)">Enregistrer</button>
+          </div>
+        }
+      </div>
+    }
   </section>
 </main>
+
+<!-- Fiche de gestion d'un établissement -->
+@if (brouillon; as s) {
+  <div class="voile" (click)="fermer()" aria-hidden="true"></div>
+  <aside class="tiroir" role="dialog" aria-modal="true" aria-labelledby="titre-fiche" (keydown.escape)="fermer()">
+    <header>
+      <span class="avatar grand">{{ initiales(s.nom) }}</span>
+      <div><p class="eyebrow">Établissement nº {{ s.id }}</p><h2 id="titre-fiche">{{ s.nom }}</h2>
+        <p class="coord">{{ coordonnees(s) }}</p></div>
+      <button type="button" class="ui-button petit" (click)="fermer()" aria-label="Fermer"><mat-icon>close</mat-icon></button>
+    </header>
+    <form (ngSubmit)="enregistrer()">
+      <div class="bloc">
+        <label class="interrupteur"><input type="checkbox" name="active" [(ngModel)]="s.active">
+          <span><strong>{{ s.active ? 'Accès ouvert' : 'Établissement suspendu' }}</strong><small>Une suspension coupe immédiatement l’accès de tout le personnel.</small></span></label>
+      </div>
+      <div class="bloc">
+        <label class="date">Fin de l’abonnement<app-calendrier mode="champ" name="abonnementJusquau" [(ngModel)]="s.abonnementJusquau"></app-calendrier></label>
+        <div class="rapides"><span>Prolonger :</span>
+          <button type="button" class="ui-button petit" (click)="prolonger(1)">+1 mois</button>
+          <button type="button" class="ui-button petit" (click)="prolonger(3)">+3 mois</button>
+          <button type="button" class="ui-button petit" (click)="prolonger(12)">+1 an</button>
+          <button type="button" class="lien" (click)="s.abonnementJusquau = null">Sans échéance</button></div>
+      </div>
+      <h3>Modules souscrits <small>{{ s.modules.length }} / {{ modules.length }}</small></h3>
+      <div class="module-grid">
+        @for (m of modules; track m.code) {
+          <label class="module-card" [class.selected]="s.modules.includes(m.code)">
+            <input type="checkbox" [checked]="s.modules.includes(m.code)" (change)="choisir(m.code, $event)">
+            <span><strong>{{ m.nom }}</strong><small>{{ m.description }}</small>
+              <em>{{ tarifs[m.code] === null || tarifs[m.code] === undefined ? 'Tarif à définir' : (tarifs[m.code] | number:'1.0-0':'fr') + ' FCFA / mois' }}</em></span>
+          </label>
+        }
+      </div>
+      <footer><p>Coût mensuel <strong>{{ totalMensuel(s) }}</strong></p>
+        <div><button type="button" class="ui-button" (click)="fermer()">Annuler</button>
+          <button type="submit" class="ui-button primary" [disabled]="busy">{{ busy ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+      </footer>
+    </form>
+  </aside>
+}

@@ -7,6 +7,10 @@
 .app-bar button { color: var(--ink); }
 .staff-profile { display: flex; align-items: center; gap: .4rem; border: 1px solid var(--line); border-radius: 20px; padding: .35rem .7rem; color: var(--muted); font-size: .84rem; }
 .staff-profile mat-icon { font-size: 17px; width: 17px; height: 17px; color: var(--accent); }
+.mon-compte { display: flex; align-items: center; gap: .35rem; border: 1px solid var(--line); border-radius: 20px; padding: .35rem .75rem; color: var(--ink); font-size: .84rem; font-weight: 600; text-decoration: none; }
+.mon-compte:hover, .mon-compte.actif { background: var(--accent-soft); border-color: var(--accent); color: #14564e; }
+.mon-compte mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--accent); }
+@media (max-width: 560px) { .mon-compte span { display: none; } }
 .app-layout { height: calc(100dvh - 64px); background: var(--canvas); }
 .app-nav { width: min(248px, 86vw); background: var(--nav); border: 0; }
 .app-nav mat-nav-list { padding: 1.1rem .7rem; }

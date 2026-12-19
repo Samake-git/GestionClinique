@@ -16,8 +16,8 @@
 
     <section class="ui-panel" aria-label="Comptes rendus de la journée">
       <div class="ui-toolbar">
-        <label class="ui-field">Validés le
-          <input type="date" [(ngModel)]="jour" (ngModelChange)="charger()" [disabled]="chargement"></label>
+        <div class="ui-field">Validés le
+          <app-calendrier [jour]="jour" (jourChange)="jour = $event; charger()" libelle="Validés le" /></div>
         <div class="ui-onglets" role="group" aria-label="Filtre">
           <button type="button" [class.actif]="filtre === 'aImprimer'" [attr.aria-pressed]="filtre === 'aImprimer'" (click)="filtre = 'aImprimer'">
             À imprimer ({{ aImprimer }})</button>

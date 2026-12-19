@@ -1,26 +1,29 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
-import { ModeReglement } from '../service/caisse.service';
 import {
-  CaisseCentraleService, Du, FileCaisse, ICONES_SOURCE, Journal, MODES_REGLEMENT, PatientDu, RecuCaisse, Situation, TarifActe,
+  CaisseCentraleService, Du, FileCaisse, ICONES_SOURCE, Journal, MODES_REGLEMENT, RecuCaisse, TarifActe,
 } from '../service/caisse-centrale.service';
 import { GuideComponent } from '../shared/guide.component';
+import { EncaissementComponent } from './encaissement.component';
+import { ClotureCaisseComponent } from './cloture-caisse.component';
+import { ModaleComponent } from '../shared/modale.component';
+import { SessionCourante } from '../service/caisse-centrale.service';
 
 type Onglet = 'file' | 'recus' | 'tarifs';
-interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolean; }
 
 /**
  * Caisse centrale : la file unique des patients qui doivent payer (tous services confondus), l'encaissement en une fois
  * avec un seul reçu, le journal de la journée et les tarifs des actes de service.
  */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent],
+  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, EncaissementComponent, ClotureCaisseComponent, ModaleComponent],
   template: `
 <main class="ui-page caisse-centrale">
   <header class="ui-heading">
@@ -30,6 +33,7 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
     </div>
     <div class="table-actions">
       <a class="ui-button" routerLink="/caisse/visites"><mat-icon aria-hidden="true">receipt_long</mat-icon> Factures des visites</a>
+      <a class="ui-button" routerLink="/caisse/clotures"><mat-icon aria-hidden="true">fact_check</mat-icon> Clôtures</a>
     </div>
     <app-guide cle="caisse-centrale" />
   </header>
@@ -44,6 +48,39 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
         <strong>{{ fcfa(file()?.aujourdhui?.parMode?.[m.cle] ?? 0) }}</strong></div>
     }
   </section>
+
+  @if (auth.hasPermission('CAISSE.CREATE') && courante(); as c) {
+    <section class="session-caisse" [class.fermee]="!c.session" aria-label="Ma caisse">
+      @if (c.session; as s) {
+        <span class="voyant" aria-hidden="true"></span>
+        <div class="infos-session">
+          <strong>Ma caisse est ouverte</strong>
+          <span>depuis {{ s.ouverteLe | date:'HH:mm' }}@if (!estDuJour(s.ouverteLe)) { le {{ s.ouverteLe | date:'dd/MM' }} } · fond {{ fcfa(s.fondInitial) }} · {{ s.encaisse.recus }} reçu(s)</span>
+        </div>
+        @if (!estDuJour(s.ouverteLe)) { <span class="ui-tag warning">Ouverte depuis un autre jour : clôturez-la</span> }
+        <span class="espace-session"></span>
+        <button class="ui-button primary" type="button" (click)="ouvrirCloture()"><mat-icon aria-hidden="true">lock_clock</mat-icon> Clôturer ma caisse</button>
+      } @else {
+        <span class="voyant eteint" aria-hidden="true"></span>
+        <div class="infos-session"><strong>Ma caisse est fermée</strong>
+          <span>Elle s’ouvre au premier encaissement avec le fond laissé à la dernière clôture ({{ fcfa(c.fondPropose) }}).</span></div>
+        <span class="espace-session"></span>
+        <button class="ui-button" type="button" (click)="fondOuverture = c.fondPropose; ouvertureVisible.set(true)"><mat-icon aria-hidden="true">lock_open</mat-icon> Ouvrir avec un fond</button>
+      }
+    </section>
+  }
+
+  <app-cloture-caisse [session]="clotureOuverte() ? courante()?.session ?? null : null" [coupures]="courante()?.coupures ?? {}"
+                      (fermee)="clotureOuverte.set(false); chargerSession()" />
+  <app-modale [ouverte]="ouvertureVisible()" titre="Ouvrir ma caisse" sousTitre="Comptez la monnaie présente dans le tiroir avant le premier patient."
+              icone="lock_open" largeur="28rem" (fermee)="ouvertureVisible.set(false)">
+    <label class="ui-field">Fond de caisse (FCFA)
+      <input type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="fondOuverture"></label>
+    <ng-container actions>
+      <button class="ui-button" type="button" (click)="ouvertureVisible.set(false)">Annuler</button>
+      <button class="ui-button primary" type="button" (click)="ouvrirSession()"><mat-icon aria-hidden="true">lock_open</mat-icon> Ouvrir la caisse</button>
+    </ng-container>
+  </app-modale>
 
   <nav class="ui-onglets" role="tablist" aria-label="Rubriques de la caisse">
     <button type="button" role="tab" [class.actif]="onglet() === 'file'" [attr.aria-selected]="onglet() === 'file'" (click)="changer('file')">
@@ -61,138 +98,56 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
 
   @switch (onglet()) {
     @case ('file') {
-      <div class="poste">
-        <section class="ui-panel file" aria-labelledby="titre-file">
-          <div class="entete-file">
-            <h2 id="titre-file">File des impayés</h2>
+      <section class="ui-panel file" aria-labelledby="titre-file">
+        <div class="entete-file">
+          <h2 id="titre-file">Patients à encaisser</h2>
+          <div class="outils">
+            <label class="tri">Trier
+              <select [(ngModel)]="ordre" (ngModelChange)="trier()" aria-label="Ordre de la file">
+                <option value="recent">Plus récents d’abord</option>
+                <option value="ancien">Plus anciens d’abord</option>
+                <option value="montant">Montant le plus élevé</option>
+              </select></label>
             <button class="ui-button" type="button" (click)="chargerFile()" [disabled]="chargement()" aria-label="Actualiser la file">
               <mat-icon aria-hidden="true">refresh</mat-icon></button>
           </div>
-          <label class="recherche">
-            <mat-icon aria-hidden="true">search</mat-icon>
-            <input type="search" [(ngModel)]="recherche" (ngModelChange)="filtrer()" placeholder="Nom, nº de dossier, téléphone, nº de ticket"
-                   aria-label="Rechercher un patient dans la file">
-          </label>
-          @if (chargement() && !file()) { <p class="vide">Chargement de la file…</p> }
-          @if (file() && !patientsFiltres().length) {
-            <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon>
-              <p>{{ recherche ? 'Aucun patient ne correspond.' : 'Personne n’attend à la caisse : tout est réglé.' }}</p></div>
+        </div>
+        <label class="recherche">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input #champRecherche type="search" [(ngModel)]="recherche" (ngModelChange)="filtrer()" (keydown.enter)="ouvrirPremier()"
+                 placeholder="Nom, nº de dossier, téléphone ou nº de ticket · Entrée ouvre le premier" aria-label="Rechercher un patient dans la file">
+          <kbd title="Raccourci clavier">/</kbd>
+        </label>
+        <div class="puces" role="group" aria-label="Filtrer par service">
+          <button type="button" class="puce" [class.actif]="!service()" (click)="service.set('')">Tous <em>{{ file()?.patients?.length ?? 0 }}</em></button>
+          @for (sv of servicesFile(); track sv.nom) {
+            <button type="button" class="puce" [class.actif]="service() === sv.nom" (click)="service.set(sv.nom)">{{ sv.nom }} <em>{{ sv.n }}</em></button>
           }
-          <ul class="patients">
-            @for (p of patientsFiltres(); track p.patient.id) {
-              <li>
-                <button type="button" class="patient" [class.choisi]="situation()?.patient?.id === p.patient.id" (click)="choisir(p.patient.id)">
-                  <span class="avatar" aria-hidden="true">{{ initiales(p.patient.nom) }}</span>
-                  <span class="identite">
-                    <strong>{{ p.patient.nom }}</strong>
-                    <small>{{ p.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (p.patient.sexe) { · {{ p.patient.sexe }} }@if (p.patient.age) { · {{ p.patient.age }} }</small>
-                    <span class="services">@for (s of p.dettes; track s.source + s.id) { <mat-icon [title]="s.service" aria-hidden="true">{{ icone(s) }}</mat-icon> }
-                      <small>{{ p.services.join(' · ') }}</small></span>
-                  </span>
-                  <span class="montant"><strong>{{ fcfa(p.total) }}</strong>@if (p.depuis) { <small>{{ depuis(p.depuis) }}</small> }</span>
-                </button>
-              </li>
-            }
-          </ul>
-        </section>
-
-        <section class="ui-panel guichet" aria-live="polite" aria-labelledby="titre-guichet">
-          @if (!situation()) {
-            <div class="vide grand"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
-              <h2 id="titre-guichet">Choisissez un patient</h2>
-              <p>Tout ce qu’il doit, dans tous les services, s’affiche ici pour être encaissé en une fois.</p></div>
-          } @else {
-            @let s = situation()!;
-            <header class="patient-entete">
-              <span class="avatar grand" aria-hidden="true">{{ initiales(s.patient.nom) }}</span>
-              <div>
-                <h2 id="titre-guichet">{{ s.patient.nom }}</h2>
-                <p>{{ s.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (s.patient.sexe) { · {{ s.patient.sexe }} }@if (s.patient.age) { · {{ s.patient.age }} }@if (s.patient.telephone) { · {{ s.patient.telephone }} }</p>
-              </div>
-              <div class="du-total"><span>Doit en tout</span><strong>{{ fcfa(s.totalDu) }}</strong></div>
-            </header>
-
-            @if (!choix().length) {
-              <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon><p>Ce patient ne doit plus rien.</p></div>
-            } @else {
-              <div class="dettes">
-                <div class="tout"><label><input type="checkbox" [checked]="toutCoche()" (change)="toutCocher($any($event.target).checked)"> Tout payer</label>
-                  <small>{{ coches() }} sur {{ choix().length }} élément(s)</small></div>
-                @for (c of choix(); track c.du.source + c.du.id) {
-                  <article class="dette" [class.coche]="c.coche">
-                    <label class="case"><input type="checkbox" [(ngModel)]="c.coche" (ngModelChange)="recalculer()" [attr.aria-label]="'Payer : ' + c.du.libelle"></label>
-                    <span class="pastille" [attr.data-source]="c.du.source" aria-hidden="true"><mat-icon>{{ icone(c.du) }}</mat-icon></span>
-                    <div class="texte">
-                      <span class="service">{{ c.du.service }}</span>
-                      <strong>{{ c.du.libelle }}</strong>
-                      <small>
-                        Total {{ fcfa(c.du.total) }}
-                        @if (c.du.partAssureur) { · assurance {{ fcfa(c.du.partAssureur) }} }
-                        @if (c.du.encaisse) { · déjà payé {{ fcfa(c.du.encaisse) }} }
-                        @if (c.du.depuis) { · {{ c.du.depuis | date:'dd/MM HH:mm' }} }
-                      </small>
-                      @if (c.du.details.length) {
-                        <button type="button" class="detail" (click)="c.ouvert = !c.ouvert" [attr.aria-expanded]="c.ouvert">
-                          {{ c.ouvert ? 'Masquer le détail' : 'Voir le détail' }}</button>
-                        @if (c.ouvert) { <ul class="details">@for (d of c.du.details; track $index) { @if (d) { <li>{{ d }}</li> } }</ul> }
-                      }
-                    </div>
-                    <label class="somme">
-                      <span>Reste {{ fcfa(c.du.reste) }}</span>
-                      <input type="number" min="1" [max]="c.du.maximum" step="1" [(ngModel)]="c.montant" (ngModelChange)="recalculer()"
-                             [disabled]="!c.coche" [attr.aria-label]="'Montant payé pour ' + c.du.libelle">
-                      @if (c.du.maximum > c.du.reste) { <small>avance possible jusqu’à {{ fcfa(c.du.maximum) }}</small> }
-                    </label>
-                  </article>
-                }
-              </div>
-
-              @if (peutEncaisser) {
-                <form class="paiement" (ngSubmit)="encaisser()">
-                  <fieldset class="modes">
-                    <legend>Mode de paiement</legend>
-                    @for (m of modes; track m.cle) {
-                      <label [class.actif]="mode === m.cle"><input type="radio" name="mode" [value]="m.cle" [(ngModel)]="mode">
-                        <mat-icon aria-hidden="true">{{ m.icone }}</mat-icon>{{ m.libelle }}</label>
-                    }
-                  </fieldset>
-                  @if (mode === 'MOBILE_MONEY' || mode === 'VIREMENT') {
-                    <label class="ui-field">Référence de la transaction
-                      <input name="referenceExterne" [(ngModel)]="referenceExterne" maxlength="80" required placeholder="Numéro du SMS de l’opérateur ou de l’avis"></label>
-                  }
-                  @if (mode === 'ESPECES') {
-                    <div class="especes">
-                      <label class="ui-field">Somme remise par le patient <span class="facultatif">(facultatif)</span>
-                        <input type="number" name="remis" min="0" step="1" [(ngModel)]="remis"></label>
-                      <div class="monnaie" [class.manque]="monnaie() !== null && monnaie()! < 0">
-                        <span>{{ monnaie() !== null && monnaie()! < 0 ? 'Il manque' : 'Monnaie à rendre' }}</span>
-                        <strong>{{ monnaie() === null ? '—' : fcfa(abs(monnaie()!)) }}</strong>
-                      </div>
-                    </div>
-                  }
-                  @if (invalide()) { <p class="notice erreur petit" role="alert">{{ invalide() }}</p> }
-                  <button class="ui-button primary encaisser" type="submit" [disabled]="!!invalide() || envoi()">
-                    <mat-icon aria-hidden="true">payments</mat-icon>
-                    {{ envoi() ? 'Encaissement…' : 'Encaisser ' + fcfa(totalChoisi()) }}</button>
-                </form>
-              } @else {
-                <p class="notice">Votre compte peut consulter la caisse mais pas encaisser.</p>
-              }
-            }
-
-            @if (s.recus.length) {
-              <details class="historique">
-                <summary>Derniers reçus de ce patient ({{ s.recus.length }})</summary>
-                <ul>@for (r of s.recus; track r.id) {
-                  <li [class.annule]="r.annuleLe"><a [routerLink]="['/caisse/recus', r.id]">{{ r.numero }}</a>
-                    <span>{{ r.emisLe | date:'dd/MM/yyyy HH:mm' }}</span><strong>{{ fcfa(r.total) }}</strong>
-                    @if (r.annuleLe) { <span class="ui-tag danger">Annulé</span> }</li>
-                }</ul>
-              </details>
-            }
+        </div>
+        @if (chargement() && !file()) { <p class="vide">Chargement de la file…</p> }
+        @if (file() && !patientsFiltres().length) {
+          <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon>
+            <p>{{ recherche || service() ? 'Aucun patient ne correspond.' : 'Personne n’attend à la caisse : tout est réglé.' }}</p></div>
+        }
+        <ul class="patients">
+          @for (p of patientsFiltres(); track p.patient.id) {
+            <li>
+              <button type="button" class="patient" (click)="ouvrir(p.patient.id)" [attr.aria-label]="'Encaisser ' + p.patient.nom + ', ' + fcfa(p.total)">
+                <span class="avatar" aria-hidden="true">{{ initiales(p.patient.nom) }}</span>
+                <span class="identite">
+                  <strong>{{ p.patient.nom }} @if (recent(p.depuis)) { <span class="nouveau">Nouveau</span> }</strong>
+                  <small>{{ p.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (p.patient.telephone) { · {{ p.patient.telephone }} }@if (p.patient.age) { · {{ p.patient.age }} }</small>
+                  <span class="services">@for (d of p.dettes; track d.source + d.id) { <mat-icon [title]="d.service" aria-hidden="true">{{ icone(d) }}</mat-icon> }
+                    <small>{{ p.services.join(' · ') }}</small></span>
+                </span>
+                <span class="montant"><strong>{{ fcfa(p.total) }}</strong>@if (p.depuis) { <small>{{ depuis(p.depuis) }}</small> }</span>
+                <span class="aller" aria-hidden="true">Encaisser <mat-icon>chevron_right</mat-icon></span>
+              </button>
+            </li>
           }
-        </section>
-      </div>
+        </ul>
+      </section>
+      <app-encaissement [patientId]="patientOuvert()" (fermee)="fermerEncaissement()" (encaisse)="apresEncaissement()" />
     }
 
     @case ('recus') {
@@ -200,7 +155,7 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
         <div class="entete-file">
           <h2 id="titre-journal">Journal de caisse</h2>
           <div class="actions">
-            <label class="ui-field jour">Journée <input type="date" [(ngModel)]="jour" (ngModelChange)="chargerJournal()"></label>
+            <app-calendrier [jour]="jour" (jourChange)="jour = $event; chargerJournal()" libelle="Journée du journal" [max]="aujourdhui()" />
             <button class="ui-button" type="button" (click)="imprimerJournal()" [disabled]="!journal()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
           </div>
         </div>
@@ -208,6 +163,9 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
           <div class="totaux">
             <div class="carte jour"><span>Total encaissé</span><strong>{{ fcfa(j.totaux.total) }}</strong><small>{{ j.totaux.recus }} reçu(s)@if (j.totaux.annules) { · {{ j.totaux.annules }} annulé(s) }</small></div>
             <div class="bloc"><h3>Par mode</h3>@for (m of modes; track m.cle) { <p><span>{{ m.libelle }}</span><strong>{{ fcfa(j.totaux.parMode[m.cle] ?? 0) }}</strong></p> }</div>
+            @if (j.totaux.parMoyen && entrees(j.totaux.parMoyen).length) {
+              <div class="bloc"><h3>Par moyen de paiement</h3>@for (e of entrees(j.totaux.parMoyen); track e[0]) { <p><span>{{ e[0] }}</span><strong>{{ fcfa(e[1]) }}</strong></p> }</div>
+            }
             <div class="bloc"><h3>Par service</h3>@for (e of entrees(j.totaux.parService); track e[0]) { <p><span>{{ e[0] }}</span><strong>{{ fcfa(e[1]) }}</strong></p> } @empty { <p class="muet">Aucun encaissement.</p> }</div>
             <div class="bloc"><h3>Par caissier</h3>@for (e of entrees(j.totaux.parCaissier); track e[0]) { <p><span>{{ e[0] }}</span><strong>{{ fcfa(e[1]) }}</strong></p> } @empty { <p class="muet">—</p> }</div>
           </div>
@@ -222,7 +180,7 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
                   <td>{{ r.emisLe | date:'HH:mm' }}</td>
                   <td>{{ r.patient.nom }}<small class="muet"> · {{ r.patient.numeroDossier }}</small></td>
                   <td>{{ servicesDu(r) }}</td>
-                  <td>{{ libelleMode(r.mode) }}</td>
+                  <td>{{ r.modeLibelle || libelleMode(r.mode) }}</td>
                   <td class="nombre">{{ fcfa(r.total) }}</td>
                   <td class="actions-ligne"><a class="ui-button" [routerLink]="['/caisse/recus', r.id]">Voir</a></td>
                 </tr>
@@ -272,15 +230,30 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
     .notice.erreur { color: #842637; background: #fff1f3; border-color: #ebbec7; }
     .notice.succes { color: #14564e; background: var(--accent-soft); border-color: #b5dcd1; }
     .notice.petit { margin: 0; font-size: .85rem; }
-    .poste { display: grid; grid-template-columns: minmax(17rem, .8fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+    .outils { display: flex; gap: .5rem; align-items: center; }
+    .tri { display: inline-flex; gap: .4rem; align-items: center; font-size: .85rem; color: var(--muted); }
+    .tri select { min-height: 38px; border-radius: 8px; border: 1px solid var(--line); padding: 0 .5rem; font: inherit; color: var(--ink); }
+    .recherche kbd { position: absolute; right: .7rem; top: 50%; transform: translateY(-50%); padding: .05rem .4rem; border: 1px solid var(--line);
+      border-radius: 6px; font-size: .75rem; color: var(--muted); background: #fff; }
+    .recherche input { min-height: 46px; font-size: 1rem; }
+    .puces { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+    .puce { display: inline-flex; gap: .35rem; align-items: center; padding: .35rem .75rem; border-radius: 999px; border: 1px solid var(--line);
+      background: #fff; font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; }
+    .puce em { font-style: normal; padding: 0 .4rem; border-radius: 999px; background: #eef3f1; font-size: .75rem; }
+    .puce.actif { border-color: var(--accent); background: var(--accent-soft); color: #14564e; }
+    .nouveau { margin-left: .3rem; padding: 0 .4rem; border-radius: 999px; background: #dff3ec; color: #0f5e4f; font-size: .7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .04em; vertical-align: middle; }
+    .aller { display: inline-flex; align-items: center; gap: .1rem; padding: .45rem .5rem .45rem .8rem; border-radius: 10px; background: var(--accent);
+      color: #fff; font-weight: 700; font-size: .88rem; }
+    .aller mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
     .entete-file { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-bottom: .7rem; }
     .entete-file h2, .tarifs h2 { margin: 0; font: 700 1.1rem/1.3 var(--title-font); }
     .entete-file .actions { display: flex; align-items: end; gap: .5rem; }
     .recherche { position: relative; display: block; margin-bottom: .6rem; }
     .recherche mat-icon { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
     .recherche input { width: 100%; padding-left: 2.5rem; }
-    .patients { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; max-height: 62vh; overflow: auto; }
-    .patient { display: grid; grid-template-columns: auto 1fr auto; gap: .65rem; align-items: center; width: 100%; padding: .6rem .7rem;
+    .patients { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); }
+    .patient { display: grid; grid-template-columns: auto 1fr auto auto; gap: .75rem; align-items: center; width: 100%; padding: .6rem .7rem;
       border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
       transition: border-color .15s, box-shadow .15s, background .15s; }
     .patient:hover { border-color: #9ccabf; }
@@ -363,9 +336,18 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
     .grille-tarifs th, .grille-tarifs td { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; }
     .grille-tarifs input { width: 9rem; text-align: right; }
     .tarifs .muet { max-width: 60rem; }
-    @media (max-width: 980px) { .poste { grid-template-columns: 1fr; } .patients { max-height: none; } }
+    @media (max-width: 620px) { .patient { grid-template-columns: auto 1fr auto; } .aller { display: none; } }
     @media (max-width: 560px) { .dette { grid-template-columns: auto auto 1fr; } .somme { grid-column: 1 / -1; } .especes { grid-template-columns: 1fr; } }
+    .session-caisse { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: .75rem 1rem; margin-bottom: 1rem; border-radius: 14px;
+      border: 1px solid #b6e3c8; background: linear-gradient(90deg, #ecfaf2, #fff); }
+    .session-caisse.fermee { border-color: var(--line); background: var(--surface-muted); }
+    .voyant { width: .75rem; height: .75rem; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 4px #16a34a2e; }
+    .voyant.eteint { background: #94a3a1; box-shadow: none; }
+    .infos-session { display: grid; }
+    .infos-session span { color: var(--muted); font-size: .88rem; }
+    .espace-session { flex: 1; }
     @media print {
+      .session-caisse,
       .ui-heading .table-actions, .ui-onglets, .indicateurs, app-guide, .entete-file .actions button, .actions-ligne { display: none !important; }
     }
   `],
@@ -375,12 +357,11 @@ export class FileCaisseComponent implements OnInit {
   private readonly caisse = inject(CaisseCentraleService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
 
   readonly modes = MODES_REGLEMENT;
   readonly onglet = signal<Onglet>('file');
   readonly file = signal<FileCaisse | null>(null);
-  readonly situation = signal<Situation | null>(null);
-  readonly choix = signal<Choix[]>([]);
   readonly journal = signal<Journal | null>(null);
   readonly tarifs = signal<TarifActe[]>([]);
   readonly chargement = signal(false);
@@ -388,36 +369,107 @@ export class FileCaisseComponent implements OnInit {
   readonly erreur = signal('');
   readonly message = signal('');
   private readonly terme = signal('');
-  private readonly version = signal(0);
 
   recherche = '';
-  mode: ModeReglement = 'ESPECES';
-  referenceExterne = '';
-  remis: number | null = null;
   jour = this.aujourdhui();
-  private reference?: string;
 
-  readonly patientsFiltres = computed(() => {
-    const t = this.normaliser(this.terme());
-    const liste = this.file()?.patients ?? [];
-    if (!t) return liste;
-    return liste.filter(p => this.normaliser(`${p.patient.nom} ${p.patient.numeroDossier ?? ''} ${p.patient.telephone ?? ''}`).includes(t)
-      || p.dettes.some(d => String(d.id) === t));
+  /** Patient dont l'encaissement est ouvert dans la fenêtre. */
+  readonly patientOuvert = signal<number | null>(null);
+  readonly service = signal('');
+  readonly ordreActif = signal<'recent' | 'ancien' | 'montant'>('recent');
+  ordre: 'recent' | 'ancien' | 'montant' = 'recent';
+  private readonly champRecherche = viewChild<ElementRef<HTMLInputElement>>('champRecherche');
+
+  readonly servicesFile = computed(() => {
+    const n = new Map<string, number>();
+    for (const p of this.file()?.patients ?? []) for (const sv of new Set(p.services)) n.set(sv, (n.get(sv) ?? 0) + 1);
+    return [...n.entries()].map(([nom, nb]) => ({nom, n: nb})).sort((a, b) => b.n - a.n);
   });
-  readonly totalChoisi = computed(() => { this.version(); return this.choix().filter(c => c.coche).reduce((s, c) => s + (Number(c.montant) || 0), 0); });
-  readonly coches = computed(() => { this.version(); return this.choix().filter(c => c.coche).length; });
-  readonly toutCoche = computed(() => { this.version(); return this.choix().length > 0 && this.choix().every(c => c.coche); });
 
-  get peutEncaisser(): boolean { return this.auth.hasPermission('CAISSE.CREATE'); }
+  /** Recherche (nom, dossier, téléphone, nº de ticket), filtre de service, puis tri : le plus récent d'abord par défaut. */
+  readonly patientsFiltres = computed(() => {
+    const t = this.normaliser(this.terme()).replace(/^(n[°ºo]\s*|#)/, '');
+    const chiffres = t.replace(/\D/g, '');
+    const service = this.service();
+    let liste = this.file()?.patients ?? [];
+    if (service) liste = liste.filter(p => p.services.includes(service));
+    if (t) liste = liste.filter(p => this.normaliser(`${p.patient.nom} ${p.patient.numeroDossier ?? ''} ${p.patient.telephone ?? ''}`).includes(t)
+      || (chiffres.length >= 4 && (p.patient.telephone ?? '').replace(/\D/g, '').includes(chiffres))
+      || p.dettes.some(d => String(d.id) === t));
+    const temps = (d: string | null) => d ? new Date(d).getTime() : 0;
+    const ordre = this.ordreActif();
+    return [...liste].sort((a, b) => ordre === 'montant' ? b.total - a.total
+      : ordre === 'ancien' ? temps(a.depuis) - temps(b.depuis) : temps(b.depuis) - temps(a.depuis));
+  });
+
+  /** « / » place le curseur dans la recherche, où qu'on soit sur la page. */
+  @HostListener('document:keydown', ['$event'])
+  raccourci(e: KeyboardEvent): void {
+    const cible = e.target as HTMLElement | null;
+    if (e.key !== '/' || this.patientOuvert() != null || cible?.closest('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    this.champRecherche()?.nativeElement.focus();
+  }
+
+  trier(): void { this.ordreActif.set(this.ordre); }
+
+  ouvrir(patientId: number): void { this.patientOuvert.set(patientId); }
+
+  ouvrirPremier(): void {
+    const premier = this.patientsFiltres()[0];
+    if (premier) this.ouvrir(premier.patient.id);
+  }
+
+  fermerEncaissement(): void {
+    this.patientOuvert.set(null);
+    if (this.route.snapshot.queryParamMap.get('patient'))
+      void this.router.navigate([], {queryParams: {patient: null}, queryParamsHandling: 'merge', replaceUrl: true});
+  }
+
+  /** Après un encaissement : la file se met à jour et la recherche se vide pour le patient suivant. */
+  apresEncaissement(): void { this.recherche = ''; this.terme.set(''); this.chargerFile(); this.chargerSession(); }
+
+  // ------------------------------------------------------------ Session de caisse (ouverture, clôture)
+  readonly courante = signal<SessionCourante | null>(null);
+  readonly clotureOuverte = signal(false);
+  readonly ouvertureVisible = signal(false);
+  fondOuverture: number | null = 0;
+
+  chargerSession(rafraichirJournal = true): void {
+    if (!this.auth.hasPermission('CAISSE.CREATE')) return;
+    this.caisse.sessionCourante().subscribe({next: c => this.courante.set(c), error: () => this.courante.set(null)});
+    if (rafraichirJournal && this.onglet() === 'recus') this.chargerJournal();
+  }
+
+  ouvrirSession(): void {
+    this.caisse.ouvrirSession(Math.max(0, Math.floor(Number(this.fondOuverture) || 0))).subscribe({
+      next: () => { this.ouvertureVisible.set(false); this.message.set('Caisse ouverte.'); this.chargerSession(); },
+      error: e => { this.ouvertureVisible.set(false); this.erreur.set(e.error?.detail ?? 'Ouverture impossible.'); },
+    });
+  }
+
+  ouvrirCloture(): void {
+    // Chiffres à jour au moment de compter le tiroir.
+    this.caisse.sessionCourante().subscribe({next: c => { this.courante.set(c); if (c.session) this.clotureOuverte.set(true); }});
+  }
+
+  estDuJour(iso: string): boolean { return new Date(iso).toDateString() === new Date().toDateString(); }
+
+  /** Arrivé il y a moins de 10 minutes. */
+  recent(date: string | null): boolean { return !!date && Date.now() - new Date(date).getTime() < 10 * 60_000; }
 
   ngOnInit(): void {
+    this.chargerSession(false);
+    // La file se met à jour seule toutes les 30 secondes (nouveaux patients venus de l'accueil ou des services).
+    const minuterie = setInterval(() => { if (this.onglet() === 'file' && this.patientOuvert() == null && !this.chargement()) this.chargerFile(true); }, 30_000);
+    this.destroy.onDestroy(() => clearInterval(minuterie));
     this.route.queryParamMap.subscribe(params => {
       const onglet = params.get('onglet');
       this.onglet.set(onglet === 'recus' || onglet === 'tarifs' ? onglet : 'file');
       if (this.onglet() === 'recus') this.chargerJournal();
       if (this.onglet() === 'tarifs') this.chargerTarifs();
       const patient = Number(params.get('patient'));
-      if (Number.isSafeInteger(patient) && patient > 0) this.choisir(patient);
+      if (Number.isSafeInteger(patient) && patient > 0) this.ouvrir(patient);
     });
     this.chargerFile();
   }
@@ -426,8 +478,8 @@ export class FileCaisseComponent implements OnInit {
     void this.router.navigate([], {queryParams: {onglet: onglet === 'file' ? null : onglet}, queryParamsHandling: 'merge'});
   }
 
-  chargerFile(): void {
-    this.chargement.set(true);
+  chargerFile(silencieux = false): void {
+    if (!silencieux) this.chargement.set(true);
     this.caisse.file().pipe(finalize(() => this.chargement.set(false))).subscribe({
       next: f => this.file.set(f),
       error: e => this.erreur.set(e.status === 403 ? 'Votre compte n’a pas accès à la caisse.' : 'Impossible de charger la file de la caisse.'),
@@ -435,68 +487,6 @@ export class FileCaisseComponent implements OnInit {
   }
 
   filtrer(): void { this.terme.set(this.recherche); }
-
-  choisir(patientId: number): void {
-    this.erreur.set('');
-    this.caisse.patient(patientId).subscribe({
-      next: s => {
-        this.situation.set(s);
-        this.choix.set(s.dettes.map(du => ({du, coche: true, montant: du.reste > 0 ? du.reste : du.maximum, ouvert: false})));
-        this.mode = 'ESPECES';
-        this.referenceExterne = '';
-        this.remis = null;
-        this.reference = undefined;
-        this.version.update(v => v + 1);
-      },
-      error: () => this.erreur.set('Impossible de charger ce que doit ce patient.'),
-    });
-  }
-
-  toutCocher(valeur: boolean): void { this.choix().forEach(c => c.coche = valeur); this.recalculer(); }
-  recalculer(): void { this.version.update(v => v + 1); }
-
-  monnaie(): number | null {
-    return this.remis === null || this.remis === undefined || (this.remis as unknown) === '' ? null : Number(this.remis) - this.totalChoisi();
-  }
-
-  invalide(): string {
-    const choisis = this.choix().filter(c => c.coche);
-    if (!choisis.length) return 'Cochez au moins un élément à payer.';
-    for (const c of choisis) {
-      const m = Number(c.montant);
-      if (!Number.isSafeInteger(m) || m <= 0) return `Montant invalide pour « ${c.du.libelle} ».`;
-      if (m > c.du.maximum) return `Le montant dépasse ce qui reste à payer pour « ${c.du.libelle} ».`;
-    }
-    if ((this.mode === 'MOBILE_MONEY' || this.mode === 'VIREMENT') && !this.referenceExterne.trim()) return 'Saisissez la référence de la transaction.';
-    const monnaie = this.monnaie();
-    if (this.mode === 'ESPECES' && monnaie !== null && monnaie < 0) return 'La somme remise ne couvre pas le total.';
-    return '';
-  }
-
-  encaisser(): void {
-    const s = this.situation();
-    if (!s || this.invalide() || this.envoi()) return;
-    // Même référence si l'envoi est répété après une coupure : le serveur ne compte le passage qu'une fois.
-    this.reference ??= crypto.randomUUID();
-    this.envoi.set(true);
-    this.erreur.set('');
-    this.caisse.encaisser(s.patient.id, {
-      mode: this.mode, reference: this.reference,
-      referenceExterne: this.mode === 'ESPECES' ? null : this.referenceExterne.trim(),
-      remis: this.mode === 'ESPECES' && this.monnaie() !== null ? Number(this.remis) : null,
-      lignes: this.choix().filter(c => c.coche).map(c => ({source: c.du.source, id: c.du.id, montant: Number(c.montant)})),
-    }).pipe(finalize(() => this.envoi.set(false))).subscribe({
-      next: recu => {
-        this.reference = undefined;
-        void this.router.navigate(['/caisse/recus', recu.id], {queryParams: {nouveau: 1}});
-      },
-      error: e => {
-        this.erreur.set(e.error?.detail ?? (e.status === 403 ? 'Votre compte ne permet pas d’encaisser.'
-          : e.status === 0 ? 'Connexion interrompue. Réessayez : le paiement ne sera pas compté deux fois.' : 'L’encaissement a échoué.'));
-        if (e.status === 409) { this.reference = undefined; this.choisir(s.patient.id); this.chargerFile(); }
-      },
-    });
-  }
 
   chargerJournal(): void {
     this.caisse.journal(this.jour).subscribe({
@@ -527,7 +517,6 @@ export class FileCaisseComponent implements OnInit {
   entrees(objet: Record<string, number>): [string, number][] { return Object.entries(objet ?? {}).filter(([, v]) => v > 0); }
   initiales(nom: string): string { return nom.split(/\s+/).filter(Boolean).slice(0, 2).map(m => m[0]?.toUpperCase()).join(''); }
   fcfa(n: number): string { return `${(n ?? 0).toLocaleString('fr-FR')} FCFA`; }
-  abs(n: number): number { return Math.abs(n); }
 
   depuis(date: string): string {
     const d = new Date(date);
@@ -538,7 +527,7 @@ export class FileCaisseComponent implements OnInit {
   }
 
   private normaliser(t: string): string { return t.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); }
-  private aujourdhui(): string {
+  protected aujourdhui(): string {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }

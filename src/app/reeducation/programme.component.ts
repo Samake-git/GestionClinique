@@ -24,12 +24,13 @@ type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier
   | 'sortie' | null;
 
 /** Programme de rééducation d'un patient : séances, bilans, progression de la douleur et encaissements. */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
+  imports: [CalendrierComponent, SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
     BilanFormulaireComponent, EvolutionKineComponent],
   templateUrl: './programme.component.html',
-  styleUrl: './programme.component.css',
+  styleUrls: ['./programme.component.css', './programme-suivi.component.css'],
 })
 export class ProgrammeComponent implements OnInit {
   readonly auth = inject(AuthService);

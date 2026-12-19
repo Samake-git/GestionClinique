@@ -27,9 +27,10 @@ const LARGEUR = 760, HAUTEUR = 270, GAUCHE = 86, DROITE = 18, HAUT = 14, BAS = 3
  * Contrôle interne de qualité et appareils : passages de contrôle avec les règles de Westgard, graphique de Levey-Jennings,
  * actions correctives, état des automates, pannes, maintenances et étalonnages.
  */
+import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, MatIconModule, RouterLink, ModaleComponent],
+  imports: [CalendrierComponent, DatePipe, DecimalPipe, FormsModule, MatIconModule, RouterLink, ModaleComponent],
   templateUrl: './qualite-labo.component.html',
   styleUrl: './qualite-labo.component.css',
 })

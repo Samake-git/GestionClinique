@@ -264,7 +264,7 @@
     }
     <label class="ui-field">Présentation <input name="presentation" [(ngModel)]="reception.presentation" maxlength="120" required placeholder="Ex. Boîte de 20"></label>
     <label class="ui-field">Numéro de lot <input name="lot" [(ngModel)]="reception.numeroLot" maxlength="60" required></label>
-    <label class="ui-field">Date de péremption <input name="peremption" type="date" [(ngModel)]="reception.peremption" required></label>
+    <label class="ui-field">Date de péremption <app-calendrier mode="champ" name="peremption" [(ngModel)]="reception.peremption" required></app-calendrier></label>
     <label class="ui-field">Quantité reçue <input name="quantite" type="number" [(ngModel)]="reception.quantite" min="1" max="100000" required></label>
   </form>
   @if (erreur && receptionOuverte) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }

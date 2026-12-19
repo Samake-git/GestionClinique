@@ -2,15 +2,19 @@
   @if (chargement) { <p role="status">Chargement du compte rendu…</p> }
   @if (erreur) {
     <p class="ui-alerte" role="alert">Compte rendu indisponible pour cette demande.</p>
-    <a class="ui-button" routerLink="/laboratoire">Retour au laboratoire</a>
+    <a class="ui-button" [routerLink]="retour">{{ equipeLabo ? 'Retour au laboratoire' : 'Retour aux consultations' }}</a>
   }
   @if (compte; as cr) {
     <nav class="cr-actions" aria-label="Actions du compte rendu">
-      <a class="ui-button" [routerLink]="['/laboratoire/consultation', cr.consultationId]">Retour à la demande</a>
+      @if (equipeLabo) { <a class="ui-button" [routerLink]="['/laboratoire/consultation', cr.consultationId]">Retour à la demande</a> }
+      @else { <a class="ui-button" routerLink="/consultation">Retour aux consultations</a> }
       <button class="ui-button primary" type="button" [disabled]="!cr.sections.length" (click)="imprimer()">
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
     </nav>
 
+    @if (!equipeLabo && cr.enCours.length) {
+      <p class="notice cr-attente" role="status">{{ cr.enCours.length }} examen(s) pas encore disponible(s) : le résultat apparaît ici quand le laboratoire l’a validé et que le patient l’a payé à la caisse.</p>
+    }
     <app-compte-rendu-papier [compte]="cr" [structure]="structure" [logoUrl]="logoUrl" [cachetUrl]="cachetUrl" />
   }
 </main>

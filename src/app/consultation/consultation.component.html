@@ -43,8 +43,13 @@
                     @if (c.ticketId && auth.hasPermission('TRIAGE.READ')) {
                       <a class="ui-button" [routerLink]="['/triage', c.ticketId]">Triage</a>
                     }
-                    @if (c.ticketId && auth.hasPermission('LABORATOIRE.READ')) {
-                      <a class="ui-button" [routerLink]="['/laboratoire/consultation', c.id]">Analyses</a>
+                    @if (peutDemanderAnalyses) {
+                      <button class="ui-button" type="button" (click)="demanderAnalyses(c.id, c.note)">
+                        <mat-icon aria-hidden="true">biotech</mat-icon> Analyses</button>
+                    }
+                    @if (auth.hasPermission('LABORATOIRE.READ')) {
+                      <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', c.id]" title="Résultats validés et payés, prêts à imprimer">
+                        <mat-icon aria-hidden="true">print</mat-icon> Résultats</a>
                     }
                     @if (auth.hasPermission('PRESCRIPTIONS.CREATE') && c.patient) {
                       <button class="ui-button" type="button" (click)="prescrire(c.id, c.patient)">
@@ -95,10 +100,21 @@
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
+    @if (!selection && peutDemanderAnalyses) {
+      <button class="ui-button" type="button" (click)="enregistrer(true)" [disabled]="enregistrement"
+              title="Enregistre la consultation puis ouvre la liste des examens, sans quitter cette page">
+        <mat-icon aria-hidden="true">biotech</mat-icon> Enregistrer et demander des analyses</button>
+    }
     <button class="ui-button primary" type="submit" form="form-consultation" [disabled]="enregistrement">
       {{ enregistrement ? 'Enregistrement…' : selection ? 'Enregistrer les modifications' : 'Enregistrer la consultation' }}</button>
   </ng-container>
 </app-modale>
+
+<!-- Analyses demandées pendant la consultation, sans quitter la page : catégorie et appareil sont gérés par le laboratoire. -->
+@if (analysesPour) {
+  <app-prescription-labo [ouvert]="true" [consultationId]="analysesPour" [types]="catalogueLabo" [renseignementsProposes]="analysesNote"
+                         (fermee)="analysesPour = null" (prescrit)="analysesPrescrites($event)" />
+}
 
 <app-prescription-kine [ouverte]="!!reeducation" [patientId]="reeducation ? reeducation.patient.id : null" [consultationId]="reeducation ? reeducation.id : null"
   [patientNom]="reeducation ? reeducation.patient.prenom + ' ' + reeducation.patient.nom : ''"

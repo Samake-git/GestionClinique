@@ -11,6 +11,63 @@
       <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p>
   }
 
+  @if (verrou) {
+    <section class="verrou ui-panel" aria-labelledby="titre-verrou">
+      <mat-icon aria-hidden="true" class="cadenas">{{ verrou === 'refus' ? 'lock_person' : 'lock' }}</mat-icon>
+      <h1 id="titre-verrou">Dossier médical protégé</h1>
+      @if (verrou === 'mdp') {
+        <p>Pour le secret médical, retapez votre mot de passe. Seul le médecin du dossier et les médecins qu’il a associés peuvent l’ouvrir.
+          Si personne ne l’a encore ouvert, vous en devenez le médecin.</p>
+        <form (submit)="$event.preventDefault(); deverrouiller()" class="verrou-form">
+          <label for="mdp-dossier">Votre mot de passe</label>
+          <input id="mdp-dossier" type="password" autocomplete="current-password" [formControl]="motDePasse">
+          @if (erreurVerrou) { <p class="erreur" role="alert">{{ erreurVerrou }}</p> }
+          <button class="ui-button primary" type="submit" [disabled]="ouvertureEnCours">
+            <mat-icon aria-hidden="true">lock_open</mat-icon> Ouvrir le dossier</button>
+          <small class="aide-mdp">C’est le mot de passe de votre compte. Oublié ? Déconnectez-vous, puis « Mot de passe oublié ? » sur la page de connexion :
+            la direction vous en remettra un provisoire après avoir vérifié votre identité.</small>
+        </form>
+      } @else {
+        <p role="alert">{{ erreurVerrou }}</p>
+        <a class="ui-button" routerLink="/patient"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour aux patients</a>
+      }
+    </section>
+  }
+
+  @if (acces(); as a) {
+    <section class="medecins-dossier ui-panel" aria-label="Médecins du dossier">
+      <div class="md-entete">
+        <mat-icon aria-hidden="true">shield_person</mat-icon>
+        <span>Dossier protégé · {{ a.membres.length === 1 ? 'un seul médecin y a accès' : a.membres.length + ' médecins y ont accès' }} :
+          @for (m of a.membres; track m.id) { <strong>{{ m.nom }}</strong>@if (m.proprietaire) { <small> (médecin du dossier)</small> }@if (!$last) {, } }</span>
+        @if (a.proprietaire) {
+          <button class="ui-button" type="button" (click)="gestionAcces = !gestionAcces">
+            <mat-icon aria-hidden="true">group_add</mat-icon> {{ gestionAcces ? 'Fermer' : 'Associer un médecin' }}</button>
+        }
+      </div>
+      @if (gestionAcces && a.proprietaire) {
+        <div class="md-gestion">
+          @if (a.medecinsDisponibles.length) {
+            <label for="medecin-associe">Médecin à associer</label>
+            <select id="medecin-associe" [formControl]="medecinChoisi">
+              <option [ngValue]="0">Choisir…</option>
+              @for (m of a.medecinsDisponibles; track m.id) { <option [ngValue]="m.id">{{ m.nom }}</option> }
+            </select>
+            <button class="ui-button primary" type="button" (click)="associerMedecin()" [disabled]="!medecinChoisi.value">Associer</button>
+          } @else { <p>Aucun autre médecin à associer dans la structure.</p> }
+          <ul>
+            @for (m of a.membres; track m.id) {
+              @if (!m.proprietaire) {
+                <li>{{ m.nom }} <button class="ui-button" type="button" (click)="retirerMedecin(m.id)">
+                  <mat-icon aria-hidden="true">person_remove</mat-icon> Retirer</button></li>
+              }
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  }
+
   @if (identite(); as p) {
     <!-- ======================================================== En-tête du dossier -->
     <section class="hero" aria-label="Identité du patient">
@@ -396,7 +453,7 @@
       <label class="ui-choix"><input type="radio" formControlName="certitude" value="CONFIRME"> Confirmé</label>
       <label class="ui-choix" data-severite="MODEREE"><input type="radio" formControlName="certitude" value="SUSPECTE"> Suspecté</label>
     </fieldset>
-    <label class="ui-field">Date <input type="date" formControlName="date" [max]="aujourdhui"></label>
+    <label class="ui-field">Date <app-calendrier mode="champ" formControlName="date" [max]="aujourdhui"></app-calendrier></label>
     <label class="ui-field">Consultation liée (facultatif)
       <select formControlName="consultationId">
         <option value="">Aucune</option>
