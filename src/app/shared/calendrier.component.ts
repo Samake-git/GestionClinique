@@ -62,6 +62,16 @@ function ajouterJours(iso: string, n: number): string {
 
   @if (ouvert()) {
     <div class="popover" role="dialog" aria-label="Choisir une date" (keydown)="clavier($event)" [style.top.px]="position().top" [style.left.px]="position().left">
+      @if (mode() === 'champ') {
+        <label class="frappe">
+          <span>Taper la date</span>
+          <input #frappe type="text" inputmode="numeric" autocomplete="off" placeholder="jj/mm/aaaa" maxlength="10" [value]="texteCourt()"
+                 (input)="taper($any($event.target).value)" (keydown.enter)="$event.preventDefault(); valider($any($event.target).value)"
+                 [attr.aria-invalid]="!!erreurFrappe()" aria-describedby="frappe-aide">
+          @if (erreurFrappe()) { <small class="erreur" id="frappe-aide">{{ erreurFrappe() }}</small> }
+          @else { <small id="frappe-aide">Ex. 15031990, puis Entrée — ou choisissez ci-dessous.</small> }
+        </label>
+      }
       <div class="entete">
         <button type="button" class="nav" (click)="changerMois(-1)" aria-label="Mois précédent"><mat-icon>chevron_left</mat-icon></button>
         <div class="selects">
@@ -113,6 +123,11 @@ function ajouterJours(iso: string, n: number): string {
       border: 1px solid var(--control-line, #829b98); border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
     .saisie:focus-visible, .date:focus-visible, .fleche:focus-visible { outline: 2px solid var(--accent, #09665c); outline-offset: 2px; }
     .saisie mat-icon { color: var(--accent, #09665c); }
+    .frappe { display: grid; gap: .2rem; margin-bottom: .6rem; font-size: .78rem; font-weight: 600; color: var(--muted, #5c6f6d); }
+    .frappe input { min-height: 38px; padding: .35rem .6rem; border: 1px solid var(--control-line, #829b98); border-radius: 10px; font: 600 .95rem inherit; color: var(--ink, #152b2c); }
+    .frappe input[aria-invalid="true"] { border-color: #b42335; }
+    .frappe small { font-weight: 500; }
+    .frappe .erreur { color: #b42335; }
     .saisie .vide { color: #7c8d8b; }
     .effacer { position: absolute; right: 2.4rem; top: 50%; transform: translateY(-50%); border: 0; background: none; cursor: pointer; color: #7c8d8b; display: grid; padding: .2rem; }
     .effacer mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
@@ -156,6 +171,7 @@ export class CalendrierComponent implements ControlValueAccessor {
   readonly effacable = input(false);
 
   readonly ouvert = signal(false);
+  readonly erreurFrappe = signal('');
   readonly desactive = signal(false);
   readonly position = signal({top: 0, left: 0});
   private auChangement: (v: string) => void = () => {};
@@ -217,8 +233,26 @@ export class CalendrierComponent implements ControlValueAccessor {
     this.vueAnnee.set(d.getFullYear());
     this.focus.set(this.jour() || this.aujourdhui);
     this.placer();
+    this.erreurFrappe.set('');
     this.ouvert.set(true);
-    setTimeout(() => this.focaliser());
+    setTimeout(() => this.mode() === 'champ' ? (this.hote.nativeElement.querySelector('.frappe input') as HTMLInputElement | null)?.select() : this.focaliser());
+  }
+
+  /** Saisie au clavier : la date est retenue dès qu'elle est complète (8 chiffres). */
+  taper(texte: string): void {
+    this.erreurFrappe.set('');
+    if (texte.replace(/\D/g, '').length === 8) this.valider(texte);
+  }
+
+  valider(texte: string): void {
+    const c = texte.replace(/\D/g, '');
+    if (c.length !== 8) { this.erreurFrappe.set('Tapez le jour, le mois et l’année : jj/mm/aaaa.'); return; }
+    const j = +c.slice(0, 2), m = +c.slice(2, 4) - 1, a = +c.slice(4);
+    const d = new Date(a, m, j, 12);
+    if (d.getFullYear() !== a || d.getMonth() !== m || d.getDate() !== j) { this.erreurFrappe.set('Cette date n’existe pas.'); return; }
+    const iso = versIso(a, m, j);
+    if (!this.dansLimites(iso)) { this.erreurFrappe.set('Date hors des limites permises.'); return; }
+    this.choisir(iso);
   }
 
   changerMois(n: number): void {

@@ -8,7 +8,7 @@
   }
   @if (erreur) {
     <p class="ui-alerte" role="alert">{{ erreur }}
-      <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p>
+      @if (!refuse) { <button class="ui-button" type="button" (click)="charger()">Réessayer</button> }</p>
   }
 
   @if (verrou) {

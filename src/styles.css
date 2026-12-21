@@ -37,6 +37,9 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 .ui-heading > div:first-child { flex: 1 1 20rem; }
 /* Guide ouvert sur grand écran : la page se décale au lieu d’être recouverte. */
 @media (min-width: 1280px) { body.guide-ouvert .ui-page { margin-right: 27rem; } }
+/* Le guide occupe le côté droit : la bulle de l’assistant cachait son bouton « J’ai compris ». */
+body.guide-ouvert app-assistant-flottant, body.modale-ouverte app-assistant-flottant,
+body:has(.cdk-overlay-backdrop-showing) app-assistant-flottant { display: none; }
 .ui-heading h1 { margin: 0 0 .45rem; font: 700 clamp(1.85rem, 3.2vw, 2.6rem)/1.08 var(--title-font); letter-spacing: -.045em; }
 .ui-heading p, .muted { color: var(--muted); }
 .ui-heading p { margin: 0; }

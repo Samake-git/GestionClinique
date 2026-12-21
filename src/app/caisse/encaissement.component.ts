@@ -56,9 +56,17 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
               <span class="service">{{ c.du.service }}</span>
               <strong>{{ c.du.libelle }}</strong>
               <small>Total {{ fcfa(c.du.total) }}@if (c.du.partAssureur) { · assurance {{ fcfa(c.du.partAssureur) }} }@if (c.du.encaisse) { · déjà payé {{ fcfa(c.du.encaisse) }} }@if (c.du.depuis) { · {{ c.du.depuis | date:'dd/MM HH:mm' }} }</small>
-              @if (c.du.details.length) {
-                <button type="button" class="detail" (click)="c.ouvert = !c.ouvert" [attr.aria-expanded]="c.ouvert">{{ c.ouvert ? 'Masquer le détail' : 'Voir le détail' }}</button>
-                @if (c.ouvert) { <ul class="details">@for (d of c.du.details; track $index) { @if (d) { <li>{{ d }}</li> } }</ul> }
+              @if (c.du.elements.length) {
+                <!-- Ce que le patient paie, élément par élément : le caissier l'annonce et le reçu le reprend tel quel. -->
+                <table class="elements">
+                  <thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Montant</th></tr></thead>
+                  <tbody>@for (d of c.du.elements; track $index) {
+                    <tr><td>{{ d.libelle }}</td><td class="n">{{ d.quantite ?? '—' }}</td><td class="n">{{ d.prixUnitaire !== null ? fcfa(d.prixUnitaire) : '—' }}</td>
+                      <td class="n">{{ fcfa(d.montant) }}</td></tr>
+                  }</tbody>
+                </table>
+              } @else if (c.du.details.length) {
+                <ul class="details">@for (d of c.du.details; track $index) { @if (d) { <li>{{ d }}</li> } }</ul>
               }
             </div>
             <label class="somme"><span>Reste {{ fcfa(c.du.reste) }}</span>
@@ -159,6 +167,10 @@ interface Choix { du: Du; coche: boolean; montant: number | null; ouvert: boolea
     .texte small { color: var(--muted); font-size: .78rem; }
     .detail { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
     .details { margin: .2rem 0 0; padding-left: 1rem; font-size: .8rem; }
+    .elements { width: 100%; margin-top: .35rem; border-collapse: collapse; font-size: .8rem; }
+    .elements th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: .2rem .3rem; border-bottom: 1px solid var(--line); }
+    .elements td { padding: .25rem .3rem; border-bottom: 1px dotted #dbe5e2; }
+    .elements .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .somme { display: grid; gap: .2rem; justify-items: end; font-size: .78rem; color: var(--muted); }
     .somme input { width: 100%; text-align: right; font-weight: 700; }
     .paiement { display: grid; gap: .8rem; padding-top: .8rem; border-top: 1px dashed var(--line); }
@@ -232,7 +244,9 @@ export class EncaissementComponent {
   get peutEncaisser(): boolean { return this.auth.hasPermission('CAISSE.CREATE'); }
 
   constructor() {
-    this.caisse.modes().subscribe({next: liste => { if (liste.length) { this.moyens.set(liste); this.choisir(liste[0]); } }});
+    // Sans droit sur la caisse, la fenêtre n'est jamais ouverte : inutile de demander les modes (refus 403).
+    if (this.auth.hasPermission('CAISSE.READ'))
+      this.caisse.modes().subscribe({next: liste => { if (liste.length) { this.moyens.set(liste); this.choisir(liste[0]); } }});
     effect(() => {
       const id = this.patientId();
       if (id != null) this.charger(id);

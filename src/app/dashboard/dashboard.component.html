@@ -20,7 +20,7 @@
   @if (raccourcisVisibles.length) {
     <nav class="raccourcis" aria-label="Actions rapides">
       @for (r of raccourcisVisibles; track r.lien) {
-        <a class="raccourci" [routerLink]="url(r.lien)"><mat-icon aria-hidden="true">{{ r.icone }}</mat-icon>{{ r.libelle }}</a>
+        <a class="raccourci" [routerLink]="url(r.lien)" [state]="r.ouvrir ? {ouvrirCreation: true} : {}"><mat-icon aria-hidden="true">{{ r.icone }}</mat-icon>{{ r.libelle }}</a>
       }
     </nav>
   }

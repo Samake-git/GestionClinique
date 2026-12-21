@@ -34,7 +34,7 @@ import { DossierFemme, DossierObstetricalService, L } from './dossier-obstetrica
         <p class="formule">G{{ gestite() }} P{{ parite() }}@if (f.antecedents.cesariennes) { · <b class="rouge">utérus cicatriciel ({{ f.antecedents.cesariennes }})</b> }</p>
       </div>
       <div class="actions">
-        @if (auth.hasPermission('DOSSIER.READ')) { <a class="ui-button" [routerLink]="['/dossier', f.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a> }
+        @if (auth.peutOuvrirDossier()) { <a class="ui-button" [routerLink]="['/dossier', f.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a> }
         @if (enCours(); as g) { <a class="ui-button primary" [routerLink]="['/maternite/grossesses', g]"><mat-icon aria-hidden="true">pregnant_woman</mat-icon> Grossesse en cours</a> }
       </div>
     </header>

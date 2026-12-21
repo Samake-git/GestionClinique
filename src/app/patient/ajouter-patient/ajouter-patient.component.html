@@ -11,7 +11,8 @@
   </header>
 
   <form [formGroup]="patientForm" (ngSubmit)="onSubmit()" class="patient-form">
-    <p *ngIf="erreur" class="form-error" role="alert">{{ erreur }}</p>
+    <p *ngIf="erreur" class="form-error" role="alert">{{ erreur }}
+      <button *ngIf="doublon" type="button" class="ui-button" (click)="creerQuandMeme()" [disabled]="envoi">C’est une autre personne : créer quand même</button></p>
     <section *ngIf="etape === 0" class="form-grid" aria-label="Identité du patient">
       <label>Nom <span aria-hidden="true">*</span>
         <input formControlName="nom" autocomplete="family-name" maxlength="100" required>

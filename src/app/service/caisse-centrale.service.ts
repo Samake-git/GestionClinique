@@ -8,14 +8,21 @@ export interface PatientCaisse { id: number; nom: string; numeroDossier: string 
 export interface Du {
   source: SourceDu; id: number; service: string; libelle: string; details: string[]; depuis: string | null;
   total: number; partAssureur: number; encaisse: number; reste: number; maximum: number; patientId: number;
+  /** Éléments facturés (acte, analyse, médicament, nuitée, séance) avec quantité et prix unitaire. */
+  elements: DetailFacture[];
 }
+export interface DetailFacture { libelle: string; quantite: number | null; prixUnitaire: number | null; montant: number; }
 export interface PatientDu { patient: PatientCaisse; total: number; depuis: string | null; services: string[]; dettes: Du[]; }
 export interface Totaux {
   total: number; recus: number; annules: number; parMode: Partial<Record<string, number>>; parService: Record<string, number>; parCaissier: Record<string, number>;
   parMoyen?: Record<string, number>;
 }
 export interface FileCaisse { patients: PatientDu[]; totalDu: number; aujourdhui: Totaux; }
-export interface LigneRecu { source: SourceDu; service: string; sourceId: number; libelle: string; montant: number; resteApres: number; }
+export interface LigneRecu {
+  source: SourceDu; service: string; sourceId: number; libelle: string; montant: number; resteApres: number;
+  /** Détail figé au paiement (vide sur les reçus émis avant cette fonction). */
+  details: DetailFacture[]; totalPrestation: number; partAssureur: number; dejaPaye: number;
+}
 export interface RecuCaisse {
   id: number; numero: string; patient: PatientCaisse; emisLe: string; mode: ModeReglement; referenceExterne: string | null; total: number;
   remis: number | null; monnaie: number | null; caissier: string | null; lignes: LigneRecu[]; annuleLe: string | null; motifAnnulation: string | null;

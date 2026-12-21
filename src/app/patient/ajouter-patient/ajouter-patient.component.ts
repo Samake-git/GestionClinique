@@ -48,6 +48,9 @@ export class AjouterPatientComponent {
   isEditMode: boolean = false;
   etape = 0;
   envoi = false;
+  /** Fiche qui ressemble à un patient déjà enregistré : la création attend une confirmation. */
+  doublon = false;
+  private confirmerDoublon = false;
   erreur = '';
   readonly groupesSanguins = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
   private readonly champsEtapes = [
@@ -178,11 +181,18 @@ export class AjouterPatientComponent {
     }
     this.erreur = '';
     this.etape = Math.min(this.etape + 1, 2);
+    this.hautDeFenetre();
   }
 
   precedent(): void {
     this.erreur = '';
     this.etape = Math.max(this.etape - 1, 0);
+    this.hautDeFenetre();
+  }
+
+  /** Nouvelle étape : la fenêtre remonte en haut, sinon on arrive au milieu des champs. */
+  private hautDeFenetre(): void {
+    setTimeout(() => document.querySelector('.mat-mdc-dialog-surface, .mat-mdc-dialog-content')?.scrollTo({top: 0}));
   }
 
   onSubmit(): void {
@@ -209,12 +219,13 @@ export class AjouterPatientComponent {
           }
         );
       } else {
-        this.patientService.addPatient(patient, this.selectedFile).pipe(finalize(() => this.envoi = false)).subscribe(
+        this.patientService.addPatient(patient, this.selectedFile, this.confirmerDoublon).pipe(finalize(() => this.envoi = false)).subscribe(
           cree => {
             // La fiche d'accès (identifiant + mot de passe provisoire) s'affiche sur la liste, prête à imprimer.
             this.dialogRef.close(cree ?? true);
           },
           error => {
+            this.doublon = error?.status === 409 && typeof error?.error === 'string' && error.error.startsWith('DOUBLON|');
             this.erreur = this.message(error, 'Création impossible. Vérifiez les données et la connexion.');
           }
         );
@@ -222,9 +233,17 @@ export class AjouterPatientComponent {
   }
 
   private message(error: any, defaut: string): string {
-    if (typeof error?.error === 'string' && error.error && error.status < 500) return error.error;
+    if (typeof error?.error === 'string' && error.error && error.status < 500) return error.error.replace(/^DOUBLON\|/, '');
     return error?.status === 409 ? 'Cet e-mail ou cet identifiant est déjà utilisé.'
       : error?.status === 400 ? 'Vérifiez la date de naissance, l’âge et le groupe sanguin.' : defaut;
+  }
+
+  /** La personne confirme qu'il s'agit d'un autre patient (homonyme) : la fiche est créée. */
+  creerQuandMeme(): void {
+    this.confirmerDoublon = true;
+    this.doublon = false;
+    this.erreur = '';
+    this.onSubmit();
   }
 
   onCancel(): void {

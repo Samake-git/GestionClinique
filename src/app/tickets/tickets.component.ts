@@ -112,6 +112,10 @@ export class TicketsComponent implements OnInit {
       this.nouveau();
       this.choisirPatient(pour);
       history.replaceState({...history.state, nouveauTicketPour: null}, '');
+    } else if (typeof history !== 'undefined' && history.state?.ouvrirCreation && this.auth.hasPermission('ACCUEIL.CREATE')) {
+      // Raccourci « Nouveau ticket » du tableau de bord : le formulaire s'ouvre tout de suite.
+      history.replaceState({...history.state, ouvrirCreation: null}, '');
+      this.nouveau();
     }
   }
 

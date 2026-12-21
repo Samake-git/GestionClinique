@@ -1,3 +1,4 @@
+import { FusionPatientsComponent } from './fusion/fusion-patients.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { DemandePage, TablePagesComponent } from '../shared/table-pages.component';
 import { Component, DestroyRef, inject } from '@angular/core';
@@ -28,7 +29,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 @Component({
   selector: 'app-patient',
   standalone: true,
-  imports: [HistoriqueComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, TablePagesComponent, CommonModule, RouterLink,
+  imports: [FusionPatientsComponent, HistoriqueComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, TablePagesComponent, CommonModule, RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -76,6 +77,11 @@ export class PatientComponent {
       this.loadPatients();
     });
     this.loadPatients();
+    // Raccourci « Nouveau patient » du tableau de bord : le formulaire s'ouvre tout de suite.
+    if (typeof history !== 'undefined' && history.state?.ouvrirCreation && this.auth.hasPermission('PATIENTS.CREATE')) {
+      history.replaceState({...history.state, ouvrirCreation: null}, '');
+      setTimeout(() => this.openDialog());
+    }
   }
 
   loadPatients(): void {
@@ -91,7 +97,7 @@ export class PatientComponent {
 
   filtrer(recherche: string): void { this.saisies.next(recherche); }
 
-  get peutVoirDossier(): boolean { return this.auth.hasPermission('DOSSIER.READ'); }
+  get peutVoirDossier(): boolean { return this.auth.peutOuvrirDossier(); }
 
   /** « 8 mois » avant deux ans, sinon en années ; « ≈ » quand l'âge est approximatif. */
   libelleAge(patient: Patient): string { return libelleAge(patient) || '—'; }
@@ -157,6 +163,15 @@ export class PatientComponent {
 
   editPatient(patient: Patient): void {
     this.openDialog(patient); // Ouvrir le dialogue en mode édition
+  }
+
+  /** Fiche en double dont la fusion est en cours de préparation. */
+  fusion: Patient | null = null;
+
+  apresFusion(message: string): void {
+    this.fusion = null;
+    this.snackBar.open(message, 'OK', {duration: 8000});
+    this.loadPatients();
   }
 
   deletePatient(id: number): void {

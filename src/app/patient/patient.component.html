@@ -66,6 +66,10 @@
                         [attr.aria-label]="'Historique de ' + patient.prenom + ' ' + patient.nom">
                     <mat-icon aria-hidden="true">history</mat-icon>
                 </button>
+                <button *ngIf="auth.hasPermission('PATIENTS.DELETE')" class="ui-button ui-icone" type="button" (click)="fusion = patient"
+                        title="Fiche en double : la fusionner avec la bonne fiche" [attr.aria-label]="'Fusionner la fiche de ' + patient.prenom + ' ' + patient.nom">
+                    <mat-icon aria-hidden="true">call_merge</mat-icon>
+                </button>
                 <button *ngIf="auth.hasPermission('PATIENTS.DELETE')" class="ui-button ui-icone danger" type="button" (click)="deletePatient(patient.id)" aria-label="Supprimer le patient">
                     <mat-icon aria-hidden="true">delete</mat-icon>
                 </button>
@@ -82,3 +86,5 @@
 <app-acces-portail [acces]="acces" [titulaire]="titulaire" (fermee)="fermerAcces()" />
 <app-historique objet="PATIENT" [objetId]="historique?.id ?? null" [titre]="'Historique · ' + (historique?.prenom ?? '') + ' ' + (historique?.nom ?? '')"
                 (fermee)="historique = null" />
+
+<app-fusion-patients [depart]="fusion" (fermee)="fusion = null" (fusionnee)="apresFusion($event)" />

@@ -23,7 +23,8 @@ import { TableauLaboComponent } from '../laboratoire/tableau-labo.component';
 interface Jour { date: string; montant: number; }
 /** Carte « À traiter » calculée par le serveur selon les droits de la personne connectée. */
 interface Carte { cle: string; titre: string; valeur: number; detail: string; lien: string; icone: string; ton: 'info' | 'attention' | 'urgent'; }
-interface Raccourci { libelle: string; lien: string; icone: string; permission: Permission; }
+/** ouvrir : la page ouvre directement son formulaire de création. */
+interface Raccourci { libelle: string; lien: string; icone: string; permission: Permission; ouvrir?: boolean; }
 interface Indicateur {
   titre: string;
   route: string;
@@ -59,8 +60,8 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   /** Ce que chaque rôle fait le plus souvent : seuls les raccourcis permis s'affichent. */
   readonly raccourcis: Raccourci[] = [
-    {libelle: 'Nouveau ticket', lien: '/tickets', icone: 'confirmation_number', permission: 'ACCUEIL.CREATE'},
-    {libelle: 'Nouveau patient', lien: '/patient', icone: 'person_add', permission: 'PATIENTS.CREATE'},
+    {libelle: 'Nouveau ticket', lien: '/tickets', icone: 'confirmation_number', permission: 'ACCUEIL.CREATE', ouvrir: true},
+    {libelle: 'Nouveau patient', lien: '/patient', icone: 'person_add', permission: 'PATIENTS.CREATE', ouvrir: true},
     {libelle: 'Encaisser', lien: '/caisse', icone: 'point_of_sale', permission: 'CAISSE.CREATE'},
     {libelle: 'Mes consultations', lien: '/consultation', icone: 'medical_services', permission: 'CONSULTATIONS.READ'},
     {libelle: 'Prélèvements', lien: '/laboratoire?etape=DEMANDEE', icone: 'colorize', permission: 'LABORATOIRE.UPDATE'},

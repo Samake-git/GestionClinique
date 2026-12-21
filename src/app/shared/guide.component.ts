@@ -2,6 +2,8 @@ import { jetonWeb } from '../service/session-web';
 import { Component, computed, DestroyRef, effect, HostListener, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { canAccess, staffNavigation } from '../staff-access';
+import { AuthService } from '../service/auth.service';
 import { GUIDES } from './guides';
 
 /**
@@ -53,7 +55,7 @@ import { GUIDES } from './guides';
                     <div>
                       <strong>{{ e.titre }}</strong>
                       <p>{{ e.texte }}</p>
-                      @if (e.lien) { <a [routerLink]="e.lien.route" (click)="naviguer()">{{ e.lien.libelle }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a> }
+                      @if (e.lien && accessible(e.lien.route)) { <a [routerLink]="e.lien.route" (click)="naviguer()">{{ e.lien.libelle }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a> }
                     </div>
                   </li>
                 }
@@ -71,11 +73,11 @@ import { GUIDES } from './guides';
                 <ul>@for (a of g.automatique; track a) { <li>{{ a }}</li> }</ul>
               </section>
             }
-            @if (g.liens?.length) {
+            @if (liensAccessibles(g.liens).length) {
               <section>
                 <h3>Pages liées</h3>
                 <nav class="liens" aria-label="Pages liées">
-                  @for (l of g.liens; track l.route) {
+                  @for (l of liensAccessibles(g.liens); track l.route) {
                     <a [routerLink]="l.route" (click)="naviguer()"><mat-icon aria-hidden="true">{{ l.icone || 'chevron_right' }}</mat-icon>{{ l.libelle }}</a>
                   }
                 </nav>
@@ -152,6 +154,16 @@ export class GuideComponent {
   /** Vrai quand la page est ouverte pour une action précise (ex. encaisser) : le guide ne s’ouvre pas de lui-même. */
   readonly discret = input(false);
   readonly guide = computed(() => GUIDES[this.cle()]);
+  private readonly auth = inject(AuthService);
+
+  /** Un lien vers une page que la personne ne peut pas ouvrir n'est pas proposé (elle tomberait sur « accès indisponible »). */
+  accessible(route: string): boolean {
+    const chemin = route.split('?')[0].replace(/^\//, '');
+    const entree = staffNavigation.find(n => n.path === chemin);
+    return !entree || canAccess(this.auth, entree.access);
+  }
+
+  liensAccessibles<T extends {route: string}>(liens?: readonly T[]): T[] { return (liens ?? []).filter(l => this.accessible(l.route)); }
   readonly ouvert = signal(false);
   readonly faites = signal(new Set<number>());
   readonly restantes = computed(() => (this.guide()?.etapes.length ?? 0) - this.faites().size);

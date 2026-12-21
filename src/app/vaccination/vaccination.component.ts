@@ -153,6 +153,8 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
     .kpi[data-cle="RETARD"] mat-icon, .kpi[data-cle="PERDUS"] mat-icon { color: #b42318; }
     .barre-recherche { display: flex; align-items: center; gap: .5rem; padding: .3rem .8rem; border: 1px solid var(--control-line); border-radius: 12px; background: #fff; margin-bottom: .8rem; }
     .barre-recherche input { flex: 1; border: 0; min-height: 40px; font: inherit; outline: none; }
+    .barre-recherche mat-icon { flex: none; }
+    @media (max-width: 640px) { .barre-recherche { flex-wrap: wrap; } .barre-recherche input { min-width: 0; } .barre-recherche .muted { flex-basis: 100%; padding-bottom: .3rem; } }
     .liste { padding: 0; }
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: .6rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }

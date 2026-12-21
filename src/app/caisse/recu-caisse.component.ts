@@ -67,19 +67,29 @@ import { enLettres } from '../shared/en-lettres';
     </dl>
 
     <table class="lignes">
-      <thead><tr><th>Désignation</th><th class="n">Montant</th></tr></thead>
-      <tbody>@for (l of recu.lignes; track $index) {
-        <tr>
-          <td><span class="service">{{ l.service }}</span>{{ l.libelle }}
+      <thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">P.U.</th><th class="n">Montant</th></tr></thead>
+      @for (l of recu.lignes; track $index) {
+        <tbody class="groupe">
+          <tr class="entete-ligne"><td colspan="4"><span class="service">{{ l.service }}</span>{{ l.libelle }}</td></tr>
+          @for (d of l.details; track $index) {
+            <tr class="element"><td>{{ d.libelle }}</td><td class="n">{{ d.quantite ?? '' }}</td>
+              <td class="n">{{ d.prixUnitaire !== null ? nombre(d.prixUnitaire) : '' }}</td><td class="n">{{ nombre(d.montant) }}</td></tr>
+          }
+          @if (l.details.length && (l.partAssureur || l.dejaPaye || l.resteApres || l.totalPrestation !== l.montant)) {
+            <tr class="calcul"><td colspan="3">Montant de la prestation</td><td class="n">{{ nombre(l.totalPrestation) }}</td></tr>
+            @if (l.partAssureur) { <tr class="calcul"><td colspan="3">Pris en charge par l’assurance</td><td class="n">− {{ nombre(l.partAssureur) }}</td></tr> }
+            @if (l.dejaPaye) { <tr class="calcul"><td colspan="3">Déjà payé avant ce reçu</td><td class="n">− {{ nombre(l.dejaPaye) }}</td></tr> }
+          }
+          <tr class="paye"><td colspan="3">{{ l.details.length ? 'Payé sur ce reçu' : '' }}
             @if (l.resteApres) { <small class="reste">Reste à payer : {{ fcfa(l.resteApres) }}</small> }</td>
-          <td class="n">{{ fcfa(l.montant) }}</td>
-        </tr>
-      }</tbody>
+            <td class="n">{{ fcfa(l.montant) }}</td></tr>
+        </tbody>
+      }
       <tfoot>
-        <tr class="total"><th>Total payé</th><td class="n">{{ fcfa(recu.total) }}</td></tr>
+        <tr class="total"><th colspan="3">Total payé</th><td class="n">{{ fcfa(recu.total) }}</td></tr>
         @if (recu.remis) {
-          <tr class="petit"><th>Somme remise</th><td class="n">{{ fcfa(recu.remis) }}</td></tr>
-          <tr class="petit"><th>Monnaie rendue</th><td class="n">{{ fcfa(recu.monnaie ?? 0) }}</td></tr>
+          <tr class="petit"><th colspan="3">Somme remise</th><td class="n">{{ fcfa(recu.remis) }}</td></tr>
+          <tr class="petit"><th colspan="3">Monnaie rendue</th><td class="n">{{ fcfa(recu.monnaie ?? 0) }}</td></tr>
         }
       </tfoot>
     </table>
@@ -137,6 +147,12 @@ import { enLettres } from '../shared/en-lettres';
     .lignes { width: 100%; border-collapse: collapse; margin-bottom: .6rem; }
     .lignes thead th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: #0f766e; padding: .4rem .5rem; }
     .lignes td { padding: .5rem; border-bottom: 1px solid #dde7e5; vertical-align: top; }
+    .lignes .entete-ligne td { padding-bottom: .2rem; border-bottom: 0; font-weight: 600; }
+    .lignes .element td { padding: .12rem .5rem .12rem 1rem; border-bottom: 1px dotted #dde7e5; font-size: .85rem; }
+    .lignes .element td.n { padding-right: .5rem; }
+    .lignes .calcul td { padding: .1rem .5rem .1rem 1rem; border-bottom: 0; font-size: .78rem; color: #4d625e; }
+    .lignes .paye td { font-weight: 700; }
+    .lignes .paye td:first-child { font-weight: 500; font-size: .8rem; color: #4d625e; }
     .service { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: #0f766e; font-weight: 700; }
     .reste { display: block; color: #8a5a00; font-size: .78rem; }
     .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -169,6 +185,8 @@ import { enLettres } from '../shared/en-lettres';
     .ticket .infos dt { font-size: 10px; color: #000; }
     .ticket .lignes thead th { background: none; color: #000; border-bottom: 1px solid #000; padding: .2rem 0; }
     .ticket .lignes td { padding: .25rem 0; border-bottom: 1px dotted #000; }
+    .ticket .lignes .element td, .ticket .lignes .calcul td { padding: .08rem 0 .08rem .4rem; font-size: 10.5px; color: #000; }
+    .ticket .lignes .paye td:first-child { font-size: 10.5px; color: #000; }
     .ticket .service { color: #000; }
     .ticket tfoot th, .ticket tfoot td { padding: .2rem 0; }
     .ticket tfoot .total th, .ticket tfoot .total td { font-size: 14px; color: #000; border-top: 1px solid #000; }
@@ -244,6 +262,7 @@ export class RecuCaisseComponent implements OnInit, OnDestroy {
 
   icone(source: keyof typeof ICONES_SOURCE): string { return ICONES_SOURCE[source]; }
   mode(m: string): string { return MODES_REGLEMENT.find(x => x.cle === m)?.libelle ?? m; }
+  nombre(n: number): string { return (n ?? 0).toLocaleString('fr-FR'); }
   fcfa(n: number): string { return `${(n ?? 0).toLocaleString('fr-FR')} FCFA`; }
   lettres(n: number): string { return enLettres(n); }
   imprimer(): void { window.print(); }

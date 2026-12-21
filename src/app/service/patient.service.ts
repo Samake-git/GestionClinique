@@ -28,8 +28,9 @@ export class PatientService {
   }
 
   // Ajouter un patient (avec gestion du fichier image)
-  addPatient(patient: Patient, file?: File): Observable<Patient> {
+  addPatient(patient: Patient, file?: File, confirmerDoublon = false): Observable<Patient> {
     const formData: FormData = new FormData();
+    if (confirmerDoublon) formData.append('confirmerDoublon', 'true');
 
     // Ajouter les champs patient au FormData
     formData.append('nom', patient.nom);
@@ -110,4 +111,23 @@ export class PatientService {
   deletePatient(patientId: number): Observable<any> {
     return this.http.delete<any>(`${this.baseUrl}/supprimer/${patientId}`, { headers: this.getAuthHeaders() });
   }
+
+  /** Fusion de deux fiches d'un même patient : aperçu de ce qui sera rattaché à la fiche gardée. */
+  apercuFusion(doublonId: number, garderId: number): Observable<ApercuFusion> {
+    return this.http.get<ApercuFusion>(`${this.baseUrl}/${doublonId}/fusion-vers/${garderId}`, { headers: this.getAuthHeaders() });
+  }
+
+  /** Rattache tout à la fiche gardée puis supprime la fiche en double (droit de suppression des patients). */
+  fusionner(doublonId: number, garderId: number, motif: string): Observable<{patient: FicheFusion; elementsDeplaces: number; message: string}> {
+    return this.http.delete<{patient: FicheFusion; elementsDeplaces: number; message: string}>(
+      `${this.baseUrl}/${doublonId}/fusion-vers/${garderId}`, { headers: this.getAuthHeaders(), params: {motif} });
+  }
+}
+
+export interface FicheFusion {
+  id: number; numeroDossier: string | null; nom: string; prenom: string; sexe: string | null; dateNaissance: string | null;
+  telephone: string | null; adresse: string | null; groupeSanguin: string | null; profession: string | null; contactUrgence: string | null;
+}
+export interface ApercuFusion {
+  garder: FicheFusion; doublon: FicheFusion; aDeplacer: {libelle: string; nombre: number}[]; completes: string[]; blocages: string[];
 }

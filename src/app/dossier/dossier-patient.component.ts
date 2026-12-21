@@ -65,6 +65,8 @@ export class DossierPatientComponent implements OnInit {
   readonly vueTableau = signal(false);
   chargement = true;
   erreur = '';
+  /** Accès refusé : réessayer ne servirait à rien. */
+  refuse = false;
   /** Dossier protégé : il faut retaper son mot de passe (« mdp »), ou l'accès est refusé (« refus »). */
   verrou: 'mdp' | 'refus' | null = null;
   readonly motDePasse = this.fb.nonNullable.control('', Validators.required);
@@ -194,6 +196,7 @@ export class DossierPatientComponent implements OnInit {
       error: e => {
         if (e.status === 428) { this.dossiers.oublier(this.patientId); this.dossier.set(null); this.verrou = 'mdp'; return; }
         const texte = typeof e.error === 'object' && e.error?.detail ? String(e.error.detail) : '';
+        this.refuse = e.status === 403;
         this.erreur = e.status === 403 ? (texte || 'Vous n’avez pas accès au dossier médical.')
           : e.status === 404 ? 'Ce patient n’existe pas dans votre structure.' : 'Impossible de charger le dossier.';
       },

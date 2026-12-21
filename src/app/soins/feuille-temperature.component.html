@@ -2,7 +2,7 @@
   <nav class="actions no-print">
     @if (feuille) {
       <a class="ui-button" [routerLink]="['/soins/sejours', feuille.sejourId]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Fiche de soins</a>
-      <a class="ui-button" [routerLink]="['/dossier', feuille.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+      <a *ngIf="auth.peutOuvrirDossier()" class="ui-button" [routerLink]="['/dossier', feuille.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
       <button class="ui-button primary" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer (A4 paysage)</button>
     }
   </nav>

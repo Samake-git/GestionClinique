@@ -119,5 +119,6 @@ export class ModaleComponent {
     this.verrouille = oui;
     ModaleComponent.ouvertes += oui ? 1 : -1;
     document.body.style.overflow = ModaleComponent.ouvertes > 0 ? 'hidden' : '';
+    document.body.classList.toggle('modale-ouverte', ModaleComponent.ouvertes > 0);
   }
 }

@@ -50,7 +50,7 @@
       }
       <div class="actions no-print">
         @if (auth.hasPermission('DOSSIER.READ')) {
-          <a class="ui-button" [routerLink]="['/dossier', d.patient.id]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+          <a *ngIf="auth.peutOuvrirDossier()" class="ui-button" [routerLink]="['/dossier', d.patient.id]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
         }
         @if (!clos && peutGerer) {
           <button class="ui-button" type="button" (click)="ouvrirModification()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier</button>

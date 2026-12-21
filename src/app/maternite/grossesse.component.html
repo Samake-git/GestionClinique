@@ -30,7 +30,7 @@
       </div>
       <div class="actions no-print">
         @if (auth.hasPermission('DOSSIER.READ')) {
-          <a class="ui-button" [routerLink]="['/dossier', d.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
+          <a *ngIf="auth.peutOuvrirDossier()" class="ui-button" [routerLink]="['/dossier', d.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier médical</a>
         }
         @if (peutGerer) {
           <button class="ui-button" type="button" (click)="ouvrirModification()"><mat-icon aria-hidden="true">edit</mat-icon> Modifier le dossier</button>
@@ -347,7 +347,7 @@
                 @if (e.malformation) { <p class="complications">Malformation : {{ e.malformation }}</p> }
                 @if (e.observations) { <p class="obs">{{ e.observations }}</p> }
                 @if (e.patientId) {
-                  <a class="ui-button no-print" [routerLink]="['/dossier', e.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier {{ e.numeroDossier }}</a>
+                  <a *ngIf="auth.peutOuvrirDossier()" class="ui-button no-print" [routerLink]="['/dossier', e.patientId]"><mat-icon aria-hidden="true">folder_shared</mat-icon> Dossier {{ e.numeroDossier }}</a>
                 }
               </article>
             }

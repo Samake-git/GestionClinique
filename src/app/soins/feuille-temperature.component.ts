@@ -1,3 +1,4 @@
+import { AuthService } from '../service/auth.service';
 import { libelleSexe } from '../shared/identite';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
@@ -32,6 +33,7 @@ const JOUR = 86_400_000;
 })
 export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
   readonly libelleSexe = libelleSexe;
+  readonly auth = inject(AuthService);
   private readonly service = inject(SoinsService);
   private readonly structures = inject(StructureService);
   private readonly route = inject(ActivatedRoute);

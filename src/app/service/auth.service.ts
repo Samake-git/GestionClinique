@@ -5,7 +5,7 @@ import { catchError, concatMap, map, Observable, of, tap } from 'rxjs';
 import { Permission } from '../interfaces/permission.model';
 import { ReqRep } from '../interfaces/ReqRep';
 import { RoleType } from '../interfaces/user';
-import { memoriserJetonWeb } from './session-web';
+import { jetonWeb, memoriserJetonWeb } from './session-web';
 
 interface AccessProfile {
   plateforme?: boolean;
@@ -18,7 +18,8 @@ interface AccessProfile {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly token = signal<string | null>(null);
+  // Après une actualisation (F5), l'onglet reprend son jeton ; les droits sont revérifiés par les gardes des routes.
+  private readonly token = signal<string | null>(isPlatformBrowser(inject(PLATFORM_ID)) ? jetonWeb() : null);
   private readonly profile = signal<AccessProfile | null>(null);
   readonly isAuthenticated = computed(() => Boolean(this.token()));
 
@@ -122,6 +123,11 @@ export class AuthService {
 
   isUserAdmin(): boolean {
     return this.getUserRole()?.nom === 'ADMIN';
+  }
+
+  /** Le dossier médical est réservé aux médecins habilités (secret médical, contrôlé aussi par le serveur). */
+  peutOuvrirDossier(): boolean {
+    return this.isUserMedecin() && this.hasPermission('DOSSIER.READ');
   }
 
   isUserMedecin(): boolean {
