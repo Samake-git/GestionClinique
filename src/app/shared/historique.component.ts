@@ -7,17 +7,45 @@ import { ModaleComponent } from './modale.component';
 
 export interface LigneJournal {
   id: number; quand: string; auteur: string | null; role: string | null; objet: string; objetId: number; action: string; detail: string | null;
+  /** Numéro de la structure, numéro de dossier ou nom du compte concerné. */
+  repere?: string | null;
 }
 
 export const ACTIONS_JOURNAL: Record<string, {libelle: string; icone: string}> = {
   CREATION: {libelle: 'Création', icone: 'add_circle'},
   MODIFICATION: {libelle: 'Modification', icone: 'edit'},
   ETAT: {libelle: 'Changement d’état', icone: 'sync_alt'},
-  CONSULTATION: {libelle: 'Consultation', icone: 'stethoscope'},
+  CONSULTATION: {libelle: 'Consultation', icone: 'medical_services'},
   TICKET: {libelle: 'Ticket', icone: 'confirmation_number'},
   SUPPRESSION: {libelle: 'Suppression', icone: 'delete'},
   MOT_DE_PASSE: {libelle: 'Mot de passe', icone: 'key'},
   MOT_DE_PASSE_OUBLIE: {libelle: 'Mot de passe oublié', icone: 'help'},
+  ACCES: {libelle: 'Accès au compte', icone: 'manage_accounts'},
+  FUSION: {libelle: 'Fusion de fiches', icone: 'call_merge'},
+  DOCUMENT: {libelle: 'Document médical', icone: 'description'},
+  RENDEZ_VOUS: {libelle: 'Rendez-vous', icone: 'event'},
+  CAISSE_OUVERTE: {libelle: 'Caisse ouverte', icone: 'lock_open'},
+  CAISSE_CLOTUREE: {libelle: 'Caisse clôturée', icone: 'lock'},
+  CAISSE_VISEE: {libelle: 'Clôture visée', icone: 'fact_check'},
+  MODE_PAIEMENT_AJOUTE: {libelle: 'Mode de paiement ajouté', icone: 'payments'},
+  MODE_PAIEMENT_MODIFIE: {libelle: 'Mode de paiement modifié', icone: 'payments'},
+  DOSSIER_OBSTETRICAL_OUVERT: {libelle: 'Dossier de grossesse ouvert', icone: 'pregnant_woman'},
+  DOSSIER_OBSTETRICAL_COMPLETE: {libelle: 'Dossier de grossesse complété', icone: 'pregnant_woman'},
+  ANTECEDENT_OBSTETRICAL_AJOUTE: {libelle: 'Grossesse antérieure ajoutée', icone: 'pregnant_woman'},
+  ANTECEDENT_OBSTETRICAL_RETIRE: {libelle: 'Grossesse antérieure retirée', icone: 'pregnant_woman'},
+  NOUVEAU_NE_EXAMINE: {libelle: 'Examen du nouveau-né', icone: 'child_care'},
+  VACCIN_ADMINISTRE: {libelle: 'Vaccin fait', icone: 'vaccines'},
+  VACCIN_RECOPIE: {libelle: 'Vaccin recopié du carnet', icone: 'vaccines'},
+  VACCIN_ANNULE: {libelle: 'Vaccin annulé', icone: 'vaccines'},
+  VACCIN_RELANCE: {libelle: 'Relance vaccination', icone: 'campaign'},
+  CALENDRIER_MODIFIE: {libelle: 'Calendrier vaccinal modifié', icone: 'edit_calendar'},
+  RMA_VALIDE: {libelle: 'Rapport validé', icone: 'fact_check'},
+  RMA_TRANSMIS: {libelle: 'Rapport transmis', icone: 'send'},
+  RMA_ROUVERT: {libelle: 'Rapport rouvert', icone: 'lock_open'},
+};
+
+export const OBJETS_JOURNAL: Record<string, string> = {
+  PATIENT: 'Patient', TICKET: 'Ticket', COMPTE: 'Compte', CAISSE: 'Session de caisse', GROSSESSE: 'Grossesse', VACCINATION: 'Vaccin',
 };
 
 export const ROLES_JOURNAL: Record<string, string> = {

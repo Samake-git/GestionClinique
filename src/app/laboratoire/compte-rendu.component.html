@@ -1,13 +1,14 @@
 <main class="ui-page cr-page report-page">
   @if (chargement) { <p role="status">Chargement du compte rendu…</p> }
   @if (erreur) {
-    <p class="ui-alerte" role="alert">Compte rendu indisponible pour cette demande.</p>
-    <a class="ui-button" [routerLink]="retour">{{ equipeLabo ? 'Retour au laboratoire' : 'Retour aux consultations' }}</a>
+    <p class="ui-alerte" role="alert">{{ erreur }}</p>
+    <a class="ui-button" [routerLink]="retour">{{ equipeLabo ? 'Retour au laboratoire' : consulte ? 'Retour aux consultations' : 'Retour à la maternité' }}</a>
   }
   @if (compte; as cr) {
     <nav class="cr-actions" aria-label="Actions du compte rendu">
-      @if (equipeLabo) { <a class="ui-button" [routerLink]="['/laboratoire/consultation', cr.consultationId]">Retour à la demande</a> }
-      @else { <a class="ui-button" routerLink="/consultation">Retour aux consultations</a> }
+      @if (equipeLabo && consulte) { <a class="ui-button" [routerLink]="['/laboratoire/consultation', cr.consultationId]">Retour à la demande</a> }
+      @else if (equipeLabo) { <a class="ui-button" [routerLink]="retour">Retour au laboratoire</a> }
+      @else { <a class="ui-button" [routerLink]="retour">{{ consulte ? 'Retour aux consultations' : 'Retour à la maternité' }}</a> }
       <button class="ui-button primary" type="button" [disabled]="!cr.sections.length" (click)="imprimer()">
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
     </nav>

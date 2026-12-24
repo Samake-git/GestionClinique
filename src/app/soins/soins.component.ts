@@ -1,8 +1,10 @@
+import { ConsignesComponent } from './consignes.component';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, effect, inject, OnDestroy, OnInit, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { aujourdhui, decaler, heure, libellesEtats, LigneTableau, Prise, SoinsService } from '../service/soins.service';
 import { GuideComponent } from '../shared/guide.component';
 
@@ -10,12 +12,13 @@ import { GuideComponent } from '../shared/guide.component';
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [ConsignesComponent, CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink],
   templateUrl: './soins.component.html',
   styleUrl: './soins.component.css',
 })
 export class SoinsComponent implements OnInit, OnDestroy {
   private readonly service = inject(SoinsService);
+  private readonly route = inject(ActivatedRoute);
   readonly etats = libellesEtats;
   readonly heure = heure;
 
@@ -45,7 +48,14 @@ export class SoinsComponent implements OnInit, OnDestroy {
     };
   }
 
+  private readonly hl = inject(HorsLigneService);
+  constructor() {
+    // Saisies de la coupure envoyées : le tableau reprend les données du serveur.
+    effect(() => { if (this.hl.derniereSynchro()) untracked(() => this.charger()); });
+  }
+
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('filtre') === 'retard') this.filtre = 'retard';
     this.charger();
     // Les retards évoluent avec l'heure : actualisation toutes les deux minutes.
     this.minuterie = setInterval(() => { if (this.estAujourdhui) this.charger(); }, 120_000);

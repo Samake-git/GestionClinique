@@ -1,3 +1,4 @@
+import { DemandeAnalyse } from './laboratoire.service';
 import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -57,7 +58,7 @@ export interface TableauMaternite {
   jour: string;
   indicateurs: {enCours: number; termeProche: number; aRisque: number; rendezVousDuJour: number; accouchementsDuMois: number;
     naissancesVivantes: number; cesariennesDuMois: number; pfDuMois: number; pfEnRetard: number};
-  enCours: ResumeGrossesse[]; recentes: ResumeGrossesse[]; pf: RendezVousPf[];
+  pf: RendezVousPf[];
 }
 export interface Cpn {
   id: number; numero: number; faiteLe: string; ageGestationnel: number; plaintes: string[]; plaintesDetail: string | null;
@@ -206,6 +207,7 @@ export function libelle(liste: {code: string; libelle: string}[] | undefined, co
 }
 
 export function messageErreur(e: {status?: number; error?: {detail?: unknown}}, defaut: string): string {
+  if (e.status === 0) return 'Hors connexion : cette action a besoin du réseau. Réessayez quand il revient.';
   if (e.status === 403) return 'Votre compte ne permet pas cette opération.';
   return typeof e.error?.detail === 'string' ? e.error.detail : defaut;
 }
@@ -226,6 +228,10 @@ export class MaterniteService {
   consultationLaboratoire(id: number) {
     return this.http.post<{consultationId: number; ticketId: number | null; creee: boolean}>(
       `${this.base}/grossesses/${id}/laboratoire`, {}, this.options());
+  }
+  /** Analyses demandées pour cette patiente et leur avancement (résultat lisible une fois validé et payé). */
+  demandesLaboratoire(id: number) {
+    return this.http.get<DemandeAnalyse[]>(`${this.base}/grossesses/${id}/laboratoire`, this.options());
   }
   dePatiente(patientId: number) {
     return this.http.get<ResumeGrossesse[]>(`${this.base}/patients/${patientId}/grossesses`, this.options());

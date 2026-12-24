@@ -19,8 +19,8 @@
     <!-- Couverture : carte personnalisée de la mère -->
     <article class="ui-panel feuille couverture" [class.a5]="format === 'A5'">
       <div class="couv-structure">
-        @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
-        <div><strong>{{ structure?.nom }}</strong><small>Service de maternité@if (structure?.telephone) { · {{ structure?.telephone }} }</small></div>
+        @if (papier.logo(); as logo) { <img [src]="logo" alt="Logo de la structure" class="logo"> }
+        <div><strong>{{ papier.structure()?.nom }}</strong><small>Service de maternité@if (papier.structure()?.telephone) { · {{ papier.structure()?.telephone }} }</small></div>
       </div>
       <svg class="illustration" viewBox="0 0 200 150" aria-hidden="true">
         <circle cx="100" cy="75" r="70" fill="#fbe4ee" />
@@ -56,7 +56,7 @@
       <dl class="grille">
         <div><dt>Groupe sanguin</dt><dd class="sang">{{ d.groupeSanguin ?? 'À faire' }}</dd></div>
         <div><dt>Personne à prévenir</dt><dd>{{ d.contactUrgence ?? '—' }}</dd></div>
-        <div><dt>Maternité</dt><dd>{{ structure?.nom }}<small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small></dd></div>
+        <div><dt>Maternité</dt><dd>{{ papier.structure()?.nom }}<small>{{ papier.structure()?.adresse }}@if (papier.structure()?.telephone) { · {{ papier.structure()?.telephone }} }</small></dd></div>
         <div><dt>Facteurs de risque</dt><dd>@if (d.risques.length) { @for (r of d.risques; track r; let last = $last) { <span class="rouge">{{ l.risques[r] }}</span>{{ last ? '' : ', ' }} } } @else { Aucun connu }</dd></div>
       </dl>
       <h2>Venez tout de suite si…</h2>
@@ -71,18 +71,8 @@
     </article>
 
     <article class="ui-panel papier" [class.a5]="format === 'A5'">
-      <header class="entete" [class.compacte]="format === 'A5'">
-        @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
-        <div class="structure">
-          <strong>{{ structure?.nom }}</strong>
-          <span>Service de maternité</span>
-          <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
-        </div>
-        <div class="titre">
-          <h1>Carnet de santé de la mère et de l’enfant</h1>
-          <small>Édité le {{ imprimeLe | date:'d MMMM y à HH:mm':'':'fr' }}</small>
-        </div>
-      </header>
+      <app-entete-document service="Service de maternité" titre="Carnet de santé de la mère et de l’enfant" [numero]="'Nº ' + (d.numeroDossier ?? d.id)"
+        [precision]="'Édité le ' + (imprimeLe | date:'d MMMM y à HH:mm':'':'fr')" />
 
       <!-- Identité -->
       <section>
@@ -213,7 +203,7 @@
               }
             }</tbody></table>
         } @else { <p class="vide">Aucun résultat saisi.</p> }
-        @if (d.calendrier.bilansManquants.length) { <p class="ligne"><b>Bilans essentiels manquants :</b> {{ d.calendrier.bilansManquants.join(', ') }}</p> }
+        @if (d.calendrier.bilansManquants.length) { <p class="ligne"><b>Bilans essentiels manquants :</b> {{ libelles(ref?.bilans, d.calendrier.bilansManquants) }}</p> }
       </section>
 
       @if (avecPtme) { @if (d.ptme; as p) {
@@ -258,10 +248,10 @@
             <div><dt>Accoucheur</dt><dd>{{ a.accoucheur ?? '—' }}@if (a.qualification) { <small>{{ l.qualifications[a.qualification] }}</small> }</dd></div>
           </dl>
           @if (a.complicationsCochees.length || a.complications) {
-            <p class="ligne"><b>Complications :</b> <span class="rouge">{{ libelles(ref?.complications, a.complicationsCochees) }}</span>@if (a.complications) { — {{ a.complications }} }</p>
+            <p class="ligne"><b>Complications :</b>&nbsp;<span class="rouge">{{ libelles(ref?.complications, a.complicationsCochees) }}</span>@if (a.complications) { — {{ a.complications }} }</p>
           }
           <h3>{{ a.enfants.length > 1 ? 'Nouveau-nés' : 'Nouveau-né' }}</h3>
-          <table>
+          <table class="nouveau-nes">
             <thead><tr><th>Enfant</th><th>Issue</th><th>Poids</th><th>Taille · PC</th><th>T°</th><th>Apgar</th><th>Soins essentiels</th><th>Vaccins</th><th>Observations</th></tr></thead>
             <tbody>
               @for (e of a.enfants; track e.id) {

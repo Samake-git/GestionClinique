@@ -8,6 +8,7 @@ import { ConfirmationService } from './confirmation.service';
 import { ModaleComponent } from './modale.component';
 import { TablePagesComponent } from './table-pages.component';
 import { GuideComponent } from './guide.component';
+import { messageErreur } from './message-erreur';
 
 export interface ChampReferentiel {
   cle: string;
@@ -230,7 +231,9 @@ export class ReferentielComponent<T extends {id?: number}> implements OnInit {
     if (c.unique) {
       const cle = c.unique, normal = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('fr');
       const nouveau = normal((valeur as unknown as Record<string, unknown>)[cle]);
-      if (nouveau && this.elements().some(e => e.id !== selection?.id && normal((e as unknown as Record<string, unknown>)[cle]) === nouveau)) {
+      // Deux fiches anciennes peuvent déjà porter le même nom : on bloque seulement un nom qu'on vient de saisir.
+      const ancien = normal((selection as unknown as Record<string, unknown> | null)?.[cle]);
+      if (nouveau && nouveau !== ancien && this.elements().some(e => e.id !== selection?.id && normal((e as unknown as Record<string, unknown>)[cle]) === nouveau)) {
         this.erreurFormulaire.set(`Ce nom existe déjà : modifiez ${c.element} existant plutôt que d’en créer un second.`);
         return;
       }
@@ -245,8 +248,7 @@ export class ReferentielComponent<T extends {id?: number}> implements OnInit {
         this.snackBar.open(selection ? 'Modifications enregistrées.' : 'Ajout enregistré.', 'Fermer', {duration: 3000});
         this.charger();
       },
-      error: e => this.erreurFormulaire.set(typeof e?.error === 'string' && e.error.length < 200 && e.error
-        ? e.error : 'L’enregistrement a échoué. Réessayez.'),
+      error: e => this.erreurFormulaire.set(messageErreur(e, 'L’enregistrement a échoué. Réessayez.')),
     });
   }
 
@@ -262,7 +264,7 @@ export class ReferentielComponent<T extends {id?: number}> implements OnInit {
       this.suppression.set(id);
       c.supprimer!(id).pipe(finalize(() => this.suppression.set(null))).subscribe({
         next: () => { this.snackBar.open('Suppression effectuée.', 'Fermer', {duration: 3000}); this.charger(); },
-        error: () => this.snackBar.open('Suppression impossible : l’élément est peut-être encore utilisé.', 'Fermer', {duration: 5000}),
+        error: e => this.snackBar.open(messageErreur(e, 'Suppression impossible : l’élément est peut-être encore utilisé.'), 'Fermer', {duration: 5000}),
       });
     });
   }

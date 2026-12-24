@@ -38,3 +38,4 @@
 .anomalies { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
 .anomalies li { display: flex; align-items: center; gap: .4rem; padding: .4rem .7rem; border-radius: 10px; background: #fff0e8; color: #9a3412; font-size: .88rem; font-weight: 600; }
 .anomalies mat-icon { flex: none; font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+@media print { .cle { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .courbe figcaption { font-size: 7pt; } }

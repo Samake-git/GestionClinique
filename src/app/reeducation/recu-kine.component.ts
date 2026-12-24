@@ -3,14 +3,15 @@ import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DossierProgramme, ReeducationService, Recu } from '../service/reeducation.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { EnteteDocumentComponent } from '../shared/document-imprime.component';
+import { PapierService } from '../shared/papier.service';
 
 const MODES: Record<string, string> = {ESPECES: 'Espèces', MOBILE_MONEY: 'Mobile Money', CARTE: 'Carte bancaire', VIREMENT: 'Virement', CHEQUE: 'Chèque'};
 
 /** Reçu de paiement d'un patient de kinésithérapie, à remettre au patient (format A5). */
 @Component({
   standalone: true,
-  imports: [CommonModule, MatIconModule, RouterLink],
+  imports: [EnteteDocumentComponent, CommonModule, MatIconModule, RouterLink],
   template: `
 <div class="barre-outils no-print">
   <a class="ui-button" [routerLink]="dossier ? ['/reeducation/programmes', dossier.id] : ['/reeducation']"><mat-icon aria-hidden="true">arrow_back</mat-icon> Programme</a>
@@ -26,18 +27,11 @@ const MODES: Record<string, string> = {ESPECES: 'Espèces', MOBILE_MONEY: 'Mobil
   @let d = dossier;
   @let f = d.facturation;
   <article class="feuille">
-    <header class="entete">
-      @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
-      <div class="structure">
-        <strong>{{ structure?.nom }}</strong>
-        <span>Kinésithérapie et rééducation</span>
-        <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
-      </div>
-    </header>
+    <app-entete-document service="Kinésithérapie et rééducation" />
 
     <div class="titre">
       <h1>Reçu de paiement</h1>
-      <div class="numero"><span>Nº</span><strong>KR-{{ numero(recu.id) }}</strong></div>
+      <div class="numero"><span>Nº</span><strong>KR-{{ numero(recu.numero ?? recu.id) }}</strong></div>
     </div>
     @if (recu.annuleLe) { <p class="annule">PAIEMENT ANNULÉ le {{ recu.annuleLe | date:'dd/MM/yyyy HH:mm' }} : {{ recu.motifAnnulation }}</p> }
 
@@ -63,7 +57,7 @@ const MODES: Record<string, string> = {ESPECES: 'Espèces', MOBILE_MONEY: 'Mobil
 
     <footer class="pied">
       <p>Merci de conserver ce reçu. Il vous sera demandé en cas de réclamation ou pour votre assurance.</p>
-      <div class="signature"><span>Cachet et signature de la caisse</span></div>
+      <div class="signature">@if (papier.cachet(); as c) { <img [src]="c" alt="Cachet de la structure"> }<span>Cachet et signature de la caisse</span></div>
     </footer>
   </article>
 }
@@ -101,26 +95,29 @@ const MODES: Record<string, string> = {ESPECES: 'Espèces', MOBILE_MONEY: 'Mobil
     .situation .reste th, .situation .reste td { font-weight: 700; color: #0f3d36; border-bottom: 0; }
     .pied { display: grid; grid-template-columns: 1fr 12rem; gap: 1rem; align-items: end; }
     .pied p { margin: 0; color: #5d6f6b; font-size: .8rem; }
-    .signature { height: 4.5rem; border: 1px dashed #b8c7c3; border-radius: 8px; display: grid; place-items: start center; padding-top: .3rem; }
+    .signature { position: relative; height: 4.5rem; border: 1px dashed #b8c7c3; border-radius: 8px; display: grid; place-items: start center; padding-top: .3rem; }
+    .signature img { position: absolute; right: .4rem; bottom: .3rem; max-width: 60%; max-height: 3rem; object-fit: contain; }
     .signature span { font-size: .72rem; color: #8a9a96; }
     @media print {
       :host { padding: 0; }
       .no-print { display: none !important; }
-      .feuille { box-shadow: none; max-width: none; padding: 0; }
+      .feuille { box-shadow: none; max-width: none; padding: 0; font-size: .82rem; }
+      .titre { margin: .6rem 0 .5rem; } .lignes { gap: .3rem; margin-bottom: .5rem; }
+      .montant { margin: .6rem 0; padding: .5rem; } .montant strong { font-size: 1.5rem; }
+      .situation { margin-bottom: .7rem; } .situation th, .situation td { padding: .25rem .2rem; }
+      .pied { break-inside: avoid; }
     }
   `],
 })
 export class RecuKineComponent implements OnInit, OnDestroy {
   private readonly service = inject(ReeducationService);
-  private readonly structures = inject(StructureService);
+  readonly papier = inject(PapierService);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private stylePage?: HTMLStyleElement;
 
   dossier?: DossierProgramme;
   recu?: Recu;
-  structure?: StructureOfficielle;
-  logoUrl?: string;
   erreur = '';
 
   ngOnInit(): void {
@@ -137,13 +134,9 @@ export class RecuKineComponent implements OnInit, OnDestroy {
       },
       error: e => this.erreur = e.status === 404 ? 'Ce programme n’existe pas.' : 'Impossible de charger le reçu.',
     });
-    this.structures.lire().subscribe({next: s => {
-      this.structure = s;
-      if (s.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
-    }});
   }
 
-  ngOnDestroy(): void { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); this.stylePage?.remove(); }
+  ngOnDestroy(): void { this.stylePage?.remove(); }
 
   numero(id: number): string { return String(id).padStart(6, '0'); }
   mode(m: string): string { return MODES[m] ?? m; }

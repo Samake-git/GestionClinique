@@ -1,4 +1,5 @@
 import { jetonWeb } from './session-web';
+import { saisieDe } from '../hors-ligne/regles-hors-ligne';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, shareReplay } from 'rxjs';
@@ -136,7 +137,7 @@ export interface Anteriorite {
   unite: string | null;
   classement: Classement | null;
   publieLe: string;
-  analyseId: number;
+  analyseId: number; analyseNumero?: number;
   examen: string;
 }
 
@@ -169,7 +170,7 @@ export interface LigneCompteRendu {
 }
 
 export interface ExamenCompteRendu {
-  analyseId: number;
+  analyseId: number; analyseNumero?: number;
   examen: string;
   revision: number;
   publieLe: string;
@@ -185,8 +186,8 @@ export interface ExamenCompteRendu {
 }
 
 export interface CompteRenduAImprimer {
-  consultationId: number;
-  ticketId: number | null;
+  consultationId: number; consultationNumero?: number;
+  ticketId: number | null; ticketNumero?: number;
   patient: string;
   numeroDossier: string | null;
   examens: string[];
@@ -199,14 +200,14 @@ export interface CompteRenduAImprimer {
 }
 
 export interface CompteRendu {
-  consultationId: number;
-  ticketId: number | null;
+  consultationId: number; consultationNumero?: number;
+  ticketId: number | null; ticketNumero?: number;
   patient: {id: number; nom: string; numeroDossier: string | null; sexe: string | null; age: number | null;
     dateNaissance: string | null; dateNaissanceEstimee: boolean | null; enceinte: boolean};
   prescripteur: string | null;
   demandeLe: string | null;
   sections: {discipline: string; examens: ExamenCompteRendu[]}[];
-  enCours: {analyseId: number; examen: string; etape: EtapeAnalyse}[];
+  enCours: {analyseId: number; analyseNumero?: number; examen: string; etape: EtapeAnalyse}[];
   derniereValidation: string | null;
   complet: boolean;
 }
@@ -240,7 +241,7 @@ export interface SuggestionBilan { code: string; nom: string; examens: string[];
 export interface Prescription { creees: DemandeAnalyse[]; ignorees: string[]; }
 export interface Etiquette {
   code: string; nature: string | null; patient: string; numeroDossier: string | null; sexe: 'M' | 'F' | null; age: number | null;
-  dateNaissance: string | null; examens: string[]; preleveLe: string | null; urgent: boolean; consultationId: number;
+  dateNaissance: string | null; examens: string[]; preleveLe: string | null; urgent: boolean; consultationId: number; consultationNumero?: number;
 }
 export interface DelaiExamen {
   typeId: number; examen: string; validees: number; medianeMinutes: number | null; pourcentageDansDelais: number | null;
@@ -268,7 +269,7 @@ export function duree(minutes: number | null | undefined): string {
 }
 
 export interface RapportLaboratoire {
-  analyseId: number;
+  analyseId: number; analyseNumero?: number;
   revision: number;
   patientId: number;
   numeroDossier?: string | null;
@@ -280,7 +281,7 @@ export interface RapportLaboratoire {
   recuLe?: string;
   publieLe: string;
   validateur: string;
-  validateurId: number;
+  validateurId: number; validateurAffiche?: string;
   motifRectification?: string;
   communicationCritique?: string;
   texte?: string;
@@ -298,7 +299,7 @@ export interface TentativeContact {
 }
 export interface SuiviCritique {
   id: number;
-  analyseId: number;
+  analyseId: number; analyseNumero?: number;
   revision: number;
   patient: string;
   examen: string;
@@ -306,13 +307,13 @@ export interface SuiviCritique {
   confirmeLe: string | null;
   versionActive: boolean;
   notePublication: string;
-  contacts: (TentativeContact & {reference: string; date: string; auteurId: number})[];
+  contacts: (TentativeContact & {reference: string; date: string; auteurId: number; auteurAffiche?: string})[];
 }
 
 export interface DemandeAnalyse {
-  id: number;
-  consultationId: number;
-  ticketId: number;
+  id: number; numero?: number;
+  consultationId: number; consultationNumero?: number;
+  ticketId: number; ticketNumero?: number;
   patient: string;
   examen: string;
   typeId: number;
@@ -331,7 +332,7 @@ export interface DemandeAnalyse {
   natureEchantillon?: string;
   recuLe?: string;
   versionRapport?: number;
-  journal?: {action: string; date: string; auteurId: number; detail: string | null}[];
+  journal?: {action: string; date: string; auteurId: number; auteurAffiche?: string; detail: string | null}[];
   priorite?: Priorite;
   demandeLe?: string | null;
   delaiMinutes?: number | null;
@@ -428,8 +429,8 @@ export class LaboratoireService {
 
   importerBilan(code: string) { return this.http.post<BilanLabo>(`/api/laboratoire/bilans/suggestions/${code}`, {}, this.options()); }
 
-  prescrire(lot: {consultationId: number; typeIds: number[]; bilanId: number | null; priorite: Priorite; renseignements: string}) {
-    return this.http.post<Prescription>(`${this.url}/lot`, lot, this.options());
+  prescrire(lot: {consultationId: number; consultationNumero?: number; typeIds: number[]; bilanId: number | null; priorite: Priorite; renseignements: string}, details: string[] = [], nom?: string) {
+    return this.http.post<Prescription>(`${this.url}/lot`, lot, {...this.options(), context: saisieDe({details, nom})});
   }
 
   changerPriorite(id: number, priorite: Priorite) {

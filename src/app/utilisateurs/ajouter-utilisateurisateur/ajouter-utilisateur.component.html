@@ -23,11 +23,11 @@
         <label class="form-group" for="email">Adresse e-mail
           <input id="email" formControlName="email" type="email" autocomplete="off" required />
         </label>
-        <label class="form-group" for="motDePasse">{{ data ? 'Nouveau mot de passe' : 'Mot de passe' }}
+        <label class="form-group" for="motDePasse">{{ data ? 'Nouveau mot de passe' : 'Mot de passe de départ' }}
           <input id="motDePasse" formControlName="motDePasse" type="password" autocomplete="new-password"
                  aria-describedby="motDePasse-description" [required]="!data" />
           <small id="motDePasse-description">
-            {{ data ? 'Laisser vide pour conserver le mot de passe actuel.' : 'Au moins 7 caractères.' }}
+            {{ data ? 'Laisser vide pour conserver le mot de passe actuel. Sinon, la personne choisira le sien à sa prochaine connexion.' : 'Au moins 12 caractères. Il sert une seule fois : la personne choisira le sien à sa première connexion.' }}
           </small>
         </label>
         <label class="form-group" for="phone">Téléphone
@@ -59,7 +59,7 @@
         <label class="form-group" for="roleType">Rôle
           <select id="roleType" formControlName="roleType" required>
             <option [ngValue]="0" disabled>Sélectionner un rôle</option>
-            <option *ngFor="let role of roles" [ngValue]="role.id">{{ role.nom }}</option>
+            <option *ngFor="let role of roles" [ngValue]="role.id">{{ libelleRole(role.nom) }}</option>
           </select>
         </label>
         <label class="form-group" for="departement">Département

@@ -10,7 +10,7 @@
     @let c = d.compteurs;
     <header class="entete ui-panel">
       <div class="identite">
-        <small class="surtitre no-print">Programme de rééducation nº {{ d.id }}</small>
+        <small class="surtitre no-print">Programme de rééducation nº {{ d.numero ?? d.id }}</small>
         <h1>{{ d.patient.nom }}</h1>
         <p>{{ d.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (d.patient.age !== null) { · {{ d.patient.age }} ans }@if (d.patient.telephone) { · {{ d.patient.telephone }} }</p>
         <p class="indication">{{ d.indication }}@if (d.zone) { <span> · {{ d.zone }}</span> }@if (d.coteLibelle && d.cote !== 'SANS_OBJET') { <span> · {{ d.coteLibelle }}</span> }</p>
@@ -93,6 +93,7 @@
       </section>
     }
 
+    <app-saisies-gardees [racines]="racinesGardees" />
     @if (confirmation) { <p class="ui-info no-print" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
     @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
 

@@ -33,7 +33,7 @@
                 <td>
                   @if (r.analyse.patient; as p) { <span class="table-person">{{ p.prenom }} {{ p.nom }}</span> }
                   @else { <span class="table-person">Patient inconnu</span> }
-                  <span class="table-secondary">Analyse nº {{ r.analyse.id }}{{ r.analyse.typeAnalyse ? ' · ' + r.analyse.typeAnalyse.nom : '' }}</span>
+                  <span class="table-secondary">Analyse nº {{ r.analyse.numero ?? r.analyse.id }}{{ r.analyse.typeAnalyse ? ' · ' + r.analyse.typeAnalyse.nom : '' }}</span>
                 </td>
                 <td>{{ r.nomExamen }}
                   @if (r.commentaire) { <span class="table-secondary commentaire">{{ r.commentaire }}</span> }</td>
@@ -67,7 +67,7 @@
       @if (analyse; as a) {
         <div class="choisie">
           <mat-icon aria-hidden="true">science</mat-icon>
-          <span class="identite"><strong>{{ a.typeAnalyse?.nom || 'Analyse' }} · nº {{ a.id }}</strong>
+          <span class="identite" data-malade><strong>{{ a.typeAnalyse?.nom || 'Analyse' }} · nº {{ a.numero ?? a.id }}</strong>
             <small>{{ a.patient ? a.patient.prenom + ' ' + a.patient.nom : 'Patient non renseigné' }}</small></span>
           @if (!selection) { <button type="button" class="ui-button" (click)="choisirAnalyse(null)">Changer</button> }
         </div>
@@ -80,7 +80,7 @@
           @for (a of analysesTrouvees; track a.id) {
             <button type="button" role="option" aria-selected="false" (click)="choisirAnalyse(a)">
               <mat-icon aria-hidden="true">science</mat-icon>
-              <span class="identite"><strong>{{ a.typeAnalyse.nom }} · nº {{ a.id }}</strong>
+              <span class="identite"><strong>{{ a.typeAnalyse.nom }} · nº {{ a.numero ?? a.id }}</strong>
                 <small>{{ a.patient.prenom }} {{ a.patient.nom }}</small></span>
             </button>
           }

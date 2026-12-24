@@ -25,3 +25,8 @@
 .report-cachet { display: block; max-width: 130px; max-height: 90px; object-fit: contain; margin: 1rem 0; }
 .reglement { margin: 0 0 1rem; padding: .6rem .9rem; border-radius: 12px; background: #e8f6f1; color: #14564e; font-size: .9rem; }
 .reglement.attente { background: #fff4dc; color: #6b4300; }
+@media print {
+  .report-paper h2 { font-size: 11pt; margin: .8rem 0 .2rem; }
+  .report-footer { font-size: 9pt; } .report-footer p { margin: .2rem 0; }
+  .report-footer .report-cachet { float: right; margin: 0 0 0 1rem; }
+}

@@ -16,6 +16,8 @@ export interface Utilisateurs {
     departement: Department | null;
     permissions: Permission[];
     permissionsPersonnalisees: boolean;
+    /** Compte fermé par la direction : plus de connexion, le travail reste signé. */
+    compteDesactive?: boolean | null;
     file?: FileInfo[];
   }
 

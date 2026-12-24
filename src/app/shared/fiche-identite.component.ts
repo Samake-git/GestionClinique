@@ -49,6 +49,7 @@ export interface IdentificationPatient {
       border-radius: 50%; background: #fff; color: var(--accent, #0f766e); cursor: pointer; }
     .aide:hover, .aide[aria-expanded=true] { background: var(--accent-soft, #e6f4f1); border-color: var(--accent, #0f766e); }
     .aide mat-icon { font-size: 1.05rem; width: 1.05rem; height: 1.05rem; }
+    @media (pointer: coarse) { .aide { width: 2.25rem; height: 2.25rem; } }
     .bulle { position: fixed; z-index: 950; width: min(22rem, 92vw); padding: .8rem .95rem; border: 1px solid var(--line, #d6e2df);
       border-radius: 14px; background: #fff; box-shadow: 0 18px 40px #0b2b2930; color: var(--ink, #12302c); font-size: .88rem; text-align: left; }
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .6rem; margin-bottom: .5rem; }

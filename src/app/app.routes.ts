@@ -38,7 +38,7 @@ const menuComponents = {
   reeducation: () => import('./reeducation/reeducation.component').then(module => module.ReeducationComponent),
   categorie: () => import('./categorie-analyse/categorie-analyse.component').then(module => module.CategorieAnalyseComponent),
   resultatExamen: () => import('./resultat-examen/resultat-examen.component').then(module => module.ResultatExamenComponent),
-  emplois: () => import('./emplois-du-temps/emplois-du-temps.component').then(module => module.EmploisDuTempsComponent),
+  emplois: () => import('./agenda/agenda.component').then(module => module.AgendaComponent),
   patient: () => import('./patient/patient.component').then(module => module.PatientComponent),
 };
 
@@ -55,6 +55,7 @@ const staffRoutes: Routes = [
   {path: 'vaccination/carnet/:id', loadComponent: () => import('./vaccination/carnet.component').then(module => module.CarnetComponent), data: {access: ['VACCINATION.READ']}},
   {path: 'caisse/clotures/:id', loadComponent: () => import('./caisse/pv-cloture.component').then(module => module.PvClotureComponent), data: {access: ['CAISSE.READ']}},
   {path: 'caisse/recus/:id', loadComponent: () => import('./caisse/recu-caisse.component').then(module => module.RecuCaisseComponent), data: {access: ['CAISSE.READ']}},
+  {path: 'caisse/patients/:id/recus', loadComponent: () => import('./caisse/recus-patient.component').then(module => module.RecusPatientComponent), data: {access: ['CAISSE.READ']}},
   {path: 'caisse/:ticketId', loadComponent: () => import('./caisse/caisse.component').then(module => module.CaisseComponent), data: {access: ['CAISSE.READ']}},
   {path: 'laboratoire/consultation/:consultationId', loadComponent: menuComponents.laboratoire, data: {access: ['LABORATOIRE.READ', 'CONSULTATIONS.READ']}},
   {path: 'laboratoire/suivis-critiques', loadComponent: () => import('./laboratoire/suivis-critiques.component')
@@ -90,7 +91,7 @@ const staffRoutes: Routes = [
   {path: 'prescription-detail/:id', loadComponent: () => import('./prescription-detail/prescription-detail.component').then(module => module.PrescriptionDetailComponent), data: {access: ['PRESCRIPTIONS.READ']}},
   {path: 'recu/:id', loadComponent: () => import('./recupayement/recupayement.component').then(module => module.RecupayementComponent), data: {access: ['ACCUEIL.READ', 'CAISSE.READ']}},
   {path: 'recuAnalyse/:id', loadComponent: () => import('./recu-analyse/recu-analyse.component').then(module => module.RecuAnalyseComponent), data: {access: ['LABORATOIRE.READ', 'CAISSE.READ']}},
-  {path: 'rendezvous/:id', loadComponent: () => import('./rendez-vous/rendez-vous.component').then(module => module.RendezVousComponent), data: {access: ['RENDEZ_VOUS.READ']}},
+  {path: 'rendezvous/:id', loadComponent: menuComponents.emplois, data: {access: ['RENDEZ_VOUS.READ']}},
 ];
 
 export const routes: Routes = [

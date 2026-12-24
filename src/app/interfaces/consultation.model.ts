@@ -1,7 +1,7 @@
 
 export interface Consultation {
-  ticketId?: number | null;
-  id: number;
+  ticketId?: number | null; ticketNumero?: number;
+  id: number; numero?: number;
   description: string;
   note: string;
   dateCreation: string;

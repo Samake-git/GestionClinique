@@ -5,11 +5,18 @@ import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Constante, FeuilleTemperature, LigneTraitement, libellesVoies, SoinsService } from '../service/soins.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { coordonnees, PapierService } from '../shared/papier.service';
 
 /** Un traitement sur une feuille : son nom à gauche, puis les jours où il est donné. */
 interface Bande { actifs: boolean[]; ligne: LigneTraitement | null; }
-interface Page { jours: string[]; bandes: Bande[]; }
+interface Page { jours: string[]; bandes: Bande[]; trace: Trace; }
+interface Point { x: number; y: number; bulle: string; }
+interface Barre extends Point { hauteur: number; }
+/** Tout ce qui est dessiné sur une feuille, rangé par case matin / soir. */
+interface Trace {
+  temperature: Point[]; pouls: Point[]; respiration: Point[]; tension: Barre[];
+  diurese: (Barre & {ml: number})[]; montee: Point | null;
+}
 
 /** Modèle homologué : 19 jours par feuille, chaque jour en matin (M) et soir (S). */
 const JOURS_PAR_PAGE = 19;
@@ -24,6 +31,8 @@ const JOUR = 86_400_000;
  * Feuille de température du séjour sur le modèle homologué : même en-tête, 19 jours en matin / soir, lignes de traitement,
  * puis un graphique unique à cinq échelles (T° 35–41, pouls 40–160, respiration 5–35, T.A. 0–30 cmHg, diurèse 0–3000 mL)
  * où 1 °C = 20 pulsations = 5 respirations = 5 cmHg = 500 mL. Tout est tracé depuis les relevés infirmiers : rien à recopier.
+ * Tracé en usage au Mali : T° en bleu, pouls en rouge, respiration en vert, un point au milieu de chaque case M ou S ;
+ * T.A. en barre rouge hachurée ; diurèse en colonne jaune sur toute la journée ; valeurs normales entourées à gauche.
  */
 @Component({
   standalone: true,
@@ -35,7 +44,7 @@ export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
   readonly libelleSexe = libelleSexe;
   readonly auth = inject(AuthService);
   private readonly service = inject(SoinsService);
-  private readonly structures = inject(StructureService);
+  readonly papier = inject(PapierService);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private stylePage?: HTMLStyleElement;
@@ -46,16 +55,16 @@ export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
   readonly degres = [41, 40, 39, 38, 37, 36, 35];
   readonly cinquiemes = Array.from({length: 31}, (_, i) => 35 + i * 0.2);
   /** Colonnes d'échelle de gauche, valeur lue à chaque degré (de 35 à 41). */
+  readonly normale = 37;   // ligne des valeurs normales : 37 °C, pouls 80, respiration 15, T.A. 10, diurèse 1000 mL
   readonly echelles = [
-    {nom: 'Diurè', valeur: (t: number) => (t - 35) * 500},
-    {nom: 'T.A.', valeur: (t: number) => (t - 35) * 5},
-    {nom: 'R', valeur: (t: number) => 5 + (t - 35) * 5},
-    {nom: 'Pls.', valeur: (t: number) => 40 + (t - 35) * 20},
-    {nom: 'T°', valeur: (t: number) => t},
+    {nom: 'Diur.', repere: 'diurese', valeur: (t: number) => (t - 35) * 500},
+    {nom: 'T.A.', repere: 'ta', valeur: (t: number) => (t - 35) * 5},
+    {nom: 'R', repere: 'resp', valeur: (t: number) => 5 + (t - 35) * 5},
+    {nom: 'Pls.', repere: 'pouls', valeur: (t: number) => 40 + (t - 35) * 20},
+    {nom: 'T°', repere: 'temperature', valeur: (t: number) => t},
   ];
 
   feuille?: FeuilleTemperature;
-  structure?: StructureOfficielle;
   pages: Page[] = [];
   erreur = '';
 
@@ -68,7 +77,7 @@ export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
       next: f => { this.feuille = f; this.pages = this.decouper(f); },
       error: e => this.erreur = e.status === 404 ? 'Ce séjour n’existe pas.' : 'Impossible de charger la feuille de température.',
     });
-    this.structures.lire().subscribe({next: s => this.structure = s});
+    void this.papier.charger();
   }
 
   ngOnDestroy(): void { this.stylePage?.remove(); }
@@ -88,7 +97,7 @@ export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
         debut + i < nombre ? new Date(premier + (debut + i) * JOUR).toISOString().slice(0, 10) : '');
       const bandes = f.lignes.map(l => this.bande(l, jours)).filter((b): b is Bande => !!b);
       while (bandes.length < LIGNES_TRAITEMENT) bandes.push({actifs: jours.map(() => false), ligne: null});
-      pages.push({jours, bandes});
+      pages.push({jours, bandes, trace: this.tracer(f, jours, debut === 0)});
     }
     return pages;
   }
@@ -130,37 +139,54 @@ export class FeuilleTemperatureComponent implements OnInit, OnDestroy {
   yTa(mmHg: number): number { return this.y(35 + mmHg / 50); }
   yDiurese(ml: number): number { return this.y(35 + ml / 500); }
 
-  /** Position exacte du relevé dans la feuille (heure de Bamako = UTC). */
-  x(p: Page, c: Constante): number {
-    return (Date.parse(c.priseLe) - Date.parse(p.jours[0] + 'T00:00:00Z')) / JOUR * 2 * COL;
+  /** Case M (avant midi) ou S du relevé dans la feuille (heure de Bamako = UTC) ; -1 s'il est d'une autre feuille. */
+  private case(c: Constante, jours: string[]): number {
+    const jour = jours.indexOf(c.priseLe.slice(0, 10));
+    return jour < 0 ? -1 : jour * 2 + (Number(c.priseLe.slice(11, 13)) >= 12 ? 1 : 0);
   }
 
-  mesuresDe(p: Page): Constante[] {
-    const jours = new Set(p.jours.filter(Boolean));
-    return (this.feuille?.constantes ?? []).filter(c => jours.has(c.priseLe.slice(0, 10)));
+  /** Le dernier relevé de chaque case qui porte cette mesure : un relevé sans température n'efface pas celle d'avant. */
+  private parCase(f: FeuilleTemperature, jours: string[], mesure: (c: Constante) => boolean): [number, Constante][] {
+    const cases = new Map<number, Constante>();
+    for (const c of f.constantes) {
+      const i = this.case(c, jours), dejaLa = cases.get(i);
+      if (i >= 0 && mesure(c) && (!dejaLa || dejaLa.priseLe <= c.priseLe)) cases.set(i, c);
+    }
+    return [...cases].sort((a, b) => a[0] - b[0]);
   }
 
-  trace(p: Page, valeur: (c: Constante) => number | null, y: (v: number) => number): string {
-    return this.mesuresDe(p).filter(c => valeur(c) != null).map(c => `${this.x(p, c).toFixed(1)},${y(valeur(c)!).toFixed(1)}`).join(' ');
+  private tracer(f: FeuilleTemperature, jours: string[], premiere: boolean): Trace {
+    const milieu = (i: number) => (i + .5) * COL;
+    const courbe = (valeur: (c: Constante) => number | null, y: (v: number) => number): Point[] =>
+      this.parCase(f, jours, c => valeur(c) != null).map(([i, c]) => ({x: milieu(i), y: y(valeur(c)!), bulle: this.bulle(c)}));
+    const temperature = courbe(c => c.temperature, v => this.y(v));
+    const diurese = jours.flatMap((jour, i) => {
+      const notees = jour ? f.constantes.filter(c => c.priseLe.slice(0, 10) === jour && c.diurese != null) : [];
+      if (!notees.length) return [];
+      const ml = notees.reduce((total, c) => total + c.diurese!, 0), y = this.yDiurese(ml);
+      return [{x: i * 2 * COL, y, hauteur: this.y(35) - y, ml, bulle: `Diurèse du jour : ${ml} mL`}];
+    });
+    return {
+      temperature, diurese,
+      pouls: courbe(c => c.pouls, v => this.yPouls(v)),
+      respiration: courbe(c => c.frequenceRespiratoire, v => this.yResp(v)),
+      tension: this.parCase(f, jours, c => c.tensionSystolique != null && c.tensionDiastolique != null).map(([i, c]) => {
+        const y = this.yTa(c.tensionSystolique!);
+        return {x: milieu(i), y, hauteur: this.yTa(c.tensionDiastolique!) - y, bulle: this.bulle(c)};
+      }),
+      // La courbe de température part de la ligne 37 au début du séjour, comme sur le papier.
+      montee: premiere ? temperature[0] ?? null : null,
+    };
   }
 
-  readonly temperature = (c: Constante) => c.temperature;
-  readonly pouls = (c: Constante) => c.pouls;
-  readonly respiration = (c: Constante) => c.frequenceRespiratoire;
-  readonly diurese = (c: Constante) => c.diurese;
-  readonly yT = (v: number) => this.y(v);
-  readonly yP = (v: number) => this.yPouls(v);
-  readonly yR = (v: number) => this.yResp(v);
-  readonly yD = (v: number) => this.yDiurese(v);
+  ligne(points: Point[]): string { return points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '); }
 
-  fievre(t: number | null): boolean { return t != null && (t >= 38 || t < 36); }
-  tachycardie(p: number | null): boolean { return p != null && (p > 100 || p < 60); }
-  polypnee(r: number | null): boolean { return r != null && (r > 24 || r < 10); }
-  hypertension(c: Constante): boolean { return (c.tensionSystolique ?? 0) >= 140 || (c.tensionDiastolique ?? 0) >= 90 || (c.tensionSystolique ?? 999) < 90; }
+  get coordonnees(): string { return coordonnees(this.papier.structure()).join(' · '); }
 
   /** Toutes les constantes du relevé, affichées au survol d'un point. */
   bulle(c: Constante): string {
-    return [c.temperature != null ? `T° ${c.temperature}` : null, c.pouls != null ? `Pouls ${c.pouls}` : null,
+    const quand = `${c.priseLe.slice(8, 10)}/${c.priseLe.slice(5, 7)} ${c.priseLe.slice(11, 16)}`;
+    return [quand, c.temperature != null ? `T° ${c.temperature}` : null, c.pouls != null ? `Pouls ${c.pouls}` : null,
       c.frequenceRespiratoire != null ? `R ${c.frequenceRespiratoire}` : null,
       c.tensionSystolique != null ? `TA ${c.tensionSystolique}/${c.tensionDiastolique}` : null,
       c.diurese != null ? `Diurèse ${c.diurese} mL` : null, c.saturation != null ? `SpO₂ ${c.saturation} %` : null,

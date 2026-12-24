@@ -5,12 +5,17 @@ import { Observable } from 'rxjs';
 
 export interface StructureOfficielle {
   nom: string;
+  typeStructure?: string;
   logo?: string;
   cachet?: string;
   adresse?: string;
   telephone?: string;
   email?: string;
   agrement?: string;
+  nif?: string;
+  rccm?: string;
+  compteBancaire?: string;
+  responsable?: string;
   piedDePage?: string;
   devise: string;
   fuseauHoraire: string;

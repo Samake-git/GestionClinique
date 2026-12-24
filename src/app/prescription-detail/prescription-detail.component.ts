@@ -17,6 +17,7 @@ import { GuideComponent } from '../shared/guide.component';
 
 /** Médicaments d'une ordonnance : ajout et modification en fenêtre modale. */
 import { CalendrierComponent } from '../shared/calendrier.component';
+import { messageErreur } from '../shared/message-erreur';
 @Component({
   selector: 'app-prescription-detail',
   standalone: true,
@@ -118,7 +119,7 @@ export class PrescriptionDetailComponent implements OnInit {
     if (this.impression) return;
     this.impression = true;
     this.prescriptions.pdf(this.prescriptionId).pipe(finalize(() => this.impression = false)).subscribe({
-      next: pdf => ouvrirPdf(pdf, `ordonnance-${this.prescriptionId}.pdf`),
+      next: pdf => ouvrirPdf(pdf, 'ordonnance.pdf'),
       error: () => this.snackBar.open('Impossible de préparer le PDF.', 'Fermer', {duration: 4000}),
     });
   }
@@ -181,7 +182,7 @@ export class PrescriptionDetailComponent implements OnInit {
         this.snackBar.open(selection ? 'Médicament modifié.' : 'Médicament ajouté.', 'Fermer', {duration: 3000});
         this.charger();
       },
-      error: () => this.erreurFormulaire = 'Enregistrement impossible : l’ordonnance a peut-être déjà été délivrée en pharmacie.',
+      error: e => this.erreurFormulaire = messageErreur(e, 'Enregistrement impossible : l’ordonnance a peut-être déjà été délivrée en pharmacie.'),
     });
   }
 
@@ -194,7 +195,7 @@ export class PrescriptionDetailComponent implements OnInit {
       this.suppression = id;
       this.prescriptions.deletePrescriptionDetail(id).pipe(finalize(() => this.suppression = undefined)).subscribe({
         next: () => { this.snackBar.open('Médicament retiré.', 'Fermer', {duration: 3000}); this.charger(); },
-        error: () => this.snackBar.open('Impossible de retirer cette ligne (déjà délivrée ?).', 'Fermer', {duration: 5000}),
+        error: e => this.snackBar.open(messageErreur(e, 'Impossible de retirer cette ligne (déjà délivrée ?).'), 'Fermer', {duration: 5000}),
       });
     });
   }

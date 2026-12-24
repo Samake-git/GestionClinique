@@ -8,10 +8,13 @@ import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 import { Observable } from 'rxjs';
+import { messageErreur } from '../shared/message-erreur';
 import { AuthService } from '../service/auth.service';
 import { LigneOrdonnance, Lot, Medicament, Mouvement, Ordonnance, PharmacieService, Reception, RecuPharmacie, OrdonnanceAServir } from '../service/pharmacie.service';
 import { ModeReglement } from '../service/caisse.service';
 import { SituationCaisseComponent } from '../shared/situation-caisse.component';
+import { MouvementsStockComponent } from './mouvements-stock.component';
+import { DepartSortie, SortieStockComponent } from './sortie-stock.component';
 import { AlertesComponent } from './alertes.component';
 import { ReferentielComponent } from './referentiel.component';
 import { GuideComponent } from '../shared/guide.component';
@@ -21,7 +24,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
   imports: [CalendrierComponent, SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ServerPagesComponent, ModaleComponent, ReferentielComponent, AlertesComponent,
-    PriseEnChargeComponent],
+    PriseEnChargeComponent, MouvementsStockComponent, SortieStockComponent],
   templateUrl: './pharmacie.component.html',
   styleUrl: './pharmacie.component.css',
 })
@@ -31,7 +34,9 @@ export class PharmacieComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly confirmations = inject(ConfirmationService);
   receptionOuverte = false;
-  onglet: 'delivrance' | 'stock' | 'medicaments' | 'alertes' = 'delivrance';
+  onglet: 'delivrance' | 'stock' | 'mouvements' | 'medicaments' | 'alertes' = 'delivrance';
+  /** Lot à sortir du stock ou à compter. */
+  sortie: DepartSortie | null = null;
   /** Total des alertes de stock, affiché sur l'onglet. */
   nombreAlertes = 0;
   readonly modes: Record<ModeReglement, string> = {
@@ -90,6 +95,7 @@ export class PharmacieComponent {
       });
     }
     this.chargerFile();
+    if (this.route.snapshot.queryParamMap.get('onglet') === 'alertes' && this.auth.hasPermission('PHARMACIE.READ')) this.changerOnglet('alertes');
     const numero = Number(this.route.snapshot.queryParamMap.get('ordonnance'));
     if (Number.isSafeInteger(numero) && numero > 0) {
       this.numero = numero;
@@ -135,6 +141,13 @@ export class PharmacieComponent {
       this.suiteStock = suite;
       this.rechercheAppliquee = recherche;
     }, 'Impossible de charger le stock.');
+  }
+
+  apresSortie(message: string): void {
+    this.sortie = null;
+    this.confirmation = message;
+    this.rechercherLots(this.page);
+    this.pharmacie.alertes().subscribe({next: a => this.nombreAlertes = a.nombreStockBas + a.nombrePeremptionsProches + a.nombrePerimes, error: () => {}});
   }
 
   ouvrirReception(): void {
@@ -211,6 +224,8 @@ export class PharmacieComponent {
   }
 
   /** Le pharmacien change de lot : la quantité remise suit le stock de ce lot. */
+  get lotRemis() { return this.lots.find(l => l.id === this.lotId); }
+
   lotChoisi(): void {
     const lot = this.lots.find(l => l.id === this.lotId);
     if (!lot || !this.ligne || !this.autorisee) return;
@@ -323,8 +338,8 @@ export class PharmacieComponent {
       error: erreur => {
         this.occupe = false;
         if (this.mouvement && !this.ligne) this.fermerFormulaires();
-        this.erreur = erreur.status === 409 ? 'L’opération est en conflit avec le stock ou l’historique. Vérifiez les informations.'
-          : erreur.status === 403 ? 'Votre compte ne permet pas cette opération.' : message;
+        this.erreur = erreur.status === 403 ? 'Votre compte ne permet pas cette opération.' : messageErreur(erreur, erreur.status === 409
+          ? 'L’opération est en conflit avec le stock ou l’historique. Vérifiez les informations.' : message);
       },
     });
   }

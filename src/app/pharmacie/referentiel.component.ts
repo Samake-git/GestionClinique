@@ -1,3 +1,4 @@
+import { messageErreur } from '../shared/message-erreur';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, inject, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -84,9 +85,9 @@ export class ReferentielComponent implements OnInit {
       },
       error: erreur => {
         this.envoi = false;
-        this.erreurFiche = erreur.status === 409 ? (erreur.error?.message || 'Ce médicament existe déjà ou son nom ne peut plus changer.')
-          : erreur.status === 403 ? 'Votre compte ne permet pas de gérer le référentiel.'
-          : 'Vérifiez le nom, le prix (entier en FCFA) et le seuil d’alerte.';
+        this.erreurFiche = erreur.status === 403 ? 'Votre compte ne permet pas de gérer le référentiel.'
+          : messageErreur(erreur, erreur.status === 409 ? 'Ce médicament existe déjà ou son nom ne peut plus changer.'
+          : 'Vérifiez le nom, le prix (entier en FCFA) et le seuil d’alerte.');
       },
     });
   }

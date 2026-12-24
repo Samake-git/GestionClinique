@@ -12,7 +12,7 @@
     <ul class="roles">
       @for (r of roleTypes; track r.id) {
         <li><span class="avatar" aria-hidden="true"><mat-icon>badge</mat-icon></span>
-          <span><strong>{{ libelle(r.nom) }}</strong><small>Rôle nº {{ r.id }}</small></span></li>
+          <span><strong>{{ libelle(r.nom) }}</strong><small>{{ aide(r.nom) }}</small></span></li>
       }
     </ul>
   </section>

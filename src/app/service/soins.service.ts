@@ -1,3 +1,4 @@
+import { ContexteSaisie, saisieDe } from '../hors-ligne/regles-hors-ligne';
 import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -21,7 +22,7 @@ export interface LigneTraitement {
 }
 /** Feuille de température : tous les relevés du séjour (du plus ancien au plus récent) et les traitements prescrits. */
 export interface FeuilleTemperature {
-  sejourId: number; patientId: number; patient: string; numeroDossier: string | null; dateNaissance: string | null; sexe: string | null;
+  sejourId: number; sejourNumero?: number; patientId: number; patient: string; numeroDossier: string | null; dateNaissance: string | null; sexe: string | null;
   unite: string; chambre: string; lit: string; motif: string; medecinReferent: string | null; entreeLe: string; sortieLe: string | null;
   constantes: Constante[]; lignes: LigneTraitement[];
   nom: string | null; prenom: string | null; age: number | null; adresse: string | null; profession: string | null; ethnie: string | null;
@@ -38,13 +39,15 @@ export interface Constante {
 }
 export interface TransmissionSoin { id: number; categorie: CategorieTransmission; texte: string; creeLe: string; auteur: string | null; }
 export interface LigneTableau {
-  sejourId: number; patientId: number; patient: string; unite: string; chambre: string; lit: string; motif: string;
+  sejourId: number; sejourNumero?: number; patientId: number; patient: string; unite: string; chambre: string; lit: string; motif: string;
   traitementsActifs: number; prises: Prise[]; derniereConstante: Constante | null;
 }
 export interface FicheSoins {
-  sejourId: number; patientId: number; patient: string; numeroDossier: string | null; unite: string; chambre: string; lit: string;
+  sejourId: number; sejourNumero?: number; patientId: number; patient: string; numeroDossier: string | null; unite: string; chambre: string; lit: string;
   motif: string; medecinReferent: string | null; entreeLe: string; enCours: boolean; jour: string; lignes: LigneTraitement[];
   planning: Prise[]; administrations: Administration[]; constantes: Constante[]; transmissions: TransmissionSoin[];
+  /** Absentes d’une fiche gardée sur le poste avant cette version. */
+  allergies?: string[]; allergiesMedicamenteuses?: string[];
 }
 export interface MedicamentDisponible {
   id: number; nom: string; forme: string | null; dosage: string | null; presentation: string | null; prixVente: number; stock: number;
@@ -79,23 +82,23 @@ export class SoinsService {
   medicaments(recherche: string) {
     return this.http.get<MedicamentDisponible[]>(`${this.base}/medicaments`, {...this.options(), params: {recherche}});
   }
-  prescrire(sejour: number, ligne: NouvelleLigne) { return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/lignes`, ligne, this.options()); }
-  arreter(ligne: number, motif: string) { return this.http.post<FicheSoins>(`${this.base}/lignes/${ligne}/arret`, {motif}, this.options()); }
-  administrer(ligne: number, demande: {prevueLe: string | null; statut: StatutAdministration; commentaire: string | null; reference: string}) {
-    return this.http.post<FicheSoins>(`${this.base}/lignes/${ligne}/administrations`, demande, this.options());
+  prescrire(sejour: number, ligne: NouvelleLigne, x?: ContexteSaisie) { return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/lignes`, ligne, this.options(x)); }
+  arreter(ligne: number, motif: string, x?: ContexteSaisie) { return this.http.post<FicheSoins>(`${this.base}/lignes/${ligne}/arret`, {motif}, this.options(x)); }
+  administrer(ligne: number, demande: {prevueLe: string | null; statut: StatutAdministration; commentaire: string | null; reference: string}, x?: ContexteSaisie) {
+    return this.http.post<FicheSoins>(`${this.base}/lignes/${ligne}/administrations`, demande, this.options(x));
   }
   annuler(administration: number, motif: string) {
     return this.http.post<FicheSoins>(`${this.base}/administrations/${administration}/annuler`, {motif}, this.options());
   }
-  constantes(sejour: number, mesures: NouvellesConstantes) {
-    return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/constantes`, mesures, this.options());
+  constantes(sejour: number, mesures: NouvellesConstantes, x?: ContexteSaisie) {
+    return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/constantes`, mesures, this.options(x));
   }
-  transmettre(sejour: number, categorie: CategorieTransmission, texte: string) {
-    return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/transmissions`, {categorie, texte}, this.options());
+  transmettre(sejour: number, categorie: CategorieTransmission, texte: string, x?: ContexteSaisie) {
+    return this.http.post<FicheSoins>(`${this.base}/sejours/${sejour}/transmissions`, {categorie, texte}, this.options(x));
   }
 
-  private options() {
-    return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
+  private options(contexte: ContexteSaisie = {}) {
+    return {headers: {Authorization: `Bearer ${jetonWeb()}`}, context: saisieDe(contexte)};
   }
 }
 

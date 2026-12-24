@@ -65,14 +65,14 @@ export interface Sortie {
   programmeDomicile: string | null; orientation: string | null;
 }
 export interface Prescription {
-  id: number; patient: PatientReeducation; consultationId: number | null; prescripteur: string | null; specialite: Specialite;
+  id: number; patient: PatientReeducation; consultationId: number | null; consultationNumero?: number; prescripteur: string | null; specialite: Specialite;
   specialiteLibelle: string; diagnosticCode: string | null; diagnosticLibelle: string | null; indication: string; zone: string | null;
   cote: Cote | null; seances: number | null; seancesParSemaine: number | null; techniques: Technique[]; objectifs: string | null;
   precautions: string | null; priorite: Priorite; statut: StatutPrescription; programmeId: number | null; motifRefus: string | null;
   creeLe: string; traiteeLe: string | null; heuresAttente: number;
 }
 export interface FichePrescription {
-  patientId: number; consultationId: number | null; specialite: Specialite; diagnosticCode: string | null; indication: string;
+  patientId: number; consultationId: number | null; consultationNumero?: number; specialite: Specialite; diagnosticCode: string | null; indication: string;
   zone: string | null; cote: Cote | null; seances: number | null; seancesParSemaine: number | null; techniques: Technique[];
   objectifs: string | null; precautions: string | null; priorite: Priorite;
 }
@@ -107,7 +107,7 @@ export interface Bilan {
   modifieLe: string | null; barthel: number | null;
 }
 export interface Recu {
-  id: number; montant: number; mode: ModeReglement; datePaiement: string; caissierId: number | null; referenceExterne: string | null;
+  id: number; numero?: number; montant: number; mode: ModeReglement; datePaiement: string; caissierId: number | null; caissierAffiche?: string; referenceExterne: string | null;
   annuleLe: string | null; annulePar: number | null; motifAnnulation: string | null;
 }
 export interface VueFacturation {
@@ -115,7 +115,7 @@ export interface VueFacturation {
   avance: number; encaissable: number; paiements: Recu[];
 }
 export interface DossierProgramme {
-  id: number; patient: PatientReeducation; specialite: Specialite; specialiteLibelle: string; indication: string; zone: string | null;
+  id: number; numero?: number; patient: PatientReeducation; specialite: Specialite; specialiteLibelle: string; indication: string; zone: string | null;
   prescripteur: string | null; prescriptionRecue: boolean; datePrescription: string | null; therapeuteId: number | null;
   therapeuteNom: string | null; objectifs: string | null; seancesParSemaine: number | null; dureeSeanceMinutes: number;
   statut: StatutProgramme; dateDebut: string | null; dateFin: string | null; motifStatut: string | null; conclusion: string | null;
@@ -193,6 +193,7 @@ export function aujourdhui(): string { return new Date().toISOString().slice(0, 
 
 /** Message d'erreur lisible renvoyé par le serveur. */
 export function messageErreur(e: {status?: number; error?: {detail?: unknown}}, defaut: string): string {
+  if (e.status === 0) return 'Hors connexion : cette action a besoin du réseau. Réessayez quand il revient.';
   if (e.status === 403) return 'Votre compte ne permet pas cette opération.';
   return typeof e.error?.detail === 'string' ? e.error.detail : defaut;
 }

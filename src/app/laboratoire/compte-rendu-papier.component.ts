@@ -3,6 +3,7 @@ import { Component, Input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { classements, CompteRendu, libelleReference, MesureLaboratoire } from '../service/laboratoire.service';
+import { EnteteDocumentComponent } from '../shared/document-imprime.component';
 import { StructureOfficielle } from '../service/structure.service';
 
 const etapes: Record<string, string> = {
@@ -14,7 +15,7 @@ const etapes: Record<string, string> = {
 @Component({
   selector: 'app-compte-rendu-papier',
   standalone: true,
-  imports: [DatePipe, RouterLink, MatIconModule],
+  imports: [DatePipe, RouterLink, MatIconModule, EnteteDocumentComponent],
   templateUrl: './compte-rendu-papier.component.html',
   styleUrl: './compte-rendu.component.css',
 })

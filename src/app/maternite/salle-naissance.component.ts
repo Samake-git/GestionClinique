@@ -1,3 +1,4 @@
+import { estGardee } from '../hors-ligne/hors-ligne.interceptor';
 import { CommonModule } from '@angular/common';
 import { Component, inject, input, model, OnDestroy, OnInit, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -227,7 +228,7 @@ export class SalleNaissanceComponent implements OnInit, OnDestroy {
     this.occupe = true;
     this.erreur = '';
     requete.subscribe({
-      next: d => { this.occupe = false; this.modale = null; this.maintenant = Date.now(); this.dossier.set(d); },
+      next: d => { this.occupe = false; this.modale = null; this.maintenant = Date.now(); if (!estGardee(d)) this.dossier.set(d); },
       error: e => { this.occupe = false; this.erreur = messageErreur(e, 'L’enregistrement a échoué.'); },
     });
   }

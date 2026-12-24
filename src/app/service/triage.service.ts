@@ -1,3 +1,4 @@
+import { saisieDe } from '../hors-ligne/regles-hors-ligne';
 import { jetonWeb } from './session-web';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -25,7 +26,7 @@ export interface RevisionTriage extends Omit<DemandeTriage, 'observations' | 'so
   soins: string | null;
   motifCorrection: string | null;
   revision: number;
-  auteurId: number;
+  auteurId: number; auteurAffiche?: string;
   imc: number | null;
   dateSaisie: string;
   /** TRIAGE : fiche de triage d'un passage ; HOSPITALISATION : relevé infirmier pendant un séjour. */
@@ -33,7 +34,7 @@ export interface RevisionTriage extends Omit<DemandeTriage, 'observations' | 'so
 }
 
 export interface FicheTriage {
-  ticketId: number;
+  ticketId: number; ticketNumero?: number;
   prenom: string;
   nom: string;
   cloture: boolean;
@@ -48,10 +49,10 @@ export class TriageService {
     return this.http.get<FicheTriage>(this.url(ticket), this.options());
   }
 
-  enregistrer(ticket: number, demande: DemandeTriage, revision?: number) {
+  enregistrer(ticket: number, demande: DemandeTriage, revision?: number, nom?: string) {
     const url = this.url(ticket);
     return revision === undefined
-      ? this.http.post<RevisionTriage>(url, demande, this.options())
+      ? this.http.post<RevisionTriage>(url, demande, {...this.options(), context: saisieDe({nom})})
       : this.http.put<RevisionTriage>(url, {...demande, revision}, this.options());
   }
 

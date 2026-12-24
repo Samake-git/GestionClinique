@@ -9,6 +9,7 @@ import {
   LigneBordereau, libellesQualites, libellesSources, libellesStatuts, libellesTypes, Organisme, QualiteAssure, RecuOrganisme,
   ResumeBordereau, TypeOrganisme,
 } from '../service/assurance.service';
+import { BordereauImprimeComponent } from './bordereau-imprime.component';
 import { AuthService } from '../service/auth.service';
 import { ModeReglement } from '../service/caisse.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
@@ -22,7 +23,7 @@ type Modale = 'organisme' | 'convention' | 'couverture' | 'bordereau' | 'rejet' 
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
+  imports: [BordereauImprimeComponent, CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, ModaleComponent, ChoixPatientComponent],
   templateUrl: './assurances.component.html',
   styleUrl: './assurances.component.css',
 })
@@ -251,7 +252,7 @@ export class AssurancesComponent implements OnInit {
     const d = this.detail;
     if (!d) return;
     this.confirmations.confirmer({titre: 'Retirer ce document du bordereau ?', bouton: 'Retirer', icone: 'playlist_remove',
-      texte: `${l.patient} (${this.sources[l.source]} nº ${l.sourceId}) redeviendra modifiable et pourra figurer sur un prochain bordereau.`})
+      texte: `${l.patient} (${this.sources[l.source]} nº ${l.sourceNumero ?? l.sourceId}) redeviendra modifiable et pourra figurer sur un prochain bordereau.`})
       .subscribe(ok => {
         if (!ok) return;
         this.executer(this.service.retirerLigne(d.resume.id, l.id), suite => {

@@ -1,4 +1,5 @@
 import { FusionPatientsComponent } from './fusion/fusion-patients.component';
+import { messageErreur } from '../shared/message-erreur';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { DemandePage, TablePagesComponent } from '../shared/table-pages.component';
 import { Component, DestroyRef, inject } from '@angular/core';
@@ -134,7 +135,7 @@ export class PatientComponent {
       this.reinitialisation = patient.id;
       this.patientService.reinitialiserAcces(patient.id).pipe(finalize(() => this.reinitialisation = undefined)).subscribe({
         next: acces => this.montrerAcces(patient, acces),
-        error: () => this.snackBar.open('Impossible de créer un nouvel accès.', 'Fermer', {duration: 5000}),
+        error: e => this.snackBar.open(messageErreur(e, 'Impossible de créer un nouvel accès.'), 'Fermer', {duration: 5000}),
       });
     });
   }
@@ -177,8 +178,11 @@ export class PatientComponent {
   deletePatient(id: number): void {
     this.confirmations.confirmer({titre: 'Supprimer ce patient ?', texte: 'Le dossier du patient sera supprimé définitivement.', bouton: 'Supprimer', danger: true}).subscribe(ok => {
       if (!ok) return;
-      this.patientService.deletePatient(id).subscribe(() => {
-        this.loadPatients(); // Rechargez la liste après la suppression
+      this.patientService.deletePatient(id).subscribe({
+        next: () => { this.loadPatients(); this.snackBar.open('Fiche supprimée.', 'OK', {duration: 4000}); },
+        error: e => this.snackBar.open(messageErreur(e, e?.status === 409 || e?.status === 500
+          ? 'Ce patient a déjà des visites ou des factures : sa fiche ne peut pas être supprimée. Pour un doublon, utilisez la fusion.'
+          : 'La fiche n’a pas pu être supprimée.'), 'OK', {duration: 9000}),
       });
     });
   }

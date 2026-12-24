@@ -31,7 +31,7 @@
             @for (a of pagination.rows; track a.id) {
               <tr>
                 <td><span class="table-person">{{ a.patient.prenom }} {{ a.patient.nom }}</span>
-                  <span class="table-secondary">Analyse nº {{ a.id }}</span></td>
+                  <span class="table-secondary">Analyse nº {{ a.numero ?? a.id }}</span></td>
                 <td>{{ a.typeAnalyse.nom }}
                   <span class="table-secondary">{{ a.categorieAnalyse && a.categorieAnalyse.nom ? a.categorieAnalyse.nom + ' · ' : '' }}{{ a.appareilUtilise }}</span></td>
                 <td>{{ a.dateAnalyse ? (a.dateAnalyse | date:'dd/MM/yyyy') : '—' }}</td>
@@ -42,15 +42,15 @@
                 <td><div class="table-actions">
                   @if (authService.hasPermission('CAISSE.READ') && a.estPaye) {
                     <button class="ui-button ui-icone" type="button" title="Imprimer le reçu" (click)="imprimerRecu(a)"
-                            [attr.aria-label]="'Imprimer le reçu de l’analyse nº ' + a.id"><mat-icon aria-hidden="true">print</mat-icon></button>
+                            [attr.aria-label]="'Imprimer le reçu de l’analyse nº ' + (a.numero ?? a.id)"><mat-icon aria-hidden="true">print</mat-icon></button>
                   }
                   @if (peutModifier) {
                     <button class="ui-button ui-icone" type="button" title="Modifier" (click)="ouvrir(a)"
-                            [attr.aria-label]="'Modifier l’analyse nº ' + a.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                            [attr.aria-label]="'Modifier l’analyse nº ' + (a.numero ?? a.id)"><mat-icon aria-hidden="true">edit</mat-icon></button>
                   }
                   @if (authService.hasPermission('LABORATOIRE.DELETE')) {
                     <button class="ui-button ui-icone danger" type="button" title="Supprimer" (click)="supprimer(a)" [disabled]="!!suppression"
-                            [attr.aria-label]="'Supprimer l’analyse nº ' + a.id"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                            [attr.aria-label]="'Supprimer l’analyse nº ' + (a.numero ?? a.id)"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
                   }
                 </div></td>
               </tr>
@@ -62,7 +62,7 @@
   </section>
 </main>
 
-<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier l’analyse nº ' + selection.id : 'Nouvelle analyse'"
+<app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier l’analyse nº ' + (selection.numero ?? selection.id) : 'Nouvelle analyse'"
   icone="science" largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-analyse" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
     <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection" (patientChange)="patient = $event" />

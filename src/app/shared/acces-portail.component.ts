@@ -1,3 +1,4 @@
+import { coordonnees } from './papier.service';
 import { Component, inject, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { StructureService } from '../service/structure.service';
@@ -49,9 +50,10 @@ export class AccesPortailComponent {
   readonly titulaire = input<TitulaireAcces | null>(null);
   readonly fermee = output<void>();
   private etablissement = '';
+  private contact = '';
 
   constructor() {
-    this.structures.lire().subscribe({next: s => this.etablissement = s.nom ?? '', error: () => {}});
+    this.structures.lire().subscribe({next: s => { this.etablissement = s.nom ?? ''; this.contact = coordonnees(s).slice(0, 2).join(' · '); }, error: () => {}});
   }
 
   /** Imprime une fiche autonome (dans un cadre caché) : ni menus ni reste de la page. */
@@ -65,7 +67,7 @@ export class AccesPortailComponent {
       .cadre { border: 1.5pt dashed #0f766e; border-radius: 4mm; padding: 6mm; margin: 6mm 0; }
       .l { display: flex; justify-content: space-between; margin: 3mm 0; } .l b { font: 700 16pt Consolas, monospace; letter-spacing: .5pt; }
       ol { padding-left: 5mm; line-height: 1.5; } small { color: #5b716d; }</style></head><body>
-      <h1>Votre accès au portail patient</h1><p class="etab">${e(this.etablissement || 'Keneyaso')}</p>
+      <h1>Votre accès au portail patient</h1><p class="etab">${e(this.etablissement || 'Keneyaso')}${this.contact ? '<br>' + e(this.contact) : ''}</p>
       <p><b>${e(t ? t.prenom + ' ' + t.nom : '')}</b>${t?.numeroDossier ? ' · Dossier ' + e(t.numeroDossier) : ''}</p>
       <div class="cadre"><div class="l"><span>Identifiant</span><b>${e(a.identifiant)}</b></div>
         <div class="l"><span>Mot de passe provisoire</span><b>${e(a.motDePasse)}</b></div></div>

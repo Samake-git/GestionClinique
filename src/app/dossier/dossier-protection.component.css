@@ -9,7 +9,18 @@
 .medecins-dossier { margin: 0 0 1rem; padding: .7rem .9rem; }
 .md-entete { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .md-entete > span { flex: 1 1 16rem; }
-.md-gestion { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .7rem; }
-.md-gestion select { min-height: 42px; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--control-line); }
-.md-gestion ul { flex-basis: 100%; margin: .3rem 0 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
-.md-gestion li { display: flex; align-items: center; gap: .6rem; }
+
+.md-gestion { display: grid; gap: .6rem; }
+.md-gestion h3 { margin: .4rem 0 0; font-size: .95rem; }
+.md-aide { margin: 0; color: var(--muted); font-size: .88rem; }
+.md-filtre { max-width: 26rem; }
+.md-liste { margin: 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.md-carte { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.md-carte.suggere { border-color: var(--accent); background: var(--accent-soft); }
+.md-initiales { display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 30%; background: #e4efec; color: #0f5f55; font-weight: 700; font-size: .85rem; }
+.md-infos { display: grid; gap: .1rem; flex: 1 1 14rem; min-width: 0; }
+.md-infos small { color: var(--muted); }
+.md-deja { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; font-size: .82rem; font-weight: 600; color: #0f5f55; }
+.md-deja mat-icon { font-size: 1rem; width: 1rem; height: 1rem; }
+.md-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.md-vide { margin: 0; color: var(--muted); }

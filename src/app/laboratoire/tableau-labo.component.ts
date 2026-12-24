@@ -67,7 +67,7 @@ import { Appareil, etatsControle, QualiteLaboService, statutsAppareil } from '..
         <ul class="liste">
           @for (d of urgences(); track d.id) {
             <li><a [routerLink]="'/laboratoire'" [queryParams]="{demande: d.id}">
-              <span class="qui"><strong>{{ d.patient }}</strong><small>{{ d.examen }}@if (d.prescripteur) { · {{ d.prescripteur }} }</small></span>
+              <span class="qui" [title]="d.patient + ' · ' + d.examen"><strong>{{ d.patient }}</strong><small>{{ d.examen }}@if (d.prescripteur) { · {{ d.prescripteur }} }</small></span>
               <span class="etat" [attr.data-etape]="etapeCourte(d)">{{ etapeCourte(d) }}</span>
               @if (d.enRetard) { <span class="tag rouge">En retard</span> }
               @else if (d.echeance) { <small class="heure">avant {{ d.echeance | date:'HH:mm' }}</small> }
@@ -85,7 +85,7 @@ import { Appareil, etatsControle, QualiteLaboService, statutsAppareil } from '..
         <ul class="liste">
           @for (d of t()!.retards; track d.id) {
             <li><a [routerLink]="'/laboratoire'" [queryParams]="{demande: d.id}">
-              <span class="qui"><strong>{{ d.patient }}</strong><small>{{ d.examen }}</small></span>
+              <span class="qui" [title]="d.patient + ' · ' + d.examen"><strong>{{ d.patient }}</strong><small>{{ d.examen }}</small></span>
               <span class="etat" [attr.data-etape]="etapeCourte(d)">{{ etapeCourte(d) }}</span>
               <small class="heure rouge-texte">attendu {{ d.echeance | date:'dd/MM HH:mm' }}</small>
             </a></li>

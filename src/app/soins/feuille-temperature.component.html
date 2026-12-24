@@ -18,7 +18,7 @@
         <!-- En-tête du modèle homologué -->
         <div class="entete">
           <div class="bloc">
-            <p><span>Hôpital :</span> {{ structure?.nom }}</p>
+            <p><span>Hôpital :</span> {{ papier.structure()?.nom }}</p>
             <p><span>Service :</span> {{ f.unite }}</p>
             <p class="double"><span><span>Salle :</span> {{ f.chambre }}</span><span><span>Lit :</span> {{ f.lit }}</span></p>
           </div>
@@ -68,46 +68,49 @@
             <tr class="graphique"><td [attr.colspan]="demiJournees.length + 1">
               <svg [attr.viewBox]="(-gauche) + ' 0 ' + (gauche + largeur) + ' ' + hauteur" role="img"
                    aria-label="Courbes de la température, du pouls, de la respiration, de la tension et de la diurèse">
-                <!-- Échelles de gauche -->
+                <defs>
+                  <pattern id="hachures-ta" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <path d="M0 0V3" class="hachure" />
+                  </pattern>
+                </defs>
+                <!-- Diurèse : colonne pleine sur la journée, sous la grille -->
+                @for (d of p.trace.diurese; track d.x) {
+                  <rect [attr.x]="d.x" [attr.y]="d.y" [attr.width]="2 * col" [attr.height]="d.hauteur" class="colonne-diurese"><title>{{ d.bulle }}</title></rect>
+                }
+                <!-- Échelles de gauche, valeurs normales entourées -->
                 @for (e of echelles; track e.nom; let i = $index) {
                   <text [attr.x]="-gauche + i * etiq + etiq / 2" y="10" text-anchor="middle" class="titre-echelle">{{ e.nom }}</text>
                   @if (i) { <line [attr.x1]="-gauche + i * etiq" [attr.x2]="-gauche + i * etiq" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="pointille" /> }
+                  <ellipse [attr.cx]="-gauche + i * etiq + etiq / 2" [attr.cy]="y(normale) - 5.5" [attr.rx]="etiq / 2 - 1" ry="5" [class]="'normale ' + e.repere" />
                   @for (t of degres; track t) {
-                    <text [attr.x]="-gauche + i * etiq + etiq / 2" [attr.y]="t === 41 ? y(t) + 8 : y(t) - 2" text-anchor="middle"
-                          class="valeur-echelle" [class.t]="i === 4" [class.p]="i === 3">{{ e.valeur(t) }}</text>
+                    <text [attr.x]="-gauche + i * etiq + etiq / 2" [attr.y]="t === 41 ? y(t) + 8 : y(t) - 3" text-anchor="middle"
+                          class="valeur-echelle" [class.gras]="t === normale">{{ e.valeur(t) }}</text>
                   }
                 }
                 <line [attr.x1]="-gauche" [attr.x2]="largeur" [attr.y1]="entete - 13" [attr.y2]="entete - 13" class="forte" />
                 <!-- Grille : 5 lignes par degré, un trait fort par degré -->
                 @for (t of cinquiemes; track t) { <line x1="0" [attr.x2]="largeur" [attr.y1]="y(t)" [attr.y2]="y(t)" class="fine" /> }
                 @for (t of degres; track t) { <line [attr.x1]="-gauche" [attr.x2]="largeur" [attr.y1]="y(t)" [attr.y2]="y(t)" class="forte" /> }
-                <line x1="0" [attr.x2]="largeur" [attr.y1]="y(38)" [attr.y2]="y(38)" class="seuil" />
                 @for (i of demiJournees; track i) {
                   <line [attr.x1]="i * col" [attr.x2]="i * col" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" [class]="i % 2 ? 'pointille' : 'jour'" />
                 }
                 <line [attr.x1]="largeur" [attr.x2]="largeur" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="jour" />
                 <line [attr.x1]="-gauche" [attr.x2]="-gauche" [attr.y1]="entete - 13" [attr.y2]="hauteur - 4" class="jour" />
 
-                <!-- Tension : barre de la maxima à la minima (échelle T.A. en cmHg) -->
-                @for (c of mesuresDe(p); track c.id) {
-                  @if (c.tensionSystolique != null && c.tensionDiastolique != null) {
-                    <g class="ta" [class.alerte]="hypertension(c)">
-                      <line [attr.x1]="x(p, c)" [attr.x2]="x(p, c)" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionDiastolique)" />
-                      <line [attr.x1]="x(p, c) - 3" [attr.x2]="x(p, c) + 3" [attr.y1]="yTa(c.tensionSystolique)" [attr.y2]="yTa(c.tensionSystolique)" />
-                      <line [attr.x1]="x(p, c) - 3" [attr.x2]="x(p, c) + 3" [attr.y1]="yTa(c.tensionDiastolique)" [attr.y2]="yTa(c.tensionDiastolique)" />
-                      <title>TA {{ c.tensionSystolique }}/{{ c.tensionDiastolique }} mmHg · {{ c.priseLe | date:'dd/MM HH:mm':'UTC' }}</title>
-                    </g>
-                  }
+                <!-- Tension : barre hachurée de la maxima à la minima (échelle T.A. en cmHg) -->
+                @for (b of p.trace.tension; track b.x) {
+                  <rect [attr.x]="b.x - 3.5" [attr.y]="b.y" width="7" [attr.height]="b.hauteur" fill="url(#hachures-ta)" class="barre-ta"><title>{{ b.bulle }}</title></rect>
                 }
-                <polyline [attr.points]="trace(p, diurese, yD)" class="courbe-diurese" />
-                <polyline [attr.points]="trace(p, respiration, yR)" class="courbe-resp" />
-                <polyline [attr.points]="trace(p, pouls, yP)" class="courbe-pouls" />
-                <polyline [attr.points]="trace(p, temperature, yT)" class="courbe-temperature" />
-                @for (c of mesuresDe(p); track c.id) {
-                  @if (c.diurese != null) { <rect [attr.x]="x(p, c) - 2.2" [attr.y]="yDiurese(c.diurese) - 2.2" width="4.4" height="4.4" class="point-diurese"><title>{{ bulle(c) }}</title></rect> }
-                  @if (c.frequenceRespiratoire != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yResp(c.frequenceRespiratoire)" r="2.2" class="point-resp" [class.alerte]="polypnee(c.frequenceRespiratoire)"><title>{{ bulle(c) }}</title></circle> }
-                  @if (c.pouls != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="yPouls(c.pouls)" r="2.4" class="point-pouls" [class.alerte]="tachycardie(c.pouls)"><title>{{ bulle(c) }}</title></circle> }
-                  @if (c.temperature != null) { <circle [attr.cx]="x(p, c)" [attr.cy]="y(c.temperature)" r="2.6" class="point-temperature" [class.alerte]="fievre(c.temperature)"><title>{{ bulle(c) }}</title></circle> }
+                <polyline [attr.points]="ligne(p.trace.respiration)" class="courbe resp" />
+                <polyline [attr.points]="ligne(p.trace.pouls)" class="courbe pouls" />
+                @if (p.trace.montee; as m) { <line [attr.x1]="m.x" [attr.x2]="m.x" [attr.y1]="y(normale)" [attr.y2]="m.y" class="courbe temperature" /> }
+                <polyline [attr.points]="ligne(p.trace.temperature)" class="courbe temperature" />
+                @for (c of p.trace.respiration; track c.x) { <circle [attr.cx]="c.x" [attr.cy]="c.y" r="1.7" class="point resp"><title>{{ c.bulle }}</title></circle> }
+                @for (c of p.trace.pouls; track c.x) { <circle [attr.cx]="c.x" [attr.cy]="c.y" r="1.7" class="point pouls"><title>{{ c.bulle }}</title></circle> }
+                @for (c of p.trace.temperature; track c.x) { <circle [attr.cx]="c.x" [attr.cy]="c.y" r="1.7" class="point temperature"><title>{{ c.bulle }}</title></circle> }
+                <!-- Au-delà de l'échelle, la valeur est écrite dans la colonne -->
+                @for (d of p.trace.diurese; track d.x) {
+                  @if (d.ml > 3000) { <text [attr.x]="d.x + col" [attr.y]="y(41) + 7" text-anchor="middle" class="valeur-echelle gras">{{ d.ml }}</text> }
                 }
               </svg>
             </td></tr>
@@ -115,8 +118,8 @@
         </table>
         <footer class="pied">
           <span><span class="cle temperature"></span> T° · <span class="cle pouls"></span> Pouls · <span class="cle resp"></span> Respiration
-            · <span class="cle ta"></span> T.A. (maxima–minima) · <span class="cle diurese"></span> Diurèse · <b>rouge</b> : hors norme · trait orange : 38 °C</span>
-          <span>Dossier {{ f.numeroDossier ?? '—' }} · remplie automatiquement depuis les relevés infirmiers · feuille {{ n + 1 }}/{{ pages.length }}</span>
+            · <span class="cle ta"></span> T.A. (maxima–minima) · <span class="cle diurese"></span> Diurèse du jour · valeurs normales entourées</span>
+          <span>{{ coordonnees }}<br>Dossier {{ f.numeroDossier ?? '—' }} · remplie automatiquement depuis les relevés infirmiers · feuille {{ n + 1 }}/{{ pages.length }}</span>
         </footer>
       </article>
     }

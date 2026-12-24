@@ -9,7 +9,7 @@ import { User } from "./user";
 
 
 export interface Analyse {
-    id: number;
+    id: number; numero?: number;
     appareilUtilise: string;
     dateAnalyse: Date;
     typeAnalyse: TypeAnalyse;

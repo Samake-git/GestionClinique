@@ -26,7 +26,7 @@ export class EtiquettesComponent implements OnInit, OnDestroy {
   copies = 1;
   chargement = true;
   erreur = '';
-  consultationId?: number;
+  demandeId?: number;
 
   ngOnInit(): void {
     const ids = (this.route.snapshot.queryParamMap.get('ids') ?? '').split(',').map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
@@ -41,7 +41,7 @@ export class EtiquettesComponent implements OnInit, OnDestroy {
     this.labo.etiquettes(ids).pipe(finalize(() => this.chargement = false)).subscribe({
       next: etiquettes => {
         this.etiquettes = etiquettes.map(e => ({...e, ...code128(e.code)}));
-        this.consultationId = etiquettes[0]?.consultationId;
+        this.demandeId = ids[0];
       },
       error: erreur => this.erreur = erreur.error?.detail || 'Impossible de préparer les étiquettes.',
     });

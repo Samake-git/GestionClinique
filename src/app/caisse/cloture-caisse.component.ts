@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { CaisseCentraleService, SessionCaisse } from '../service/caisse-centrale.service';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { SignatureComponent } from '../shared/signature.component';
 
@@ -37,6 +38,10 @@ const ETAPES: {cle: Etape; libelle: string}[] = [
         <p>La direction doit maintenant viser cette clôture. Les reçus de cette session ne peuvent plus être annulés que par elle.</p>
       </div>
     </div>
+  } @else if (bloquee()) {
+    <p class="alerte" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>
+      <span>@if (hl.paiementsEnAttente()) { {{ hl.paiementsEnAttente() }} paiement(s) reçu(s) pendant la coupure ne sont pas encore envoyés. }
+        La caisse se clôture une fois le réseau revenu et tout envoyé : sinon les totaux seraient faux.</span></p>
   } @else if (session(); as s) {
     <ol class="etapes" aria-label="Étapes de la clôture">
       @for (e of etapes; track e.cle; let i = $index) {
@@ -144,6 +149,8 @@ const ETAPES: {cle: Etape; libelle: string}[] = [
     @if (termine(); as s) {
       <button class="ui-button" type="button" (click)="imprimer(s.id)"><mat-icon aria-hidden="true">print</mat-icon> Imprimer le procès-verbal</button>
       <button class="ui-button primary" type="button" (click)="fermer()"><mat-icon aria-hidden="true">check</mat-icon> Terminé</button>
+    } @else if (bloquee()) {
+      <button class="ui-button" type="button" (click)="fermer()">Fermer</button>
     } @else {
       @if (rang() > 0) { <button class="ui-button" type="button" (click)="precedent()" [disabled]="envoi()"><mat-icon aria-hidden="true">arrow_back</mat-icon> Précédent</button> }
       <span class="espace"></span>
@@ -220,6 +227,9 @@ const ETAPES: {cle: Etape; libelle: string}[] = [
   `],
 })
 export class ClotureCaisseComponent {
+  readonly hl = inject(HorsLigneService);
+  /** Des paiements en espèces attendent encore sur ce poste : clôturer maintenant fausserait les totaux. */
+  readonly bloquee = computed(() => !this.hl.enLigne() || this.hl.paiementsEnAttente() > 0);
   private readonly caisse = inject(CaisseCentraleService);
   private readonly router = inject(Router);
   readonly session = input<SessionCaisse | null>(null);

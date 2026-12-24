@@ -2,7 +2,7 @@
   <header class="ui-heading">
     <div>
       <a class="retour" routerLink="/prescription"><mat-icon aria-hidden="true">arrow_back</mat-icon> Prescriptions</a>
-      <h1>Ordonnance nº {{ prescriptionId }}</h1>
+      <h1>Ordonnance{{ prescription ? ' nº ' + (prescription.numero ?? prescription.id) : '' }}</h1>
       <p>
         @if (prescription?.patient; as p) { {{ p.prenom }} {{ p.nom }} · }
         @if (prescription?.datePrescription) { {{ prescription?.datePrescription | date:'dd/MM/yyyy' }} · }
@@ -46,7 +46,7 @@
                     <button class="ui-button ui-icone" type="button" title="Modifier" (click)="ouvrir(l)"
                             [attr.aria-label]="'Modifier ' + l.nomMedicament"><mat-icon aria-hidden="true">edit</mat-icon></button>
                   }
-                  @if (auth.hasPermission('PRESCRIPTIONS.DELETE')) {
+                  @if (auth.hasPermission('PRESCRIPTIONS.UPDATE')) {
                     <button class="ui-button ui-icone danger" type="button" title="Retirer" (click)="supprimer(l)" [disabled]="!!suppression"
                             [attr.aria-label]="'Retirer ' + l.nomMedicament"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
                   }
@@ -61,7 +61,7 @@
 </main>
 
 <app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier le médicament' : 'Ajouter un médicament'"
-  [sousTitre]="'Ordonnance nº ' + prescriptionId" icone="medication" largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
+  [sousTitre]="prescription ? 'Ordonnance nº ' + (prescription.numero ?? prescription.id) : ''" icone="medication" largeur="40rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-medicament" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
     <datalist id="pd-medicaments">@for (m of medicaments; track m.nom) {
       <option [value]="m.nom">{{ m.source === 'STOCK' ? 'En stock : ' + m.stock : m.source === 'CATALOGUE' ? 'Pharmacie, en rupture' : m.forme || '' }}</option> }</datalist>

@@ -55,7 +55,7 @@ export function canAccess(auth: AuthService, access?: StaffAccess): boolean {
 export const requireStaffAccess: CanActivateFn = route => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.refreshPermissions().pipe(map(verified => {
+  return auth.verifierSansAttendre(() => void router.navigate([auth.isAuthenticated() ? '/acces-indisponible' : '/login'])).pipe(map(verified => {
     if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
     if (verified && auth.doitChangerMotDePasse()) return router.createUrlTree(['/mot-de-passe']);
     if (verified && canAccess(auth, route.data['access'])) return true;

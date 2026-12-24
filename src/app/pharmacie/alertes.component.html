@@ -31,12 +31,13 @@
   @if (r.nombrePerimes) {
     <section class="ui-panel bloc danger" aria-label="Lots périmés">
       <h2><mat-icon aria-hidden="true">dangerous</mat-icon> Lots périmés encore en stock</h2>
-      <p class="aide">Ces unités ne peuvent plus être délivrées : retirez-les physiquement du stock.</p>
+      <p class="aide">Ces unités ne peuvent plus être délivrées : retirez-les de l’étagère, puis touchez « Sortir du stock ».</p>
       <ul class="liste">
         @for (lot of perimes.items; track lot.id) {
           <li><span><strong>{{ lot.produit }}</strong><small>{{ lot.presentation }} · lot {{ lot.numeroLot }}</small></span>
             <span class="droite"><span class="ui-tag danger">Périmé depuis {{ -jours(lot) }} j</span>
-              <small>{{ lot.disponible }} unité(s) · {{ lot.peremption | date:'dd/MM/yyyy' }}</small></span></li>
+              <small>{{ lot.disponible }} unité(s) · {{ lot.peremption | date:'dd/MM/yyyy' }}</small>
+              @if (peutSortir) { <button class="ui-button danger" type="button" (click)="sortie = {lot}">Sortir du stock</button> }</span></li>
         }
       </ul>
       @if (perimes.page > 0 || perimes.suite) {
@@ -86,3 +87,5 @@
     </section>
   }
 }
+
+<app-sortie-stock [depart]="sortie" (fermee)="sortie = null" (enregistre)="sortie = null; charger()" />

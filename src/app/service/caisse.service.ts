@@ -5,19 +5,19 @@ import { map } from 'rxjs';
 import { PriseEnChargeVue } from './assurance.service';
 
 export type ModeReglement = 'ESPECES' | 'MOBILE_MONEY' | 'CARTE' | 'VIREMENT';
-export interface VisiteCaisse { ticketId: number; prenom: string; nom: string; dejaEncaisse: boolean; patientId?: number | null; }
-export interface LigneFacture { libelle: string; quantite: number; prixUnitaire: number; analyseId?: number | null; }
+export interface VisiteCaisse { ticketId: number; ticketNumero?: number; prenom: string; nom: string; dejaEncaisse: boolean; patientId?: number | null; }
+export interface LigneFacture { libelle: string; quantite: number; prixUnitaire: number; analyseId?: number | null; analyseNumero?: number; }
 export interface Reglement {
-  id: number;
+  id: number; numero?: number;
   montant: number;
   mode: ModeReglement;
   datePaiement: string;
-  caissierId: number;
+  caissierId: number; caissierAffiche?: string;
   annuleLe: string | null;
   annulePar: number | null;
   motifAnnulation: string | null; referenceExterne?: string | null; }
 export interface Facture {
-  id: number;
+  id: number; numero?: number;
   dateCreation: string;
   lignes: LigneFacture[];
   total: number;

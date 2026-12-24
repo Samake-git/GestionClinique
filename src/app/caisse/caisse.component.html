@@ -1,13 +1,13 @@
 <main class="caisse ui-page">
   <header class="ui-heading">
     <div>
-      <h1>{{ numero === null ? 'Facturation et caisse' : dossier?.facture ? 'Facture nº ' + dossier?.facture?.id : 'Facture de la visite' }}</h1>
+      <h1>{{ numero === null ? 'Facturation et caisse' : dossier?.facture ? 'Facture nº ' + (dossier?.facture?.numero ?? dossier?.facture?.id) : 'Facture de la visite' }}</h1>
       <p *ngIf="numero === null">Recherchez un patient ou un ticket pour ouvrir sa facture.</p>
-      <p *ngIf="dossier as d">{{ d.visite.prenom }} {{ d.visite.nom }} · Ticket nº {{ d.visite.ticketId }}</p>
+      <p *ngIf="dossier as d">{{ d.visite.prenom }} {{ d.visite.nom }} · Ticket nº {{ d.visite.ticketNumero ?? d.visite.ticketId }}</p>
     </div>
     <div *ngIf="numero !== null" class="table-actions">
       <a class="ui-button" routerLink="/caisse"><mat-icon aria-hidden="true">arrow_back</mat-icon> Visites en caisse</a>
-      <button *ngIf="dossier?.facture" class="ui-button" type="button" [disabled]="!structure" (click)="imprimerFacture()">
+      <button *ngIf="dossier?.facture" class="ui-button" type="button" (click)="imprimerFacture()">
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer la facture
       </button>
     </div>
@@ -51,10 +51,10 @@
               <span class="table-person">{{ visite.prenom }} {{ visite.nom }}</span>
               <span class="ui-tag legacy-tag" [class.neutral]="visite.dejaEncaisse" [class.warning]="!visite.dejaEncaisse">{{ visite.dejaEncaisse ? 'Réglé' : 'À encaisser' }}</span>
             </td>
-            <td class="number-cell">Nº {{ visite.ticketId }}</td>
+            <td class="number-cell">Nº {{ visite.ticketNumero ?? visite.ticketId }}</td>
             <td class="action-cell">
               <a class="ui-button" [routerLink]="['/caisse', visite.ticketId]"
-                 [attr.aria-label]="'Ouvrir le dossier de caisse de ' + visite.prenom + ' ' + visite.nom + ', ticket ' + visite.ticketId">
+                 [attr.aria-label]="'Ouvrir le dossier de caisse de ' + visite.prenom + ' ' + visite.nom + ', ticket ' + (visite.ticketNumero ?? visite.ticketId)">
                 Ouvrir <mat-icon aria-hidden="true">chevron_right</mat-icon>
               </a>
             </td>
@@ -99,7 +99,7 @@
           <div><dt>Déjà encaissé</dt><dd>{{ facture.encaisse | number:'1.0-0' }} <small>FCFA</small></dd></div>
           <div class="solde"><dt>{{ facture.partAssureur ? 'Reste patient' : 'Reste à payer' }}</dt><dd>{{ facture.reste | number:'1.0-0' }} <small>FCFA</small></dd></div>
         </dl>
-        <app-prise-en-charge class="tiers-payant" source="FACTURE" [documentId]="d.visite.ticketId" [patientId]="d.visite.patientId"
+        <app-prise-en-charge *ngIf="facture.reste > 0 || facture.priseEnCharge" class="tiers-payant" source="FACTURE" [documentId]="d.visite.ticketId" [patientId]="d.visite.patientId"
           [vue]="facture.priseEnCharge" (modifiee)="charger()" />
       </section>
 
@@ -179,7 +179,7 @@
               <tbody>
                 @for (reglement of facture.paiements; track reglement.id) {
                   <tr>
-                    <th scope="row" class="number-cell">Nº {{ reglement.id }}</th>
+                    <th scope="row" class="number-cell">Nº {{ reglement.numero ?? reglement.id }}</th>
                     <td class="number-cell">{{ reglement.datePaiement | date:'short' }}</td>
                     <td>{{ modes[reglement.mode] }}<small *ngIf="reglement.referenceExterne" class="table-secondary">Réf. {{ reglement.referenceExterne }}</small></td>
                     <td class="number-cell amount">{{ reglement.montant | number:'1.0-0' }} FCFA</td>
@@ -191,10 +191,10 @@
                     </td>
                     <td>
                       <div *ngIf="!reglement.annuleLe; else sansAction" class="table-actions">
-                        <button type="button" class="ui-button" [disabled]="!structure" (click)="imprimer(reglement)"
-                                [attr.aria-label]="'Imprimer le reçu nº ' + reglement.id">Imprimer</button>
+                        <button type="button" class="ui-button" (click)="imprimer(reglement)"
+                                [attr.aria-label]="'Imprimer le reçu nº ' + (reglement.numero ?? reglement.id)">Imprimer</button>
                         <button *ngIf="auth.hasPermission('CAISSE.UPDATE')" type="button" class="ui-button danger"
-                                [disabled]="envoi || chargement" [attr.aria-label]="'Annuler le règlement du reçu nº ' + reglement.id"
+                                [disabled]="envoi || chargement" [attr.aria-label]="'Annuler le règlement du reçu nº ' + (reglement.numero ?? reglement.id)"
                                 (click)="annuler(reglement)">Annuler</button>
                       </div>
                       <ng-template #sansAction>—</ng-template>

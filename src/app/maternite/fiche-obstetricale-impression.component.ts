@@ -3,14 +3,15 @@ import { Component, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of, catchError } from 'rxjs';
-import { DossierGrossesse, libellesIssues, libellesModes, libellesSexes, MaterniteService, sa } from '../service/maternite.service';
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
+import { DossierGrossesse, libellesIssues, libellesModes, libellesSexes, MaterniteService, sa, Referentiels } from '../service/maternite.service';
 import { Antecedents, DossierObstetricalService, duree, L, VueFiche } from './dossier-obstetrical.service';
 
 /** Dossier obstétrical complet au format de la fiche papier du service, prêt à imprimer (A4) ou à archiver en PDF. */
 @Component({
   selector: 'app-fiche-obstetricale-impression',
   standalone: true,
-  imports: [DatePipe, MatIconModule, RouterLink],
+  imports: [DatePipe, MatIconModule, RouterLink, EnteteDocumentComponent, PiedDocumentComponent],
   template: `
 <main class="page-impression">
   <div class="barre no-print">
@@ -22,6 +23,7 @@ import { Antecedents, DossierObstetricalService, duree, L, VueFiche } from './do
     @let f = v.fiche;
     @let g = dg();
     <article class="feuille">
+      <app-entete-document service="Service de maternité" />
       <header class="titre">
         <div><h1>Dossier obstétrical</h1><p>N° {{ f.numero ?? '—' }} · dossier patient {{ v.numeroDossierPatient ?? '—' }}</p></div>
         <div class="hospit"><span>Salle : <b>{{ f.salle ?? '……' }}</b></span><span>Lit : <b>{{ f.lit ?? '……' }}</b></span>
@@ -77,7 +79,7 @@ import { Antecedents, DossierObstetricalService, duree, L, VueFiche } from './do
           <tbody>@for (c of cpn(); track c.id) {
             <tr><td>{{ c.numero }}</td><td>{{ c.faiteLe | date:'dd/MM/y' }}</td><td>{{ sa(c.ageGestationnel) }}</td><td>{{ c.poids ?? '' }}</td>
               <td>{{ ta(c.tensionSystolique, c.tensionDiastolique) }}</td><td>{{ c.hauteurUterine ?? '' }}</td><td>{{ c.bruitsCoeur ?? '' }}</td>
-              <td>{{ c.presentation ?? '' }}</td><td>{{ c.oedemes ? 'Oui' : c.oedemes === false ? 'Non' : '' }}</td><td>{{ c.observations ?? '' }}</td></tr>
+              <td>{{ presentation(c.presentation) }}</td><td>{{ c.oedemes ? 'Oui' : c.oedemes === false ? 'Non' : '' }}</td><td>{{ c.observations ?? '' }}</td></tr>
           } @empty { <tr><td colspan="10">Aucune consultation prénatale enregistrée</td></tr> }</tbody></table>
       }
 
@@ -135,7 +137,8 @@ import { Antecedents, DossierObstetricalService, duree, L, VueFiche } from './do
         <p class="ligne">Opérateur : {{ f.operateur ?? '—' }} · Aide : {{ f.aide ?? '—' }} · Anesthésiste : {{ f.anesthesiste ?? '—' }}</p>
         <p class="compte-rendu">{{ f.compteRenduOperatoire ?? '' }}</p>
       }
-      <footer>Imprimé le {{ maintenant | date:'dd/MM/y à HH:mm' }}@if (f.modifiePar) { · dernière mise à jour par {{ f.modifiePar }} }</footer>
+      @if (f.modifiePar) { <p class="ligne">Dernière mise à jour par {{ f.modifiePar }}.</p> }
+      <app-pied-document [signataires]="[{role: 'La sage-femme'}, {role: 'Le médecin'}, {role: 'La structure', cachet: true}]" />
     </article>
   }
 </main>`,
@@ -174,16 +177,18 @@ export class FicheObstetricaleImpressionComponent {
   readonly a = signal<Antecedents | null>(null);
   readonly erreur = signal('');
   readonly L = L;
+  private readonly ref = signal<Referentiels | null>(null);
+  presentation(code: string | null): string { return this.ref()?.presentations.find(p => p.code === code)?.libelle ?? ''; }
   readonly duree = duree;
   readonly sa = sa;
   readonly sexes = libellesSexes as Record<string, string>;
   readonly issues = libellesIssues as Record<string, string>;
   readonly modes = libellesModes as Record<string, string>;
-  readonly maintenant = new Date();
 
   constructor() {
     const fiches = inject(DossierObstetricalService);
     const maternite = inject(MaterniteService);
+    maternite.referentiels().subscribe({next: r => this.ref.set(r)});
     forkJoin({v: fiches.fiche(this.id), g: maternite.dossier(this.id)}).subscribe({
       next: ({v, g}) => {
         this.v.set(v);

@@ -1,10 +1,14 @@
 import { Component, DestroyRef, ElementRef, inject, input, output, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
-import { catchError, debounceTime, distinctUntilChanged, map, Observable, of, Subject, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, from, map, Observable, of, Subject, switchMap, tap, throwError } from 'rxjs';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
+import { estProvisoire } from '../hors-ligne/regles-hors-ligne';
+import { RepertoirePatientsService } from '../hors-ligne/repertoire-patients.service';
 import { PatientService } from '../service/patient.service';
 import { FicheIdentiteComponent } from './fiche-identite.component';
 import { resumeIdentite } from './identite';
+import { messageErreur } from './message-erreur';
 
 export interface PatientChoisi {
   id: number; nom: string; prenom: string; phone?: string | null;
@@ -24,9 +28,9 @@ export interface PatientChoisi {
     @if (patient(); as p) {
       <div class="choisi">
         <span class="avatar" aria-hidden="true">{{ (p.prenom[0] || '') + (p.nom[0] || '') }}</span>
-        <span class="identite"><strong>{{ p.prenom }} {{ p.nom }}</strong>
+        <span class="identite"><strong data-malade>{{ p.prenom }} {{ p.nom }}</strong>
           <small>{{ resume(p) }}{{ p.phone ? ' · ' + p.phone : '' }}</small></span>
-        <app-fiche-identite [patientId]="p.id" [nom]="p.prenom + ' ' + p.nom" />
+        @if (!provisoire(p.id)) { <app-fiche-identite [patientId]="p.id" [nom]="p.prenom + ' ' + p.nom" /> }
         @if (!verrouille()) {
           <button type="button" class="ui-button" (click)="patientChange.emit(null)">Changer</button>
         }
@@ -56,6 +60,16 @@ export interface PatientChoisi {
         <button type="button" class="ui-button primary creer" (click)="creerFiche.emit(terme.trim())">
           <mat-icon aria-hidden="true">person_add</mat-icon> Créer sa fiche</button>
       }
+      @if (introuvable && nouveauHorsLigne() && !hl.enLigne()) {
+        <div class="nouveau">
+          <p>Première visite ? Recopiez son nom et son téléphone comme sur son ticket : au retour du réseau, sa fiche rejoindra celle de l’accueil.</p>
+          <label class="ui-field">Prénom et nom<input #nomComplet [value]="terme" maxlength="120" autocomplete="off" placeholder="Ex. Awa DIARRA"></label>
+          <label class="ui-field">Téléphone<input #tel type="tel" maxlength="30" autocomplete="off" placeholder="Ex. 70 00 00 00" (keydown.enter)="$event.preventDefault(); inscrire(nomComplet.value, tel.value)"></label>
+          @if (erreurNouveau) { <p class="ui-alerte" role="alert">{{ erreurNouveau }}</p> }
+          <button type="button" class="ui-button primary" (click)="inscrire(nomComplet.value, tel.value)">
+            <mat-icon aria-hidden="true">person_add</mat-icon> Continuer avec ce patient</button>
+        </div>
+      }
     }
   `,
   styles: [`
@@ -68,6 +82,9 @@ export interface PatientChoisi {
     .resultat { display: flex; align-items: center; gap: .4rem; }
     .resultat > button { flex: 1; }
     .creer { justify-self: start; }
+    .nouveau { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .7rem; padding: .85rem; border: 1px solid #c7e6dc; border-radius: 12px; background: var(--accent-soft); }
+    .nouveau p { grid-column: 1 / -1; margin: 0; font-size: .88rem; }
+    .nouveau button { justify-self: start; grid-column: 1 / -1; }
     .resultats button, .choisi { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .55rem .7rem;
       border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; font: inherit; color: var(--ink); }
     .resultats button { cursor: pointer; }
@@ -83,6 +100,9 @@ export interface PatientChoisi {
 })
 export class ChoixPatientComponent {
   private readonly patients = inject(PatientService);
+  private readonly repertoire = inject(RepertoirePatientsService);
+  readonly hl = inject(HorsLigneService);
+  readonly provisoire = estProvisoire;
   readonly patient = input<PatientChoisi | null>(null);
   readonly libelle = input('Patient');
   /** Patient imposé (ticket, modification) : on ne peut pas en changer. */
@@ -93,6 +113,9 @@ export class ChoixPatientComponent {
   /** Bouton « Créer sa fiche » quand la recherche ne trouve personne (le terme saisi est transmis). */
   readonly peutCreer = input(false);
   readonly creerFiche = output<string>();
+  /** Pendant une coupure, un patient inconnu de ce poste s'inscrit ici avec son nom et son téléphone. */
+  readonly nouveauHorsLigne = input(false);
+  erreurNouveau = '';
   /** Le curseur se place dans la recherche dès l'ouverture. */
   readonly focusAuto = input(false);
   @ViewChild('saisie') set champ(element: ElementRef<HTMLInputElement> | undefined) {
@@ -111,11 +134,12 @@ export class ChoixPatientComponent {
       map(t => t.trim()),
       debounceTime(300),
       distinctUntilChanged(),
-      tap(t => { this.message = t.length < 2 ? '' : 'Recherche…'; this.introuvable = false; }),
+      tap(t => { this.message = t.length < 2 ? '' : 'Recherche…'; this.introuvable = false; this.erreurNouveau = ''; }),
       switchMap(t => t.length < 2 ? of([]) : this.rechercher(t).pipe(
         tap(r => {
           this.introuvable = !r.length;
-          this.message = r.length ? '' : this.peutCreer() ? 'Aucun patient trouvé. Vérifiez l’orthographe, ou créez sa fiche s’il vient pour la première fois.'
+          this.message = r.length ? '' : !this.hl.enLigne() && !this.repertoire.recuLe() ? 'Hors connexion : la recherche de patients n’est pas disponible sur ce poste.'
+            : this.peutCreer() ? 'Aucun patient trouvé. Vérifiez l’orthographe, ou créez sa fiche s’il vient pour la première fois.'
             : 'Aucun patient trouvé. Vérifiez l’orthographe.';
         }),
         catchError(() => { this.message = 'La recherche a échoué. Réessayez.'; return of([]); }))),
@@ -137,8 +161,22 @@ export class ChoixPatientComponent {
     this.patientChange.emit(p);
   }
 
+  inscrire(nomComplet: string, tel: string): void {
+    const nom = nomComplet.trim().replace(/\s+/g, ' ');
+    this.erreurNouveau = nom.split(' ').length < 2 ? 'Indiquez le prénom et le nom.' : tel.replace(/\D/g, '').length < 6 ? 'Indiquez le numéro de téléphone.' : '';
+    if (this.erreurNouveau) return;
+    this.patients.inscrireRapide(nom, tel.trim()).subscribe({
+      next: p => this.choisir(p as PatientChoisi),
+      error: e => this.erreurNouveau = messageErreur(e, 'Le patient n’a pas été gardé. Réessayez.'),
+    });
+  }
+
   private rechercher(terme: string): Observable<PatientChoisi[]> {
     const source = this.source();
-    return source ? source(terme) : this.patients.getPatientsPage(terme, 0, 8).pipe(map(r => r.contenu));
+    if (source) return source(terme);
+    // Coupure : la recherche continue dans le répertoire gardé sur ce poste.
+    const local = () => from(this.repertoire.chercher(terme, 8)) as Observable<PatientChoisi[]>;
+    return !this.hl.enLigne() ? local() : this.patients.getPatientsPage(terme, 0, 8).pipe(map(r => r.contenu as PatientChoisi[]),
+      catchError(e => e.status === 0 ? local() : throwError(() => e)));
   }
 }

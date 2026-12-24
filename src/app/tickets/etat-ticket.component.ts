@@ -6,6 +6,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { Ticket } from '../interfaces/ticket.model';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
+import { estProvisoire } from '../hors-ligne/regles-hors-ligne';
 import { AuthService } from '../service/auth.service';
 import { TicketService } from '../service/ticket.service';
 
@@ -41,8 +43,13 @@ export function etatTicket(t: Ticket): 'attente' | 'pris' | 'consultation' | 'tr
         <div class="actions">
           @switch (e) {
             @case ('attente') {
-              <button class="ui-button primary" type="button" [disabled]="envoi()" (click)="prendre()">
-                <mat-icon aria-hidden="true">pan_tool</mat-icon>Prendre en charge</button>
+              @if (!sansReseau()) {
+                <button class="ui-button primary" type="button" [disabled]="envoi()" (click)="prendre()">
+                  <mat-icon aria-hidden="true">pan_tool</mat-icon>Prendre en charge</button>
+              } @else if (t.patientAccueil && !t.consulte) {
+                <button class="ui-button primary" type="button" (click)="consulter()" title="Sans connexion : prévenez vos collègues que vous prenez ce patient">
+                  <mat-icon aria-hidden="true">stethoscope</mat-icon>Démarrer la consultation</button>
+              }
             }
             @case ('pris') {
               @if (titulaire()) {
@@ -55,7 +62,7 @@ export function etatTicket(t: Ticket): 'attente' | 'pris' | 'consultation' | 'tr
               }
             }
             @case ('consultation') {
-              @if (titulaire()) {
+              @if (titulaire() && !sansReseau()) {
                 <button class="ui-button" type="button" [disabled]="envoi()" (click)="consulter()">
                   <mat-icon aria-hidden="true">edit_note</mat-icon>Ouvrir la consultation</button>
                 <button class="ui-button primary" type="button" [disabled]="envoi()" (click)="terminer()">
@@ -93,7 +100,11 @@ export class EtatTicketComponent {
   protected readonly envoi = signal(false);
 
   protected readonly libelles = {attente: 'En attente', pris: 'Pris en charge', consultation: 'En consultation', traite: 'Traité'};
-  protected readonly icones = {attente: 'schedule', pris: 'person_pin', consultation: 'stethoscope', traite: 'task_alt'};
+  protected readonly icones = {attente: 'schedule', pris: 'person_pin', consultation: 'medical_services', traite: 'task_alt'};
+
+  private readonly hl = inject(HorsLigneService);
+  /** Sans réseau, on ne peut pas réserver le patient auprès des collègues : le médecin passe droit à la consultation. */
+  protected sansReseau(): boolean { return !this.hl.enLigne() || estProvisoire(this.ticket().id); }
 
   protected etat() { return etatTicket(this.ticket()); }
   /** Le médecin du ticket, ou la direction (qui peut débloquer un ticket oublié). */
@@ -104,12 +115,12 @@ export class EtatTicketComponent {
   }
 
   rendre(): void {
-    if (!confirm(`Remettre le ticket nº ${this.ticket().id} dans la file d’attente ?`)) return;
+    if (!confirm(`Remettre le ticket nº ${this.ticket().numero ?? this.ticket().id} dans la file d’attente ?`)) return;
     this.executer(this.api.liberer(this.ticket().id), 'Ticket remis dans la file d’attente.');
   }
 
   terminer(): void {
-    if (!confirm(`Terminer le ticket nº ${this.ticket().id} ? Il passera à « Traité ».`)) return;
+    if (!confirm(`Terminer le ticket nº ${this.ticket().numero ?? this.ticket().id} ? Il passera à « Traité ».`)) return;
     this.executer(this.api.traiter(this.ticket().id), 'Ticket traité.');
   }
 

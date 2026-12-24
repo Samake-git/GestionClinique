@@ -12,8 +12,8 @@
     <article class="ui-panel feuille">
       <header class="entete">
         <div>
-          <strong>{{ structure?.nom }}</strong>
-          <small>Maternité · {{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
+          <strong>{{ papier.structure()?.nom }}</strong>
+          <small>Maternité@for (c of coordonnees(papier.structure()); track $index) { · {{ c }} }</small>
         </div>
         <h1>Partogramme <small>guide de gestion du travail (GGTA, OMS)</small></h1>
         <small class="edition">Généré le {{ imprimeLe | date:'d MMM y HH:mm':'':'fr' }}</small>

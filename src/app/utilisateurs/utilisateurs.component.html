@@ -29,14 +29,16 @@
           <tbody>
             @for (profil of pagination.rows; track profil.id) {
               <tr>
-                <td><span class="table-person">{{ profil.prenom }} {{ profil.nom }}</span><span class="table-secondary">{{ profil.email }}</span></td>
-                <td>{{ profil.roleType?.nom || 'Non défini' }}<span class="table-secondary">{{ profil.departement?.nom || '—' }}</span></td>
+                <td><span class="table-person">{{ profil.prenom }} {{ profil.nom }}</span><span class="table-secondary">{{ profil.email }}</span>
+                  @if (profil.compteDesactive) { <span class="ui-tag danger">Compte désactivé</span> }</td>
+                <td>{{ libelleRole(profil.roleType?.nom) }}<span class="table-secondary">{{ profil.departement?.nom || '—' }}</span></td>
                 <td><span class="ui-tag">{{ profil.roleType?.nom === 'ADMIN' ? 'Tous les services' :
                    profil.permissionsPersonnalisees ? 'Sur mesure' : 'Par rôle' }}</span></td>
                 <td>
                   <div class="table-actions">
                     <button class="ui-button" type="button" (click)="openDialog(profil)">Profil</button>
                     <a class="ui-button" routerLink="/droits-acces" [queryParams]="{compte: profil.id}">Droits</a>
+                    <button class="ui-button" type="button" (click)="changerAcces(profil)">{{ profil.compteDesactive ? 'Réactiver' : 'Désactiver' }}</button>
                     <button class="ui-button danger" type="button" title="Supprimer le compte" [attr.aria-label]="'Supprimer le compte de ' + profil.prenom + ' ' + profil.nom"
                             [disabled]="!!suppression" (click)="supprimer(profil)"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
                   </div>

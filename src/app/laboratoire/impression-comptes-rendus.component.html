@@ -45,7 +45,7 @@
                 <tr [class.choisi]="choix.has(l.consultationId)">
                   <td><input type="checkbox" [checked]="choix.has(l.consultationId)" (change)="basculer(l)"
                              [attr.aria-label]="'Imprimer le compte rendu de ' + l.patient"></td>
-                  <th scope="row">{{ l.patient }}<small>{{ l.numeroDossier || 'Sans nº de dossier' }} · demande nº {{ l.consultationId }}</small></th>
+                  <th scope="row">{{ l.patient }}<small>{{ l.numeroDossier || 'Sans nº de dossier' }} · demande nº {{ l.consultationNumero ?? l.consultationId }}</small></th>
                   <td>{{ l.examens.join(', ') }}</td>
                   <td><div class="etats">
                     @if (l.imprimeLe) { <span class="ui-tag neutral">Imprimé à {{ l.imprimeLe | date:'HH:mm' }}</span> }

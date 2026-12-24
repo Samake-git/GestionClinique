@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 import { PrescriptionService } from '../service/prescription.service';
 import { ModaleComponent } from '../shared/modale.component';
+import { messageErreur } from '../shared/message-erreur';
 
 /** Le médecin dépose son propre cachet, imprimé sous sa signature ; celui de la clinique reste à part. */
 @Component({
@@ -94,7 +95,7 @@ export class MonCachetComponent {
     this.occupe = true;
     this.prescriptions.retirerCachet().pipe(finalize(() => this.occupe = false)).subscribe({
       next: () => { this.liberer(); this.message = 'Cachet retiré : celui de la clinique sera utilisé.'; },
-      error: () => this.erreur = 'Impossible de retirer le cachet.',
+      error: e => this.erreur = messageErreur(e, 'Impossible de retirer le cachet.'),
     });
   }
 

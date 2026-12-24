@@ -1,20 +1,25 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
+import { messageErreur } from '../shared/message-erreur';
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, debounceTime, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../service/auth.service';
 import {
-  CaisseCentraleService, Du, FileCaisse, ICONES_SOURCE, Journal, MODES_REGLEMENT, RecuCaisse, TarifActe,
+  CaisseCentraleService, Du, FileCaisse, ICONES_SOURCE, Journal, MODES_REGLEMENT, OrdreFile, PatientDu, RecuCaisse, TarifActe,
 } from '../service/caisse-centrale.service';
+import { AutrePosteComponent } from '../hors-ligne/autre-poste.component';
 import { GuideComponent } from '../shared/guide.component';
 import { EncaissementComponent } from './encaissement.component';
 import { ClotureCaisseComponent } from './cloture-caisse.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { SessionCourante } from '../service/caisse-centrale.service';
+import { ChoixPayeurComponent } from './choix-payeur.component';
 
-type Onglet = 'file' | 'recus' | 'tarifs';
+type Onglet = 'file' | 'recus' | 'patients' | 'tarifs';
 
 /**
  * Caisse centrale : la file unique des patients qui doivent payer (tous services confondus), l'encaissement en une fois
@@ -23,7 +28,7 @@ type Onglet = 'file' | 'recus' | 'tarifs';
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, EncaissementComponent, ClotureCaisseComponent, ModaleComponent],
+  imports: [AutrePosteComponent, EnteteDocumentComponent, PiedDocumentComponent, CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, EncaissementComponent, ClotureCaisseComponent, ModaleComponent, ChoixPayeurComponent],
   template: `
 <main class="ui-page caisse-centrale">
   <header class="ui-heading">
@@ -38,14 +43,15 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     <app-guide cle="caisse-centrale" />
   </header>
 
-  <section class="indicateurs" aria-label="Situation de la caisse">
-    <div class="carte attente"><span>À encaisser</span><strong>{{ fcfa(file()?.totalDu ?? 0) }}</strong>
-      <small>{{ file()?.patients?.length ?? 0 }} patient(s) en attente</small></div>
-    <div class="carte jour"><span>Encaissé aujourd’hui</span><strong>{{ fcfa(file()?.aujourdhui?.total ?? 0) }}</strong>
-      <small>{{ file()?.aujourdhui?.recus ?? 0 }} reçu(s)</small></div>
+  <app-autre-poste />
+  <section class="indicateurs" aria-label="Situation de la caisse" [attr.aria-busy]="!file()">
+    <div class="carte attente"><span>À encaisser</span><strong>{{ situation(file()?.totalDu) }}</strong>
+      <small>{{ file() ? file()!.nombre + ' patient(s) en attente' : attente() }}</small></div>
+    <div class="carte jour"><span>Encaissé aujourd’hui</span><strong>{{ situation(file()?.aujourdhui?.total) }}</strong>
+      <small>{{ file() ? file()!.aujourdhui.recus + ' reçu(s)' : attente() }}</small></div>
     @for (m of modes; track m.cle) {
       <div class="carte mode"><span><mat-icon aria-hidden="true">{{ m.icone }}</mat-icon>{{ m.libelle }}</span>
-        <strong>{{ fcfa(file()?.aujourdhui?.parMode?.[m.cle] ?? 0) }}</strong></div>
+        <strong>{{ situation(file()?.aujourdhui?.parMode?.[m.cle]) }}</strong></div>
     }
   </section>
 
@@ -84,9 +90,11 @@ import { CalendrierComponent } from '../shared/calendrier.component';
 
   <nav class="ui-onglets" role="tablist" aria-label="Rubriques de la caisse">
     <button type="button" role="tab" [class.actif]="onglet() === 'file'" [attr.aria-selected]="onglet() === 'file'" (click)="changer('file')">
-      <mat-icon aria-hidden="true">groups</mat-icon> Patients à encaisser @if (file()?.patients?.length) { <em>{{ file()?.patients?.length }}</em> }</button>
+      <mat-icon aria-hidden="true">groups</mat-icon> Patients à encaisser @if (file()?.nombre) { <em>{{ file()?.nombre }}</em> }</button>
     <button type="button" role="tab" [class.actif]="onglet() === 'recus'" [attr.aria-selected]="onglet() === 'recus'" (click)="changer('recus')">
       <mat-icon aria-hidden="true">receipt</mat-icon> Reçus et journal du jour</button>
+    <button type="button" role="tab" [class.actif]="onglet() === 'patients'" [attr.aria-selected]="onglet() === 'patients'" (click)="changer('patients')">
+      <mat-icon aria-hidden="true">receipt_long</mat-icon> Reçus d’un patient</button>
     @if (auth.isUserAdmin()) {
       <button type="button" role="tab" [class.actif]="onglet() === 'tarifs'" [attr.aria-selected]="onglet() === 'tarifs'" (click)="changer('tarifs')">
         <mat-icon aria-hidden="true">sell</mat-icon> Tarifs des actes</button>
@@ -103,7 +111,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
           <h2 id="titre-file">Patients à encaisser</h2>
           <div class="outils">
             <label class="tri">Trier
-              <select [(ngModel)]="ordre" (ngModelChange)="trier()" aria-label="Ordre de la file">
+              <select [(ngModel)]="ordre" (ngModelChange)="chargerFile()" aria-label="Ordre de la file">
                 <option value="recent">Plus récents d’abord</option>
                 <option value="ancien">Plus anciens d’abord</option>
                 <option value="montant">Montant le plus élevé</option>
@@ -119,24 +127,24 @@ import { CalendrierComponent } from '../shared/calendrier.component';
           <kbd title="Raccourci clavier">/</kbd>
         </label>
         <div class="puces" role="group" aria-label="Filtrer par service">
-          <button type="button" class="puce" [class.actif]="!service()" (click)="service.set('')">Tous <em>{{ file()?.patients?.length ?? 0 }}</em></button>
+          <button type="button" class="puce" [class.actif]="!service()" (click)="choisirService('')">Tous <em>{{ file()?.nombre ?? 0 }}</em></button>
           @for (sv of servicesFile(); track sv.nom) {
-            <button type="button" class="puce" [class.actif]="service() === sv.nom" (click)="service.set(sv.nom)">{{ sv.nom }} <em>{{ sv.n }}</em></button>
+            <button type="button" class="puce" [class.actif]="service() === sv.nom" (click)="choisirService(sv.nom)">{{ sv.nom }} <em>{{ sv.n }}</em></button>
           }
         </div>
         @if (chargement() && !file()) { <p class="vide">Chargement de la file…</p> }
-        @if (file() && !patientsFiltres().length) {
+        @if (file() && !file()!.patients.length) {
           <div class="vide"><mat-icon aria-hidden="true">task_alt</mat-icon>
             <p>{{ recherche || service() ? 'Aucun patient ne correspond.' : 'Personne n’attend à la caisse : tout est réglé.' }}</p></div>
         }
         <ul class="patients">
-          @for (p of patientsFiltres(); track p.patient.id) {
+          @for (p of file()?.patients ?? []; track p.patient.id) {
             <li>
               <button type="button" class="patient" (click)="ouvrir(p.patient.id)" [attr.aria-label]="'Encaisser ' + p.patient.nom + ', ' + fcfa(p.total)">
                 <span class="avatar" aria-hidden="true">{{ initiales(p.patient.nom) }}</span>
                 <span class="identite">
                   <strong>{{ p.patient.nom }} @if (recent(p.depuis)) { <span class="nouveau">Nouveau</span> }</strong>
-                  <small>{{ p.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (p.patient.telephone) { · {{ p.patient.telephone }} }@if (p.patient.age) { · {{ p.patient.age }} }</small>
+                  <small>{{ p.patient.numeroDossier ?? 'Sans nº de dossier' }}@if (p.patient.telephone) { · {{ p.patient.telephone }} }@if (p.patient.age) { · {{ p.patient.age }} }@if (ticket(p); as n) { · Ticket nº {{ n }} }</small>
                   <span class="services">@for (d of p.dettes; track d.source + d.id) { <mat-icon [title]="d.service" aria-hidden="true">{{ icone(d) }}</mat-icon> }
                     <small>{{ p.services.join(' · ') }}</small></span>
                 </span>
@@ -146,13 +154,17 @@ import { CalendrierComponent } from '../shared/calendrier.component';
             </li>
           }
         </ul>
+        @if (file(); as f) { @if (f.trouves > f.patients.length) {
+          <p class="suite" role="status">{{ f.patients.length }} patients affichés sur {{ f.trouves }}. Pour en trouver un autre, tapez son nom, son téléphone ou son numéro.</p>
+        } }
       </section>
       <app-encaissement [patientId]="patientOuvert()" (fermee)="fermerEncaissement()" (encaisse)="apresEncaissement()" />
     }
 
     @case ('recus') {
       <section class="ui-panel journal" aria-labelledby="titre-journal">
-        <div class="entete-file">
+        <app-entete-document impression service="Caisse" titre="Journal de caisse" [numero]="'Journée du ' + (jour | date:'dd/MM/yyyy')" />
+        <div class="entete-file sans-papier">
           <h2 id="titre-journal">Journal de caisse</h2>
           <div class="actions">
             <app-calendrier [jour]="jour" (jourChange)="jour = $event; chargerJournal()" libelle="Journée du journal" [max]="aujourdhui()" />
@@ -182,14 +194,19 @@ import { CalendrierComponent } from '../shared/calendrier.component';
                   <td>{{ servicesDu(r) }}</td>
                   <td>{{ r.modeLibelle || libelleMode(r.mode) }}</td>
                   <td class="nombre">{{ fcfa(r.total) }}</td>
-                  <td class="actions-ligne"><a class="ui-button" [routerLink]="['/caisse/recus', r.id]">Voir</a></td>
+                  <td class="actions-ligne"><a class="ui-button" [routerLink]="['/caisse/recus', r.id]">Voir</a>
+                    <a class="ui-button ui-icone" [routerLink]="['/caisse/patients', r.patient.id, 'recus']" title="Tous ses reçus" [attr.aria-label]="'Tous les reçus de ' + r.patient.nom">
+                      <mat-icon aria-hidden="true">receipt_long</mat-icon></a></td>
                 </tr>
               }</tbody>
             </table></div>
           }
+          <app-pied-document impression [signataires]="[{role: 'Le caissier'}, {role: 'La direction', cachet: true}]" />
         }
       </section>
     }
+
+    @case ('patients') { <app-choix-payeur /> }
 
     @case ('tarifs') {
       <section class="ui-panel tarifs" aria-labelledby="titre-tarifs">
@@ -273,6 +290,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     .vide { display: grid; justify-items: center; gap: .3rem; padding: 1.5rem .5rem; color: var(--muted); text-align: center; }
     .vide mat-icon { font-size: 2rem; width: 2rem; height: 2rem; color: #9ccabf; }
     .vide.grand { padding: 3.5rem 1rem; }
+    .suite { margin: .8rem 0 0; color: var(--muted); text-align: center; }
     .vide.grand mat-icon { font-size: 3rem; width: 3rem; height: 3rem; }
     .vide h2, .vide p { margin: 0; }
     .patient-entete { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; padding-bottom: .8rem;
@@ -347,8 +365,12 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     .infos-session span { color: var(--muted); font-size: .88rem; }
     .espace-session { flex: 1; }
     @media print {
-      .session-caisse,
-      .ui-heading .table-actions, .ui-onglets, .indicateurs, app-guide, .entete-file .actions button, .actions-ligne { display: none !important; }
+      main > :not(.journal, .tarifs), .sans-papier, .journal th:last-child, .actions-ligne { display: none !important; }
+      .journal { border: 0; padding: 0; }
+      .carte.jour { background: none; border: 1.5px solid #0f3d36; color: #0f3d36; }
+      .carte.jour span, .carte.jour small { color: #4d625e; }
+      .journal th, .journal td { padding: .3rem .4rem; font-size: 8.8pt; }
+      .journal td:first-child, .nombre { white-space: nowrap !important; }
     }
   `],
 })
@@ -368,7 +390,6 @@ export class FileCaisseComponent implements OnInit {
   readonly envoi = signal(false);
   readonly erreur = signal('');
   readonly message = signal('');
-  private readonly terme = signal('');
 
   recherche = '';
   jour = this.aujourdhui();
@@ -376,31 +397,17 @@ export class FileCaisseComponent implements OnInit {
   /** Patient dont l'encaissement est ouvert dans la fenêtre. */
   readonly patientOuvert = signal<number | null>(null);
   readonly service = signal('');
-  readonly ordreActif = signal<'recent' | 'ancien' | 'montant'>('recent');
-  ordre: 'recent' | 'ancien' | 'montant' = 'recent';
+  ordre: OrdreFile = 'recent';
   private readonly champRecherche = viewChild<ElementRef<HTMLInputElement>>('champRecherche');
 
-  readonly servicesFile = computed(() => {
-    const n = new Map<string, number>();
-    for (const p of this.file()?.patients ?? []) for (const sv of new Set(p.services)) n.set(sv, (n.get(sv) ?? 0) + 1);
-    return [...n.entries()].map(([nom, nb]) => ({nom, n: nb})).sort((a, b) => b.n - a.n);
-  });
+  readonly servicesFile = computed(() => Object.entries(this.file()?.services ?? {}).map(([nom, n]) => ({nom, n})).sort((a, b) => b.n - a.n));
 
-  /** Recherche (nom, dossier, téléphone, nº de ticket), filtre de service, puis tri : le plus récent d'abord par défaut. */
-  readonly patientsFiltres = computed(() => {
-    const t = this.normaliser(this.terme()).replace(/^(n[°ºo]\s*|#)/, '');
-    const chiffres = t.replace(/\D/g, '');
-    const service = this.service();
-    let liste = this.file()?.patients ?? [];
-    if (service) liste = liste.filter(p => p.services.includes(service));
-    if (t) liste = liste.filter(p => this.normaliser(`${p.patient.nom} ${p.patient.numeroDossier ?? ''} ${p.patient.telephone ?? ''}`).includes(t)
-      || (chiffres.length >= 4 && (p.patient.telephone ?? '').replace(/\D/g, '').includes(chiffres))
-      || p.dettes.some(d => String(d.id) === t));
-    const temps = (d: string | null) => d ? new Date(d).getTime() : 0;
-    const ordre = this.ordreActif();
-    return [...liste].sort((a, b) => ordre === 'montant' ? b.total - a.total
-      : ordre === 'ancien' ? temps(a.depuis) - temps(b.depuis) : temps(b.depuis) - temps(a.depuis));
-  });
+  /** Chaque frappe attend un peu, puis seule la dernière demande compte : le serveur cherche dans toute la file, même longue. */
+  private readonly frappes = new Subject<void>();
+  private readonly demandes = new Subject<boolean>();
+  /** Demande à laquelle répond la liste affichée : « Entrée » ne doit jamais ouvrir le patient d'une recherche précédente. */
+  private affichee = '';
+  private ouvrirAuResultat = false;
 
   /** « / » place le curseur dans la recherche, où qu'on soit sur la page. */
   @HostListener('document:keydown', ['$event'])
@@ -411,14 +418,17 @@ export class FileCaisseComponent implements OnInit {
     this.champRecherche()?.nativeElement.focus();
   }
 
-  trier(): void { this.ordreActif.set(this.ordre); }
+  choisirService(nom: string): void { this.service.set(nom); this.chargerFile(); }
 
   ouvrir(patientId: number): void { this.patientOuvert.set(patientId); }
 
   ouvrirPremier(): void {
-    const premier = this.patientsFiltres()[0];
+    if (this.affichee !== this.demandee()) { this.ouvrirAuResultat = true; this.chargerFile(); return; }
+    const premier = this.file()?.patients[0];
     if (premier) this.ouvrir(premier.patient.id);
   }
+
+  private demandee(): string { return [this.recherche.trim(), this.ordre, this.service()].join('|'); }
 
   fermerEncaissement(): void {
     this.patientOuvert.set(null);
@@ -427,7 +437,7 @@ export class FileCaisseComponent implements OnInit {
   }
 
   /** Après un encaissement : la file se met à jour et la recherche se vide pour le patient suivant. */
-  apresEncaissement(): void { this.recherche = ''; this.terme.set(''); this.chargerFile(); this.chargerSession(); }
+  apresEncaissement(): void { this.recherche = ''; this.chargerFile(); this.chargerSession(); }
 
   // ------------------------------------------------------------ Session de caisse (ouverture, clôture)
   readonly courante = signal<SessionCourante | null>(null);
@@ -460,12 +470,25 @@ export class FileCaisseComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerSession(false);
+    this.demandes.pipe(switchMap(silencieux => {
+      if (!silencieux) this.chargement.set(true);
+      const demandee = this.demandee();
+      return this.caisse.file(this.recherche.trim(), this.ordre, this.service()).pipe(
+        tap(f => { this.file.set(f); this.affichee = demandee; if (this.ouvrirAuResultat) { this.ouvrirAuResultat = false; this.ouvrirPremier(); } }),
+        catchError(e => {
+          this.ouvrirAuResultat = false;
+          this.erreur.set(e.status === 403 ? 'Votre compte n’a pas accès à la caisse.' : 'Impossible de charger la file de la caisse.');
+          return EMPTY;
+        }),
+        finalize(() => this.chargement.set(false)));
+    }), takeUntilDestroyed(this.destroy)).subscribe();
+    this.frappes.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => this.chargerFile());
     // La file se met à jour seule toutes les 30 secondes (nouveaux patients venus de l'accueil ou des services).
     const minuterie = setInterval(() => { if (this.onglet() === 'file' && this.patientOuvert() == null && !this.chargement()) this.chargerFile(true); }, 30_000);
     this.destroy.onDestroy(() => clearInterval(minuterie));
     this.route.queryParamMap.subscribe(params => {
       const onglet = params.get('onglet');
-      this.onglet.set(onglet === 'recus' || onglet === 'tarifs' ? onglet : 'file');
+      this.onglet.set(onglet === 'recus' || onglet === 'patients' || onglet === 'tarifs' ? onglet : 'file');
       if (this.onglet() === 'recus') this.chargerJournal();
       if (this.onglet() === 'tarifs') this.chargerTarifs();
       const patient = Number(params.get('patient'));
@@ -478,15 +501,13 @@ export class FileCaisseComponent implements OnInit {
     void this.router.navigate([], {queryParams: {onglet: onglet === 'file' ? null : onglet}, queryParamsHandling: 'merge'});
   }
 
-  chargerFile(silencieux = false): void {
-    if (!silencieux) this.chargement.set(true);
-    this.caisse.file().pipe(finalize(() => this.chargement.set(false))).subscribe({
-      next: f => this.file.set(f),
-      error: e => this.erreur.set(e.status === 403 ? 'Votre compte n’a pas accès à la caisse.' : 'Impossible de charger la file de la caisse.'),
-    });
-  }
+  chargerFile(silencieux = false): void { this.demandes.next(silencieux); }
 
-  filtrer(): void { this.terme.set(this.recherche); }
+  /** Tant que la caisse n'est pas chargée, aucun chiffre : « 0 FCFA » ferait croire qu'il n'y a rien à encaisser. */
+  situation(montant: number | undefined): string { return this.file() ? this.fcfa(montant ?? 0) : '—'; }
+  attente(): string { return this.chargement() ? 'Chargement…' : 'Non disponible'; }
+
+  filtrer(): void { this.ouvrirAuResultat = false; this.frappes.next(); }
 
   chargerJournal(): void {
     this.caisse.journal(this.jour).subscribe({
@@ -507,11 +528,13 @@ export class FileCaisseComponent implements OnInit {
     this.envoi.set(true);
     this.caisse.fixerTarifs(tarifs).pipe(finalize(() => this.envoi.set(false))).subscribe({
       next: t => { this.tarifs.set(t); this.message.set('Tarifs enregistrés. Ils s’appliquent aux prochains actes.'); this.erreur.set(''); },
-      error: () => this.erreur.set('Les tarifs n’ont pas été enregistrés.'),
+      error: e => this.erreur.set(messageErreur(e, 'Les tarifs n’ont pas été enregistrés.')),
     });
   }
 
   icone(du: Du): string { return ICONES_SOURCE[du.source]; }
+  /** Numéro écrit sur le ticket que le patient tend au caissier. */
+  ticket(p: PatientDu): string { return p.dettes.filter(d => d.source === 'VISITE' && d.numero).map(d => d.numero).join(', '); }
   libelleMode(mode: string): string { return this.modes.find(m => m.cle === mode)?.libelle ?? mode; }
   servicesDu(r: RecuCaisse): string { return [...new Set(r.lignes.map(l => l.service))].join(', '); }
   entrees(objet: Record<string, number>): [string, number][] { return Object.entries(objet ?? {}).filter(([, v]) => v > 0); }
@@ -526,7 +549,6 @@ export class FileCaisseComponent implements OnInit {
     return `depuis le ${d.toLocaleDateString('fr-FR')}`;
   }
 
-  private normaliser(t: string): string { return t.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); }
   protected aujourdhui(): string {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

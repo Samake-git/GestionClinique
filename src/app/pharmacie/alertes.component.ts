@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, inject, OnInit, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AlertesPharmacie, Lot, Medicament, PharmacieService, TypeAlerte } from '../service/pharmacie.service';
+import { AuthService } from '../service/auth.service';
+import { DepartSortie, SortieStockComponent } from './sortie-stock.component';
 import { ServerPagesComponent } from '../shared/server-pages.component';
 
 interface Section<T> { items: T[]; page: number; suite: boolean; chargement: boolean; }
@@ -10,12 +12,14 @@ interface Section<T> { items: T[]; page: number; suite: boolean; chargement: boo
 @Component({
   selector: 'app-alertes-pharmacie',
   standalone: true,
-  imports: [CommonModule, MatIconModule, ServerPagesComponent],
+  imports: [CommonModule, MatIconModule, ServerPagesComponent, SortieStockComponent],
   templateUrl: './alertes.component.html',
   styleUrl: './alertes.component.css',
 })
 export class AlertesComponent implements OnInit {
   private readonly pharmacie = inject(PharmacieService);
+  readonly peutSortir = inject(AuthService).hasPermission('PHARMACIE.STOCK');
+  sortie: DepartSortie | null = null;
   /** Nombre total d'alertes, pour le badge de l'onglet. */
   @Output() total = new EventEmitter<number>();
   resume?: AlertesPharmacie;

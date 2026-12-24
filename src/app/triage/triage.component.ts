@@ -1,3 +1,6 @@
+import { messageErreur } from '../shared/message-erreur';
+import { estGardee } from '../hors-ligne/hors-ligne.interceptor';
+import { estProvisoire } from '../hors-ligne/regles-hors-ligne';
 import { CommonModule } from '@angular/common';
 import { Component, inject, Input, OnInit } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -54,13 +57,14 @@ export class TriageComponent implements OnInit {
   }
 
   get peutEcrire(): boolean {
-    return !this.lectureSeule && !!this.fiche && !this.fiche.cloture
+    // Un triage gardé sur ce poste se corrige une fois parti.
+    return !this.lectureSeule && !!this.fiche && !this.fiche.cloture && !estGardee(this.derniere)
       && this.auth.hasPermission(this.derniere ? 'TRIAGE.UPDATE' : 'TRIAGE.CREATE');
   }
 
   ngOnInit(): void {
     this.numero = this.ticketId ?? Number(this.route.snapshot.paramMap.get('ticketId'));
-    if (Number.isSafeInteger(this.numero) && this.numero > 0) this.charger();
+    if (Number.isSafeInteger(this.numero) && (this.numero > 0 || estProvisoire(this.numero))) this.charger();
     else this.erreur = 'Ticket introuvable.';
   }
 
@@ -72,7 +76,7 @@ export class TriageComponent implements OnInit {
         this.fiche = fiche;
         this.edition = false;
       },
-      error: () => this.erreur = 'Impossible de charger le triage de ce ticket.',
+      error: e => this.erreur = messageErreur(e, 'Impossible de charger le triage de ce ticket.'),
     });
   }
 
@@ -118,16 +122,21 @@ export class TriageComponent implements OnInit {
       return;
     }
     this.sauvegarde = true;
-    this.triages.enregistrer(this.numero, {...valeurs, priorite}, this.derniere?.revision)
+    this.triages.enregistrer(this.numero, {...valeurs, priorite}, this.derniere?.revision, `${this.fiche.prenom} ${this.fiche.nom}`.trim())
       .pipe(finalize(() => this.sauvegarde = false)).subscribe({
         next: revision => {
-          this.fiche?.revisions.unshift(revision);
           this.edition = false;
+          if (estGardee(revision)) {
+            this.confirmation = 'Triage gardé sur ce poste : il partira seul au retour du réseau, avec l’heure de la saisie.';
+            this.charger();
+            return;
+          }
+          this.fiche?.revisions.unshift(revision);
           this.confirmation = 'Triage enregistré.';
         },
-        error: error => this.erreur = error.status === 409
+        error: error => this.erreur = messageErreur(error, error.status === 409
           ? 'Le ticket ou la fiche a changé. Rechargez la fiche avant de poursuivre.'
-          : 'Impossible d’enregistrer le triage. Vérifiez les mesures et réessayez.',
+          : 'Impossible d’enregistrer le triage. Vérifiez les mesures et réessayez.'),
       });
   }
 }

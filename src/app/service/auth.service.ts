@@ -1,27 +1,38 @@
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
-import { catchError, concatMap, map, Observable, of, tap } from 'rxjs';
+import { catchError, concatMap, map, Observable, of, race, shareReplay, tap, timer } from 'rxjs';
 import { Permission } from '../interfaces/permission.model';
 import { ReqRep } from '../interfaces/ReqRep';
 import { RoleType } from '../interfaces/user';
-import { jetonWeb, memoriserJetonWeb } from './session-web';
+import { BrouillonsService } from '../hors-ligne/brouillons.service';
+import { oublierPourCoupure } from '../hors-ligne/deverrouillage';
+import { RepertoirePatientsService } from '../hors-ligne/repertoire-patients.service';
+import { utilisateurDuJeton } from '../hors-ligne/hors-ligne.service';
+import { jetonWeb, marquerHorsConnexion, memoriserJetonWeb, memoriserProfilWeb, profilWeb } from './session-web';
 
-interface AccessProfile {
+export interface AccessProfile {
   plateforme?: boolean;
   permissions: Permission[];
   roleType: RoleType | null;
   changementMotDePasse?: boolean;
+  /** Nom et titres de la personne connectée : signent ce qui s'imprime pendant une coupure. */
+  identite?: Identite | null;
 }
+export interface Identite { nom: string | null; prenom: string | null; specialite?: string | null; numeroOrdre?: string | null; telephone?: string | null; }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly repertoire = inject(RepertoirePatientsService);
+  private readonly brouillons = inject(BrouillonsService);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   // Après une actualisation (F5), l'onglet reprend son jeton ; les droits sont revérifiés par les gardes des routes.
   private readonly token = signal<string | null>(isPlatformBrowser(inject(PLATFORM_ID)) ? jetonWeb() : null);
-  private readonly profile = signal<AccessProfile | null>(null);
+  private readonly profile = signal<AccessProfile | null>(isPlatformBrowser(inject(PLATFORM_ID)) && jetonWeb() ? profilWeb<AccessProfile>() : null);
   readonly isAuthenticated = computed(() => Boolean(this.token()));
+  /** Dernière fois que le serveur a confirmé ces droits (0 : jamais depuis l'ouverture de la page). */
+  private verifieLe = 0;
 
   constructor() {
     if (this.inBrowser) {
@@ -32,12 +43,32 @@ export class AuthService {
   startSession(response: ReqRep): void {
     if (!this.inBrowser) return;
     this.remplacerJeton(response.token);
-    this.profile.set({permissions: response.permissions ?? [], roleType: response.roleType ?? null,
-      changementMotDePasse: response.changementMotDePasse === true, plateforme: response.plateforme === true});
+    this.definirProfil({permissions: response.permissions ?? [], roleType: response.roleType ?? null,
+      changementMotDePasse: response.changementMotDePasse === true, plateforme: response.plateforme === true,
+      identite: response.nom ? {nom: response.nom, prenom: response.prenom, telephone: response.phone} : null});
+    this.verifieLe = Date.now();
+    marquerHorsConnexion(false);
+  }
+
+  /** Coupure : session rouverte sur ce poste à partir de sa copie chiffrée (voir hors-ligne/deverrouillage.ts). */
+  reprendreHorsConnexion(jeton: string, profil: AccessProfile): void {
+    if (!this.inBrowser) return;
+    this.remplacerJeton(jeton);
+    this.definirProfil(profil);
+    marquerHorsConnexion(true);
+  }
+
+  /** Profil courant, pour la copie gardée en cas de coupure. */
+  profilCourant(): AccessProfile | null { return this.profile(); }
+
+  private definirProfil(p: AccessProfile | null): void {
+    this.profile.set(p);
+    if (this.inBrowser) memoriserProfilWeb(p);
   }
 
   logout(): void {
     const jeton = this.token();
+    this.brouillons.oublier();
     this.viderSession();
     if (jeton) this.revoquer(jeton);
   }
@@ -53,8 +84,10 @@ export class AuthService {
     if (this.inBrowser) try { sessionStorage.removeItem('keneyaso.assistant.brouillon'); } catch { /* Stockage désactivé. */ }
     // Les données gardées pour les coupures sont effacées : le poste peut être partagé.
     if (this.inBrowser) try { navigator.serviceWorker?.controller?.postMessage({type: 'oublier'}); } catch { /* Pas de service worker. */ }
+    if (this.inBrowser) void this.repertoire.effacer();
     this.remplacerJeton(null);
-    this.profile.set(null);
+    this.definirProfil(null);
+    marquerHorsConnexion(false);
   }
 
   private remplacerJeton(valeur: string | null): void {
@@ -75,7 +108,9 @@ export class AuthService {
           this.logout();
           return false;
         }
-        this.profile.set(profile);
+        this.definirProfil(profile);
+        this.verifieLe = Date.now();
+        if (this.inBrowser) marquerHorsConnexion(false);
         return true;
       }),
       catchError((error: HttpErrorResponse) => {
@@ -84,13 +119,30 @@ export class AuthService {
           return of(true);
         }
         if (this.token() === token) {
-          this.profile.set(null);
+          this.definirProfil(null);
           if (error.status === 401 || error.status === 403) this.viderSession();
         }
         return of(false);
       }),
     );
   }
+
+  /**
+   * Pour ouvrir un écran. Sur un réseau lent, chaque question au serveur coûte une seconde ou plus : des droits confirmés il y a
+   * moins de cinq minutes suffisent, et la vérification se refait derrière, au plus une fois par minute. Sinon on attend la
+   * réponse, 2,5 s au plus. Le serveur contrôle de toute façon chaque demande ; {@code refus} est appelé si la vérification échoue.
+   */
+  verifierSansAttendre(refus: () => void): Observable<boolean> {
+    const connu = this.profile(), age = Date.now() - this.verifieLe;
+    if (!connu || connu.changementMotDePasse) return this.refreshPermissions();
+    if (age < 60_000) return of(true);
+    let ouvert = age < 5 * 60_000;
+    const verification = this.refreshPermissions().pipe(tap(ok => { if (ouvert && !ok) refus(); }), shareReplay(1));
+    verification.subscribe();
+    return ouvert ? of(true) : race(verification, timer(2500).pipe(map(() => ouvert = true)));
+  }
+
+  identite(): Identite | null { return this.profile()?.identite ?? null; }
 
   hasPermission(permission: Permission): boolean {
     return this.profile()?.permissions?.includes(permission) === true;
@@ -112,6 +164,7 @@ export class AuthService {
     const jeton = this.token();
     return this.http.put<{message: string; token: string}>('/api/auth/mot-de-passe', {ancienMotDePasse, nouveauMotDePasse},
       {headers: {Authorization: `Bearer ${jeton}`}}).pipe(tap(reponse => {
+        oublierPourCoupure(utilisateurDuJeton());
         if (this.token() === jeton) this.remplacerJeton(reponse.token);
         else if (reponse.token) this.revoquer(reponse.token);
       }));

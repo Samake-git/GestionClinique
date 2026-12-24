@@ -70,4 +70,4 @@
 .config .unite-tete p { margin: .2rem 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
 .case { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
-
+.occupant .depassee { color: #8f540c; font-weight: 700; }

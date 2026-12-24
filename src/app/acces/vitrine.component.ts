@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatIconModule],
   template: `
     <aside class="vitrine">
-    <span class="marque"><img src="assets/logo.svg" alt="">Keneyaso</span>
+    <span class="marque"><img src="assets/logo-leger.webp" alt="">Keneyaso</span>
     <div class="accroche">
       <h2>{{ titre() }}</h2>
       <p>{{ texte() }}</p>

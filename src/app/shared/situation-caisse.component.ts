@@ -18,12 +18,12 @@ import { CaisseCentraleService, ICONES_SOURCE, Situation, SourceDu } from '../se
 @if (situation(); as s) {
   @let dettes = concernees(s);
   @let reste = total(dettes);
-  <aside class="situation" [class.regle]="reste === 0" role="status">
-    <mat-icon aria-hidden="true">{{ reste === 0 ? 'verified' : 'point_of_sale' }}</mat-icon>
+  <aside class="situation" [class.regle]="reste === 0 && s.totalDu === 0" role="status">
+    <mat-icon aria-hidden="true">{{ reste === 0 && s.totalDu === 0 ? 'verified' : 'point_of_sale' }}</mat-icon>
     <div class="texte">
       @if (reste === 0) {
-        <strong>{{ source() ? 'Réglé à la caisse' : 'Rien à régler à la caisse' }}</strong>
-        <small>{{ source() ? 'Le patient a payé ce qui est dû pour ce service.' : 'Ce patient ne doit rien pour le moment.' }}</small>
+        <strong>{{ source() ? 'Rien à régler pour ce service' : 'Rien à régler à la caisse' }}</strong>
+        <small>{{ s.totalDu > 0 ? 'Il reste ' + fcfa(s.totalDu) + ' à payer à la caisse pour d’autres services.' : 'Ce patient ne doit rien pour le moment.' }}</small>
       } @else {
         <strong>À régler à la caisse : {{ fcfa(reste) }}</strong>
         <small>@for (d of dettes; track d.source + d.id) { <span class="ligne"><mat-icon aria-hidden="true">{{ icone(d.source) }}</mat-icon>{{ d.libelle }} · {{ fcfa(d.reste) }}</span> }</small>

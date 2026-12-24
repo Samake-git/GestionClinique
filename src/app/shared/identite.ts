@@ -1,3 +1,4 @@
+import { estProvisoire } from '../hors-ligne/regles-hors-ligne';
 /**
  * Affichage commun de l'identité d'un patient : le même sexe, le même âge et le même numéro de dossier partout,
  * pour qu'on reconnaisse sans hésiter la bonne personne d'une page à l'autre.
@@ -36,7 +37,7 @@ export function libelleAge(p: {dateNaissance?: string | null; dateNaissanceEstim
 
 /** « KY-2026-00062 » ; l'identifiant interne seulement pour une très vieille fiche sans numéro. */
 export function numeroDossier(p: {id: number; numeroDossier?: string | null}): string {
-  return p.numeroDossier || `Fiche nº ${p.id}`;
+  return p.numeroDossier || (estProvisoire(p.id) ? 'Dossier à venir' : `Fiche nº ${p.id}`);
 }
 
 /** Ligne courte sous un nom : « KY-2026-00062 · Femme · 34 ans ». */

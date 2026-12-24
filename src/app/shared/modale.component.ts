@@ -1,5 +1,5 @@
 import { A11yModule } from '@angular/cdk/a11y';
-import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, input, output } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, effect, ElementRef, HostListener, inject, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 /**
@@ -67,6 +67,8 @@ import { MatIconModule } from '@angular/material/icon';
 export class ModaleComponent {
   private static ouvertes = 0;
   private static compteur = 0;
+  /** Fenêtres ouvertes, la dernière au-dessus. */
+  private static readonly pile: ModaleComponent[] = [];
   readonly id = `modale-titre-${++ModaleComponent.compteur}`;
   readonly ouverte = input(false);
   readonly titre = input.required<string>();
@@ -114,9 +116,17 @@ export class ModaleComponent {
     if (evenement.target === evenement.currentTarget) this.demanderFermeture();
   }
 
+  /** Après un envoi refusé, le bouton grisé a perdu le focus : Échap doit quand même fermer la fenêtre du dessus. */
+  @HostListener('document:keydown.escape')
+  echapSansFocus(): void {
+    if (this.ouverte() && document.activeElement === document.body && ModaleComponent.pile.at(-1) === this
+      && !document.querySelector('.cdk-overlay-container .cdk-overlay-pane')) this.demanderFermeture();
+  }
+
   private verrouiller(oui: boolean): void {
     if (oui === this.verrouille) return;
     this.verrouille = oui;
+    if (oui) ModaleComponent.pile.push(this); else ModaleComponent.pile.splice(ModaleComponent.pile.indexOf(this), 1);
     ModaleComponent.ouvertes += oui ? 1 : -1;
     document.body.style.overflow = ModaleComponent.ouvertes > 0 ? 'hidden' : '';
     document.body.classList.toggle('modale-ouverte', ModaleComponent.ouvertes > 0);

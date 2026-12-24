@@ -330,12 +330,12 @@ export class AssistantComponent {
   reference(r: ReponseAssistant): string | null {
     if (r.etat !== 'TERMINE') return null;
     const v = r.resultat ?? {};
-    if (r.intention === 'CREATE_CONSULTATION' && v['ticketId']) return `Ticket nº ${v['ticketId']}`;
+    if (r.intention === 'CREATE_CONSULTATION' && v['ticketId']) return `Ticket nº ${v['ticketNumero'] ?? v['ticketId']}`;
     if (r.intention === 'CREATE_PATIENT' && v['dossier']) return `Dossier ${v['dossier']}`;
     if ((r.intention === 'CREATE_DEPENSE' || r.intention === 'DECIDE_DEPENSE') && v['depense']) return `Dépense ${v['depense']}`;
     if (r.intention === 'CREATE_STAFF' && v['identifiant']) return `Compte ${v['identifiant']}`;
-    if (r.intention === 'CREATE_MOTIF' && v['motifId']) return `Motif nº ${v['motifId']}`;
-    if (r.intention === 'REPORT_FEEDBACK' && typeof v['retour'] === 'number') return `Retour nº ${v['retour']}`;
+    if (r.intention === 'CREATE_MOTIF' && v['motifId']) return 'Motif enregistré';
+    if (r.intention === 'REPORT_FEEDBACK' && typeof v['retour'] === 'number') return 'Retour transmis';
     return null;
   }
 

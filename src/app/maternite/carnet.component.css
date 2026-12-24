@@ -115,5 +115,17 @@ tr.ligne-rouge td { background: #fff4f2; }
   .papier.a5 table { font-size: 6.5pt; }
   h2, .carte-tete, .groupe, .carte-pied, .couverture, .fiche-cpn { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   tr, .grille div, .fiche-cpn, .carte { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .conseils-cpn { break-before: avoid; }
+  .papier div:has(> .conseils-cpn) { break-inside: avoid; }
+  .nouveau-nes th { overflow-wrap: normal !important; word-break: normal !important; font-size: 5.5pt !important; }
   section.saut { break-before: page; }
+  .a5 app-entete-document { zoom: .74; }
+  .a5 :is(small, dt, .grille dt, dd small, td small) { font-size: 6pt; }
+  .papier.a5 th { font-size: 5.8pt; letter-spacing: 0; }
+  .papier.a5 h3 { font-size: 8.5pt; }
+  .papier.a5 { gap: 2.5mm; }
+  .papier.a5 table.nouveau-nes { font-size: 6pt; }
+  .nouveau-nes :is(th, td):nth-child(n+2):nth-child(-n+6) { white-space: nowrap !important; }
+  .papier.a5 dl.grille { gap: 1.2mm 3mm; }
 }

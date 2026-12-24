@@ -50,10 +50,13 @@
         @if (!plateforme) {
           <a class="oubli" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
         }
+        @if (infoCoupure && !errorMessage) {
+          <p class="message" role="status"><mat-icon aria-hidden="true">cloud_done</mat-icon>{{ infoCoupure }}</p>
+        }
         @if (errorMessage) {
           <p class="message erreur" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ errorMessage }}</p>
         }
-        <button type="submit" class="bouton-principal" [disabled]="loginForm.invalid || isSubmitting">
+        <button type="submit" class="bouton-principal" [disabled]="isSubmitting">
           {{ isSubmitting ? 'Connexion…' : 'Se connecter' }}
           @if (!isSubmitting) { <mat-icon aria-hidden="true">arrow_forward</mat-icon> }
         </button>

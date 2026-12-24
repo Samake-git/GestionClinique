@@ -10,12 +10,14 @@ export type CategorieChambre = 'COMMUNE' | 'INDIVIDUELLE' | 'VIP' | 'SOINS_INTEN
 export type ModeSortie = 'DOMICILE' | 'TRANSFERT_EXTERNE' | 'CONTRE_AVIS_MEDICAL' | 'DECES';
 
 export interface Occupant {
-  sejourId: number;
+  sejourId: number; sejourNumero?: number;
   patientId: number;
   patient: string;
   numeroDossier: string | null;
   entreeLe: string;
   sortiePrevue: string | null;
+  sortieDepassee?: boolean;
+  medecinReferent?: string | null;
 }
 export interface LitPlan { id: number; numero: string; etat: EtatLit; occupant: Occupant | null; }
 export interface ChambrePlan { id: number; numero: string; categorie: CategorieChambre; tarifNuitee: number; actif: boolean; lits: LitPlan[]; }
@@ -37,6 +39,8 @@ export interface ResumeSejour {
   sortieLe: string | null;
   modeSortie: ModeSortie | null;
   jours: number;
+  sortieDepassee?: boolean;
+  medecinReferent?: string | null;
 }
 export interface PlacementSejour {
   id: number; unite: string; chambre: string; lit: string; debut: string; fin: string | null;
@@ -47,7 +51,7 @@ export interface ActeSejour {
   auteur: number | null; annuleLe: string | null; motifAnnulation: string | null;
 }
 export interface RecuSejour {
-  id: number; montant: number; mode: ModeReglement; datePaiement: string; caissierId: number | null;
+  id: number; montant: number; mode: ModeReglement; datePaiement: string; caissierId: number | null; caissierAffiche?: string;
   referenceExterne: string | null; annuleLe: string | null; annulePar: number | null; motifAnnulation: string | null;
 }
 export interface FacturationSejour {
@@ -55,7 +59,7 @@ export interface FacturationSejour {
   partAssureur: number; priseEnCharge: PriseEnChargeVue | null;
 }
 export interface DossierSejour {
-  id: number;
+  id: number; numero?: number;
   patientId: number;
   patient: string;
   numeroDossier: string | null;
@@ -65,8 +69,10 @@ export interface DossierSejour {
   lit: string;
   motif: string;
   medecinReferent: string | null;
+  medecinId?: number | null;
   entreeLe: string;
   sortiePrevue: string | null;
+  sortieDepassee?: boolean;
   sortieLe: string | null;
   modeSortie: ModeSortie | null;
   resumeSortie: string | null;
@@ -75,7 +81,8 @@ export interface DossierSejour {
   actes: ActeSejour[];
   facturation: FacturationSejour;
 }
-export interface Admission { patientId: number; litId: number; motif: string; medecinReferent: string | null; sortiePrevue: string | null; }
+export interface Admission { patientId: number; litId: number; motif: string; medecinReferent: string | null; medecinId?: number | null; sortiePrevue: string | null; }
+export interface CorrectionSejour { motif: string; medecinId: number | null; medecinReferent: string | null; sortiePrevue: string | null; }
 export interface FicheChambre {
   uniteId?: number; numero: string; categorie: CategorieChambre; tarifNuitee: number | null; nombreLits?: number | null; actif?: boolean;
 }
@@ -130,6 +137,13 @@ export class HospitalisationService {
   sejour(id: number) { return this.http.get<DossierSejour>(`${this.base}/sejours/${id}`, this.options()); }
 
   admettre(admission: Admission) { return this.http.post<DossierSejour>(`${this.base}/sejours`, admission, this.options()); }
+
+  corriger(id: number, correction: CorrectionSejour) {
+    return this.http.put<DossierSejour>(`${this.base}/sejours/${id}`, correction, this.options());
+  }
+
+  /** Compte rendu imprimable, une fois la sortie enregistrée. */
+  compteRendu(id: number) { return this.http.get(`${this.base}/sejours/${id}/compte-rendu`, {...this.options(), responseType: 'blob'}); }
 
   transferer(id: number, litId: number, motif: string) {
     return this.http.post<DossierSejour>(`${this.base}/sejours/${id}/transfert`, {litId, motif}, this.options());

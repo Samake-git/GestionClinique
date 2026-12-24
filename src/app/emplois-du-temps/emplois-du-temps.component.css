@@ -1,2 +1,0 @@
-.jour::first-letter { text-transform: uppercase; }
-.horaire { display: inline-block; padding: .3rem .65rem; border-radius: 9px; background: var(--accent-soft); color: #0d4c44; font-weight: 700; font-variant-numeric: tabular-nums; }

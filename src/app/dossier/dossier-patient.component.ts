@@ -2,14 +2,15 @@ import { libelleSexe } from '../shared/identite';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ConfirmationService } from '../shared/confirmation.service';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, finalize, Observable, of, Subject, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, finalize, Observable, of, Subject, switchMap } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import {
   AccesDossier, AllergieDossier, AntecedentDossier, CategorieAllergie, CategorieAntecedent, CodeCim10, DiagnosticDossier,
-  DossierPatient, DossierService, LIBELLES_ALLERGIE, LIBELLES_ANTECEDENT, LIBELLES_SEVERITE, SeveriteAllergie,
+  DossierPatient, DossierService, LIBELLES_ALLERGIE, MembreDossier, LIBELLES_ANTECEDENT, LIBELLES_SEVERITE, SeveriteAllergie,
 } from '../service/dossier.service';
 import { RevisionTriage } from '../service/triage.service';
 import { ModaleComponent } from '../shared/modale.component';
@@ -33,7 +34,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   selector: 'app-dossier-patient',
   standalone: true,
-  imports: [CalendrierComponent, DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent, CourbeConstanteComponent],
+  imports: [CalendrierComponent, DatePipe, NgTemplateOutlet, FormsModule, ReactiveFormsModule, RouterLink, MatIconModule, ModaleComponent, CourbeConstanteComponent],
   templateUrl: './dossier-patient.component.html',
   styleUrls: ['./dossier-patient.component.css', './dossier-protection.component.css'],
 })
@@ -74,7 +75,9 @@ export class DossierPatientComponent implements OnInit {
   ouvertureEnCours = false;
   readonly acces = signal<AccesDossier | null>(null);
   gestionAcces = false;
-  readonly medecinChoisi = this.fb.nonNullable.control(0);
+  private readonly confirmations = inject(ConfirmationService);
+  filtreMedecin = '';
+  associationEnCours = false;
   confirmation = '';
   private patientId = 0;
 
@@ -222,12 +225,33 @@ export class DossierPatientComponent implements OnInit {
     this.dossiers.acces(this.patientId).subscribe({next: a => this.acces.set(a), error: () => this.acces.set(null)});
   }
 
-  associerMedecin(): void {
-    const id = Number(this.medecinChoisi.value);
-    if (!id) return;
-    this.dossiers.associer(this.patientId, id).subscribe({
-      next: a => { this.acces.set(a); this.medecinChoisi.setValue(0); this.confirmation = 'Médecin associé : il peut maintenant ouvrir ce dossier avec son mot de passe.'; },
+  initialesDe(nom: string): string { return nom.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase(); }
+
+  /** Spécialité et service : ce qui permet de savoir quel médecin choisir. */
+  descriptionMedecin(m: MembreDossier): string {
+    return [m.specialite || 'Spécialité non renseignée', m.service].filter(Boolean).join(' · ');
+  }
+
+  medecinsFiltres(a: AccesDossier): MembreDossier[] {
+    const t = this.filtreMedecin.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!t) return a.medecinsDisponibles;
+    return a.medecinsDisponibles.filter(m => [m.nom, m.specialite, m.service].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(t));
+  }
+
+  associerMedecin(m: MembreDossier): void {
+    this.associationEnCours = true;
+    this.dossiers.associer(this.patientId, m.id).pipe(finalize(() => this.associationEnCours = false)).subscribe({
+      next: a => { this.acces.set(a); this.filtreMedecin = ''; this.confirmation = `Dr ${m.nom} est associé : il peut maintenant ouvrir ce dossier avec son mot de passe.`; },
       error: e => this.erreur = e.error?.detail ?? 'Association impossible.',
+    });
+  }
+
+  confierDossier(m: MembreDossier): void {
+    this.confirmations.confirmer({titre: `Confier le dossier au Dr ${m.nom} ?`, bouton: 'Confier le dossier', icone: 'swap_horiz',
+      texte: 'Il deviendra le médecin du dossier et pourra gérer les médecins associés. Vous garderez l’accès comme médecin associé.'})
+      .pipe(filter(Boolean), switchMap(() => this.dossiers.confier(this.patientId, m.id))).subscribe({
+      next: () => { this.gestionAcces = false; this.chargerAcces(); this.confirmation = `Dossier confié au Dr ${m.nom}.`; },
+      error: e => this.erreur = e.error?.detail ?? 'Transfert impossible.',
     });
   }
 

@@ -5,7 +5,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Bilan, DossierProgramme, libellesBilans, libellesHorizons, libellesTechniques, ReeducationService, ReferencesReeducation, Technique,
 } from '../service/reeducation.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
+import { PapierService } from '../shared/papier.service';
 import { EvolutionKineComponent } from './evolution-kine.component';
 
 /**
@@ -14,13 +15,13 @@ import { EvolutionKineComponent } from './evolution-kine.component';
  */
 @Component({
   standalone: true,
-  imports: [CommonModule, MatIconModule, RouterLink, EvolutionKineComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, CommonModule, MatIconModule, RouterLink, EvolutionKineComponent],
   templateUrl: './compte-rendu-kine.component.html',
   styleUrl: './compte-rendu-kine.component.css',
 })
 export class CompteRenduKineComponent implements OnInit, OnDestroy {
   private readonly service = inject(ReeducationService);
-  private readonly structures = inject(StructureService);
+  readonly papier = inject(PapierService);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private stylePage?: HTMLStyleElement;
@@ -29,8 +30,6 @@ export class CompteRenduKineComponent implements OnInit, OnDestroy {
 
   dossier?: DossierProgramme;
   references?: ReferencesReeducation;
-  structure?: StructureOfficielle;
-  logoUrl?: string;
   erreur = '';
 
   get initial(): Bilan | undefined { return this.dossier?.bilans.find(b => b.type === 'INITIAL') ?? this.dossier?.bilans[0]; }
@@ -64,13 +63,9 @@ export class CompteRenduKineComponent implements OnInit, OnDestroy {
       next: d => this.dossier = d,
       error: e => this.erreur = e.status === 404 ? 'Ce programme n’existe pas.' : 'Impossible de charger le compte rendu.',
     });
-    this.structures.lire().subscribe({next: s => {
-      this.structure = s;
-      if (s.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
-    }});
   }
 
-  ngOnDestroy(): void { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); this.stylePage?.remove(); }
+  ngOnDestroy(): void { this.stylePage?.remove(); }
 
   horizon(h: string | null): string { return h ? libellesHorizons[h as keyof typeof libellesHorizons] : ''; }
 

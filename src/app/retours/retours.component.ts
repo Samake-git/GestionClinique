@@ -84,7 +84,7 @@ import {
                 <div class="haut">
                   <span class="icone"><mat-icon aria-hidden="true">{{ iconeType(r.type) }}</mat-icon></span>
                   <div class="titre"><strong>{{ r.titre }}</strong>
-                    <small>nº {{ r.id }} · {{ libelleType(r.type) }} · {{ r.module }} · {{ r.creeLe | date:'dd/MM/yyyy à HH:mm' }}
+                    <small>{{ libelleType(r.type) }} · {{ r.module }} · {{ r.creeLe | date:'dd/MM/yyyy à HH:mm' }}
                       @if (auth.isUserAdmin()) { · {{ r.auteurNom }} }</small></div>
                   <span class="statut" [class]="'statut ' + statuts[r.statut].classe">{{ statuts[r.statut].libelle }}</span>
                 </div>
@@ -199,7 +199,7 @@ export class RetoursComponent implements OnInit {
     }).pipe(finalize(() => this.envoi.set(false))).subscribe({
       next: r => {
         this.retours.update(liste => [r, ...liste]);
-        this.envoye.set(`Merci ! Votre message nº ${r.id} est transmis à l’équipe Keneyaso. La réponse s’affichera ici.`);
+        this.envoye.set(`Merci ! Votre message est transmis à l’équipe Keneyaso. La réponse s’affichera ici.`);
         this.titre = '';
         this.description = '';
         this.urgence = 'NORMALE';

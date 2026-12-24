@@ -66,6 +66,7 @@
       <button type="button" [class.actif]="onglet === 'historique'" (click)="changerOnglet('historique')"><mat-icon aria-hidden="true">history</mat-icon> Antécédents</button>
     </nav>
 
+    @if (dossier; as d) { <app-saisies-gardees [racines]="['/api/maternite/grossesses/' + d.id + '/', '/api/maternite/patients/' + d.patientId + '/']" /> }
     @if (confirmation) { <p class="ui-info" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
     @if (erreur && !modale) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
 
@@ -168,6 +169,29 @@
             }
           </div>
         </div>
+        @if (demandesLabo.length) {
+          <h3>Demandes au laboratoire</h3>
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Demandé le</th><th>Examen</th><th>Où en est-on ?</th><th>Résultat</th><th></th></tr></thead>
+              <tbody>
+                @for (a of demandesLabo; track a.id) {
+                  <tr>
+                    <td class="sans-coupure">{{ a.demandeLe | date:'d MMM y':'':'fr' }}</td>
+                    <td>{{ a.examen }}</td>
+                    <td>{{ etatLabo(a) }}</td>
+                    <td class="texte">{{ a.etape === 'VALIDEE' && a.regle ? (resumeLabo(a) || '—') : '—' }}</td>
+                    <td class="no-print sans-coupure">
+                      @if (a.etape === 'VALIDEE' && a.regle && auth.hasPermission('LABORATOIRE.READ')) {
+                        <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', a.consultationId]"><mat-icon aria-hidden="true">print</mat-icon> Compte rendu</a>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
         @if (sansVisite && auth.hasPermission('ACCUEIL.READ')) {
           <p class="aide no-print"><a class="ui-button" routerLink="/tickets"><mat-icon aria-hidden="true">assignment</mat-icon> Prendre un ticket à l’accueil</a>
             puis revenez ici : le bilan sera rattaché à sa visite, payé à la caisse et prélevé au laboratoire.</p>
@@ -1125,3 +1149,9 @@
     <button class="ui-button primary danger" type="submit" form="form-interruption" [disabled]="occupe || !interruption.motif.trim()">Clore le suivi</button>
   </ng-container>
 </app-modale>
+
+@if (laboPour !== null) {
+  <app-prescription-labo [ouvert]="true" [consultationId]="laboPour" [types]="catalogueLabo" bilanPropose="PRENATAL"
+    renseignementsProposes="Grossesse en cours : bilan prénatal." [patientNom]="dossier?.patiente ?? ''"
+    (fermee)="laboPour = null" (prescrit)="bilanDemande($event)" />
+}

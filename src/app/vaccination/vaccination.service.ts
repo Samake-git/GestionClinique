@@ -35,7 +35,7 @@ export interface LigneSuivi {
   enfant: Enfant; doses: string[]; codes: string[]; retardJours: number; prevueLe: string | null; faites: number; completementVaccine: boolean;
   derniereRelance: RelanceVue | null;
 }
-export interface Suivi { enfants: number; enRetard: number; aFaire: number; semaine: number; perdus: number; sortis: number; complets: number; lignes: LigneSuivi[]; }
+export interface Suivi { enfants: number; enRetard: number; aFaire: number; semaine: number; perdus: number; sortis: number; complets: number; lignes: LigneSuivi[]; /** Enfants qui répondent au filtre : les 500 premiers sont dans la liste. */ trouves?: number; }
 export interface LigneAntigene { code: string; libelle: string; moins12Mois: number; de12a23Mois: number; plus24Mois: number; total: number; }
 export interface TableauMois {
   mois: string; doses: LigneAntigene[]; totalDoses: number; enfantsVaccines: number; completementVaccines: number; abandonPenta1Penta3: number | null;
@@ -71,4 +71,10 @@ export class VaccinationService {
   tableau(mois: string) { return this.http.get<TableauMois>(`${this.base}/tableau`, {...this.options(), params: {mois}}); }
 
   private options() { return {headers: {Authorization: `Bearer ${jetonWeb()}`}}; }
+}
+
+/** Le sexe est noté « M/F » ou « Homme/Femme » selon l'écran qui a créé la fiche. */
+export function sexeEnfant(sexe: string | null): string {
+  const s = (sexe ?? '').trim().toUpperCase();
+  return s.startsWith('F') ? 'Fille' : s.startsWith('M') || s.startsWith('H') || s.startsWith('G') ? 'Garçon' : '';
 }

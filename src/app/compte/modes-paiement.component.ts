@@ -7,6 +7,7 @@ import { ICONE_FAMILLE, ModePaiement } from '../service/caisse-centrale.service'
 import { ModeReglement } from '../service/caisse.service';
 import { jetonWeb } from '../service/session-web';
 import { ModaleComponent } from '../shared/modale.component';
+import { messageErreur } from '../shared/message-erreur';
 
 interface Famille { cle: ModeReglement; libelle: string; aide: string; suggestions: string[]; champNumero: string; exemple: string; }
 
@@ -328,7 +329,7 @@ export class ModesPaiementComponent {
     this.http.put<ModePaiement[]>(`${this.base}/ordre`, l.map(m => m.id), this.options())
       .pipe(finalize(() => this.occupe.set(false))).subscribe({
         next: r => this.liste.set(r),
-        error: () => { this.erreur.set('Le nouvel ordre n’a pas été enregistré.'); this.charger(); },
+        error: e => { this.erreur.set(messageErreur(e, 'Le nouvel ordre n’a pas été enregistré.')); this.charger(); },
       });
   }
 }

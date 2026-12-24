@@ -74,7 +74,7 @@ import { DossierFemme, DossierObstetricalService, L } from './dossier-obstetrica
               <td>{{ g.consultations }}</td>
               <td>{{ g.modeAccouchement ? modes[g.modeAccouchement] : '—' }}@if (g.statut === 'ACCOUCHEE') { · {{ g.enfantsVivants }} vivant(s) }</td>
               <td>@for (r of g.risques; track r) { <span class="puce">{{ risques[r] }}</span> } @empty { — }</td>
-              <td><a [routerLink]="['/maternite/grossesses', g.id]">Ouvrir</a></td></tr>
+              <td><a class="ui-button" [routerLink]="['/maternite/grossesses', g.id]">Ouvrir</a></td></tr>
           }</tbody></table></div>
       } @else { <p class="vide">Aucune grossesse suivie ici pour l’instant.</p> }
     </section>

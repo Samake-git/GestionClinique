@@ -3,7 +3,10 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
+import { memoriserPourCoupure } from '../hors-ligne/deverrouillage';
+import { utilisateurDuJeton } from '../hors-ligne/hors-ligne.service';
 import { AuthService } from '../service/auth.service';
+import { jetonWeb } from '../service/session-web';
 
 /**
  * Première connexion d'un compte créé avec un mot de passe provisoire (par l'assistant ou l'administration) :
@@ -73,11 +76,19 @@ export class ChangerMotDePasseComponent {
       finalize(() => this.envoi = false),
     ).subscribe({
       next: verifie => {
-        if (verifie) void this.router.navigate([this.auth.accueil()]);
-        else this.erreur = 'Mot de passe changé. Reconnectez-vous si la session ne reprend pas.';
+        if (verifie) {
+          this.garderPourCoupure(nouveau);
+          void this.router.navigate([this.auth.accueil()]);
+        } else this.erreur = 'Mot de passe changé. Reconnectez-vous si la session ne reprend pas.';
       },
       error: e => this.erreur = (typeof e.error === 'object' && e.error?.detail) ? String(e.error.detail) : 'Changement impossible. Réessayez.',
     });
+  }
+
+  /** Dès le premier jour, la personne peut rouvrir sa session sur ce poste pendant une coupure, avec son nouveau mot de passe. */
+  private garderPourCoupure(motDePasse: string): void {
+    const profil = this.auth.profilCourant(), compte = utilisateurDuJeton(), jeton = jetonWeb();
+    if (profil && !profil.plateforme && compte && jeton) void memoriserPourCoupure(compte, compte, motDePasse, {jeton, profil});
   }
 
   deconnecter(): void {

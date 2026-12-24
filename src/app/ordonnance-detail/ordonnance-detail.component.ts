@@ -5,36 +5,22 @@ import { finalize } from 'rxjs';
 import { Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
 import { ouvrirPdf } from '../prescription/posologie';
 import { PrescriptionService } from '../service/prescription.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { EnteteDocumentComponent } from '../shared/document-imprime.component';
 
 /** Aperçu de l’ordonnance telle qu’elle sera imprimée ; l’impression et le téléchargement passent par le PDF officiel. */
 @Component({
   selector: 'app-ordonnance-detail',
   standalone: true,
-  imports: [DatePipe, MatIconModule],
+  imports: [DatePipe, MatIconModule, EnteteDocumentComponent],
   templateUrl: './ordonnance-detail.component.html',
   styleUrls: ['./ordonnance-detail.component.css'],
 })
-export class OrdonnanceDetailComponent implements OnInit, OnDestroy {
-  private readonly structures = inject(StructureService);
+export class OrdonnanceDetailComponent {
   private readonly prescriptions = inject(PrescriptionService);
   @Input() prescription!: Prescription;
   @Input() prescriptionDetails!: PrescriptionDetail[];
-  structure?: StructureOfficielle;
-  logoUrl?: string;
   preparation = false;
   erreur = '';
-
-  ngOnInit(): void {
-    this.structures.lire().subscribe({next: structure => {
-      this.structure = structure;
-      if (structure.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
-    }});
-  }
-
-  ngOnDestroy(): void {
-    if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
-  }
 
   /** « 1 comprimé, 3 fois par jour, pendant 5 jours ». */
   posologie(ligne: PrescriptionDetail): string {
@@ -49,7 +35,7 @@ export class OrdonnanceDetailComponent implements OnInit, OnDestroy {
     this.erreur = '';
     this.prescriptions.pdf(this.prescription.id).pipe(finalize(() => this.preparation = false)).subscribe({
       next: fichier => {
-        const nom = `ordonnance-${this.prescription.id}.pdf`;
+        const nom = 'ordonnance.pdf';
         if (!telecharger) { ouvrirPdf(fichier, nom); return; }
         const url = URL.createObjectURL(fichier);
         const lien = document.createElement('a');

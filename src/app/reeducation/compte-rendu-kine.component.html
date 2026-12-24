@@ -10,15 +10,8 @@
 } @else {
   @let d = dossier;
   <article class="feuille">
-    <header class="entete">
-      @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure" class="logo"> }
-      <div class="structure">
-        <strong>{{ structure?.nom }}</strong>
-        <span>Service de kinésithérapie et de rééducation</span>
-        <small>{{ structure?.adresse }}@if (structure?.telephone) { · {{ structure?.telephone }} }</small>
-      </div>
-      <div class="date">Le {{ imprimeLe | date:'d MMMM y':'':'fr' }}</div>
-    </header>
+    <app-entete-document service="Service de kinésithérapie et de rééducation" />
+    <p class="date">Le {{ imprimeLe | date:'d MMMM y':'':'fr' }}</p>
 
     <h1>{{ clos ? 'Compte rendu de fin de rééducation' : 'Compte rendu de rééducation (en cours)' }}</h1>
     <p class="destinataire">À l’attention de {{ d.prescripteur ? 'Dr ' + d.prescripteur : 'Monsieur ou Madame le médecin prescripteur' }}@if (d.datePrescription) {, suite à votre prescription du {{ d.datePrescription | date:'d MMMM y':'':'fr' }}}.</p>
@@ -79,8 +72,8 @@
 
     <footer class="signature">
       <div><span>Le kinésithérapeute</span><strong>{{ d.therapeuteNom ?? '' }}</strong></div>
-      <div class="cachet">Signature et cachet</div>
+      <div class="cachet">Signature et cachet @if (papier.cachet(); as c) { <img [src]="c" alt="Cachet de la structure"> }</div>
     </footer>
-    @if (structure?.piedDePage) { <p class="pied">{{ structure?.piedDePage }}</p> }
+    <app-pied-document />
   </article>
 }

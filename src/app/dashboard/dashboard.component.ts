@@ -16,7 +16,7 @@ import { AnalyseService } from '../service/analyse.service';
 import { AuthService } from '../service/auth.service';
 import { EtapeAnalyse } from '../service/laboratoire.service';
 import { TicketService } from '../service/ticket.service';
-import { TablePagesComponent } from '../shared/table-pages.component';
+import { DemandePage, TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
 import { TableauLaboComponent } from '../laboratoire/tableau-labo.component';
 
@@ -111,6 +111,9 @@ export class DashboardComponent implements OnInit {
   ticketsGraphique?: ChartData<'line'>;
   etatsGraphique?: ChartData<'doughnut'>;
   tickets?: Ticket[];
+  /** Les derniers tickets arrivent page par page : une clinique ancienne en a des dizaines de milliers. */
+  totalTickets = 0;
+  pageTickets: DemandePage = {page: 0, taille: 10};
   readonly erreurs = new Set<string>();
 
   ngOnInit(): void {
@@ -169,6 +172,24 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  /** Bouton du bandeau : la page où ce rôle travaille le plus (le médecin n'est pas envoyé à l'accueil). */
+  get pagePrincipale(): {libelle: string; lien: string} | null {
+    const pages: [boolean, string, string][] = [
+      [this.auth.isUserAdmin(), 'Ouvrir l’accueil', '/tickets'],
+      [this.auth.hasPermission('CONSULTATIONS.CREATE'), 'Mes consultations', '/consultation'],
+      [this.auth.hasPermission('ACCUEIL.CREATE'), 'Ouvrir l’accueil', '/tickets'],
+      [this.auth.hasPermission('CAISSE.CREATE'), 'Ouvrir la caisse', '/caisse'],
+      [this.auth.hasPermission('MATERNITE.CREATE'), 'Ouvrir la maternité', '/maternite'],
+      [this.auth.hasPermission('SOINS.CREATE'), 'Soins du jour', '/soins'],
+      [this.auth.hasPermission('PHARMACIE.CREATE'), 'Ordonnances à servir', '/pharmacie'],
+      [this.auth.hasPermission('LABORATOIRE.UPDATE'), 'Ouvrir le laboratoire', '/laboratoire'],
+      [this.auth.hasPermission('REEDUCATION.CREATE'), 'Séances de rééducation', '/reeducation'],
+      [this.auth.hasPermission('ACCUEIL.READ'), 'Ouvrir l’accueil', '/tickets'],
+    ];
+    const page = pages.find(p => p[0]);
+    return page ? {libelle: page[1], lien: page[2]} : null;
+  }
+
   get raccourcisVisibles(): Raccourci[] {
     const vus = new Set<string>();
     return this.raccourcis.filter(r => this.auth.hasPermission(r.permission) && !vus.has(r.lien) && vus.add(r.lien)).slice(0, 6);
@@ -204,11 +225,13 @@ export class DashboardComponent implements OnInit {
     return {headers: {Authorization: `Bearer ${jetonWeb()}`}};
   }
 
-  private chargerTickets(): void {
-    this.ticketsApi.getAllTickets().subscribe({
-      next: tickets => {
+  chargerTickets(demande = this.pageTickets): void {
+    this.pageTickets = demande;
+    this.ticketsApi.getTicketsPage('', demande.page, demande.taille).subscribe({
+      next: ({contenu, total}) => {
         this.erreurs.delete('tickets');
-        this.tickets = tickets.slice().sort((a, b) => b.id - a.id);
+        this.tickets = contenu;
+        this.totalTickets = total;
       },
       error: () => this.erreurs.add('tickets'),
     });

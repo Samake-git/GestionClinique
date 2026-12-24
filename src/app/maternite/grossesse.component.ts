@@ -1,10 +1,16 @@
+import { estGardee, GARDEE } from '../hors-ligne/hors-ligne.interceptor';
+import { SaisiesGardeesComponent } from '../hors-ligne/saisies-gardees.component';
 import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { forkJoin, Observable } from 'rxjs';
+import { TypeAnalyse } from '../interfaces/type-analyse.model';
+import { PrescriptionLaboComponent } from '../laboratoire/prescription-labo.component';
+import { DemandeAnalyse, Prescription } from '../service/laboratoire.service';
+import { TypeAnalyseService } from '../service/type-analyse.service';
 import { AuthService } from '../service/auth.service';
 import {
   Choix, Cpn, Cpon, DossierGrossesse, Enfant, Examen, FicheAccouchement, FicheCpn, FicheCpon, FicheEnfant, FicheExamen, FicheGrossesse,
@@ -34,7 +40,7 @@ import { DossierObstetricalComponent } from './dossier-obstetrical.component';
 import { EtapeGuidee, EtapesComponent } from '../shared/etapes.component';
 @Component({
   standalone: true,
-  imports: [DossierObstetricalComponent, EtapesComponent, CalendrierComponent, SituationCaisseComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
+  imports: [PrescriptionLaboComponent, SaisiesGardeesComponent, DossierObstetricalComponent, EtapesComponent, CalendrierComponent, SituationCaisseComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireGrossesseComponent, ChoixGroupesComponent,
     CourbesGrossesseComponent, SalleNaissanceComponent],
   templateUrl: './grossesse.component.html',
   styleUrl: './grossesse.component.css',
@@ -44,13 +50,47 @@ export class GrossesseComponent implements OnInit {
   versionCaisse = 0;
   readonly auth = inject(AuthService);
   private readonly service = inject(MaterniteService);
+  private readonly typesAnalyse = inject(TypeAnalyseService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   /** Le bilan ne peut pas partir au laboratoire sans visite ouverte : on propose l’accueil. */
   sansVisite = false;
   envoiLabo = false;
 
   get peutPrescrireLabo(): boolean { return this.auth.hasPermission('LABORATOIRE.CREATE'); }
+
+  /** Consultation du jour à laquelle le bilan se rattache : la fenêtre de demande est ouverte quand elle est connue. */
+  laboPour: number | null = null;
+  catalogueLabo: TypeAnalyse[] = [];
+
+  demandesLabo: DemandeAnalyse[] = [];
+
+  chargerDemandesLabo(): void {
+    if (!this.dossier || !this.peutPrescrireLabo) return;
+    this.service.demandesLaboratoire(this.dossier.id).subscribe({next: d => this.demandesLabo = d, error: () => this.demandesLabo = []});
+  }
+
+  etatLabo(a: DemandeAnalyse): string {
+    if (a.etape === 'ANNULEE') return 'Annulée';
+    if (!a.regle) return a.etape === 'VALIDEE' ? 'Résultat prêt, à payer à la caisse' : 'À payer à la caisse';
+    return {DEMANDEE: 'Payée, à prélever', PRELEVEE: 'Prélevée, analyse en cours', A_VALIDER: 'Résultat en cours de validation', VALIDEE: 'Résultat prêt'}[a.etape] ?? '';
+  }
+
+  resumeLabo(a: DemandeAnalyse): string {
+    return a.mesures?.length ? a.mesures.map(m => `${m.reference.parametre} : ${m.valeur}${m.reference.unite ? ' ' + m.reference.unite : ''}`).join(' · ') : (a.resultat ?? '');
+  }
+
+  bilanDemande(prescription: Prescription): void {
+    this.laboPour = null;
+    if (estGardee(prescription)) {
+      this.confirmation = 'Demande d’analyses gardée sur ce poste : elle partira seule au retour du réseau.';
+      return;
+    }
+    const n = prescription.creees.length;
+    this.confirmation = (n ? `${n} examen(s) demandé(s) au laboratoire. La patiente passe à la caisse pour les régler.` : 'Aucun nouvel examen demandé.')
+      + (prescription.ignorees.length ? ` Déjà en cours : ${prescription.ignorees.join(', ')}.` : '');
+    this.versionCaisse++;
+    this.chargerDemandesLabo();
+  }
 
   /** Prescrit le bilan prénatal au laboratoire sans quitter le suivi : la demande s’ouvre avec le bilan coché. */
   prescrireLabo(): void {
@@ -58,8 +98,13 @@ export class GrossesseComponent implements OnInit {
     this.envoiLabo = true;
     this.sansVisite = false;
     this.erreur = '';
-    this.service.consultationLaboratoire(this.dossier.id).subscribe({
-      next: lien => void this.router.navigate(['/laboratoire/consultation', lien.consultationId], {queryParams: {prescrire: 'PRENATAL'}}),
+    this.confirmation = '';
+    forkJoin({lien: this.service.consultationLaboratoire(this.dossier.id), types: this.typesAnalyse.getAllTypeAnalyses()}).subscribe({
+      next: ({lien, types}) => {
+        this.envoiLabo = false;
+        this.catalogueLabo = types;
+        this.laboPour = lien.consultationId;
+      },
       error: erreur => {
         this.envoiLabo = false;
         this.erreur = erreur.error?.detail || 'Impossible d’ouvrir la prescription au laboratoire.';
@@ -125,7 +170,7 @@ export class GrossesseComponent implements OnInit {
     });
   }
 
-  changerOnglet(o: Onglet): void { this.onglet = o; this.confirmation = ''; this.erreur = ''; }
+  changerOnglet(o: Onglet): void { this.onglet = o; this.confirmation = ''; this.erreur = ''; if (o === 'bilans') this.chargerDemandesLabo(); }
 
   // ------------------------------------------------------------ CPN
 
@@ -597,9 +642,12 @@ export class GrossesseComponent implements OnInit {
     this.occupe = true;
     this.erreur = '';
     requete.subscribe({
-      next: () => this.service.dossier(this.dossier!.id).subscribe(d => {
-        this.occupe = false; this.dossier = d; this.versionCaisse++; this.modale = null; this.onglet = 'pf'; this.confirmation = message;
-      }),
+      next: r => {
+        if (estGardee(r)) { this.occupe = false; this.modale = null; this.onglet = 'pf'; this.confirmation = GARDEE; return; }
+        this.service.dossier(this.dossier!.id).subscribe({next: d => {
+          this.occupe = false; this.dossier = d; this.versionCaisse++; this.modale = null; this.onglet = 'pf'; this.confirmation = message;
+        }, error: () => { this.occupe = false; this.modale = null; this.confirmation = message; }});
+      },
       error: e => { this.occupe = false; this.erreur = messageErreur(e, 'L’opération n’a pas pu être enregistrée.'); },
     });
   }
@@ -678,6 +726,7 @@ export class GrossesseComponent implements OnInit {
     requete.subscribe({
       next: d => {
         this.occupe = false;
+        if (estGardee(d)) { this.modale = null; this.confirmation = GARDEE; return; }
         this.dossier = d; this.versionCaisse++;
         this.modale = null;
         if (onglet) this.onglet = onglet;

@@ -9,7 +9,8 @@ import { GUIDES } from './guides';
 /**
  * Bouton « Guide » placé dans l’en-tête d’une page : ouvre, sur le côté, la marche à suivre de la page
  * (à quoi elle sert, étapes numérotées à cocher, bon à savoir, pages liées). Comme le panneau « Info »
- * d’une console cloud : la page reste utilisable pendant la lecture. Il s’ouvre seul à la première visite.
+ * d’une console cloud : la page reste utilisable pendant la lecture. Il s’ouvre seul à la première visite, sauf sur un écran
+ * trop étroit où il cacherait la page : le bouton est alors mis en valeur jusqu’à la première lecture.
  *
  * <app-guide cle="pharmacie" />
  */
@@ -19,7 +20,7 @@ import { GUIDES } from './guides';
   imports: [MatIconModule, RouterLink],
   template: `
     @if (guide(); as g) {
-      <button type="button" class="ui-button declencheur" (click)="basculer()" [attr.aria-expanded]="ouvert()"
+      <button type="button" class="ui-button declencheur" [class.a-lire]="aLire()" (click)="basculer()" [attr.aria-expanded]="ouvert()"
         [attr.aria-controls]="'guide-' + cle()">
         <mat-icon aria-hidden="true">help_outline</mat-icon> Guide
         @if (restantes() > 0 && restantes() < g.etapes.length) { <span class="reste">{{ restantes() }}</span> }
@@ -95,6 +96,7 @@ import { GUIDES } from './guides';
   styles: [`
     :host { display: contents; }
     .declencheur { gap: .35rem; }
+    .declencheur.a-lire { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .declencheur mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
     .reste { display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem; border-radius: 99px;
       background: var(--accent); color: #fff; font-size: .72rem; font-weight: 700; }
@@ -165,6 +167,7 @@ export class GuideComponent {
 
   liensAccessibles<T extends {route: string}>(liens?: readonly T[]): T[] { return (liens ?? []).filter(l => this.accessible(l.route)); }
   readonly ouvert = signal(false);
+  readonly aLire = signal(false);
   readonly faites = signal(new Set<number>());
   readonly restantes = computed(() => (this.guide()?.etapes.length ?? 0) - this.faites().size);
 
@@ -172,10 +175,9 @@ export class GuideComponent {
     effect(() => {
       const cle = this.cle();
       this.faites.set(new Set(this.lire<number[]>(`faites.${cle}`) ?? []));
-      // Première visite de la page : le guide s’ouvre de lui-même, une seule fois.
+      // Première visite de la page : le guide s’ouvre de lui-même, une seule fois, si la page peut se décaler à côté (voir styles.css).
       if (this.guide() && !this.discret() && !this.lire<boolean>(`vu.${cle}`)) {
-        this.ouvert.set(true);
-        this.ecrire(`vu.${cle}`, true);
+        if (window.innerWidth >= 1280) this.basculer(); else this.aLire.set(true);
       }
     }, {allowSignalWrites: true});
   }
@@ -186,7 +188,11 @@ export class GuideComponent {
   @HostListener('document:keydown.escape')
   echap(): void { this.fermer(); }
 
-  basculer(): void { this.ouvert.update(v => !v); }
+  basculer(): void {
+    this.ouvert.update(v => !v);
+    this.aLire.set(false);
+    this.ecrire(`vu.${this.cle()}`, true);
+  }
   fermer(): void { this.ouvert.set(false); }
 
   /** Sur petit écran, le panneau couvre la page : il se ferme quand on suit un lien. */
