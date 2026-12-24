@@ -23,6 +23,8 @@ export class PrescriptionLaboComponent {
   readonly bilanPropose = input<string | null>(null);
   /** Renseignements cliniques préremplis par le service demandeur. */
   readonly renseignementsProposes = input<string>('');
+  /** Nom du patient, pour retrouver la demande dans les saisies en attente. */
+  readonly patientNom = input('');
   readonly fermee = output<void>();
   readonly prescrit = output<Prescription>();
   private readonly labo = inject(LaboratoireService);
@@ -98,7 +100,7 @@ export class PrescriptionLaboComponent {
     this.envoi = true;
     this.erreur = '';
     this.labo.prescrire({consultationId: this.consultationId(), bilanId: this.bilanId, typeIds: [...this.choisis],
-      priorite: this.priorite, renseignements: this.renseignements.trim()})
+      priorite: this.priorite, renseignements: this.renseignements.trim()}, this.types().filter(t => this.choisis.has(t.id!)).map(t => t.nom), this.patientNom() || undefined)
       .pipe(finalize(() => this.envoi = false)).subscribe({
         next: prescription => this.prescrit.emit(prescription),
         error: erreur => this.erreur = erreur.error?.detail || 'Impossible d’enregistrer la prescription.',

@@ -7,8 +7,8 @@
     </div>
     <div class="actions-entete">
       @if (auth.isUserAdmin()) { <app-guide cle="dashboard" /> }
-      @if (auth.hasPermission('ACCUEIL.READ')) {
-        <a class="ui-button" routerLink="/tickets">Ouvrir l’accueil <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+      @if (pagePrincipale; as page) {
+        <a class="ui-button" [routerLink]="page.lien">{{ page.libelle }} <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
       }
     </div>
   </header>
@@ -177,7 +177,7 @@
       <section class="ui-panel ticket-panel">
         <div class="panel-heading"><h2>Derniers tickets</h2><a class="panel-link" routerLink="/tickets">Tous les tickets <mat-icon aria-hidden="true">chevron_right</mat-icon></a></div>
         @if (tickets; as liste) {
-          <app-table-pages #pagination [items]="liste" label="Tickets" emptyLabel="Aucun ticket enregistré.">
+          <app-table-pages #pagination [items]="liste" [total]="totalTickets" [numeroPage]="pageTickets.page" (pageChange)="chargerTickets($event)" label="Tickets" emptyLabel="Aucun ticket enregistré.">
             <table>
               <thead><tr><th scope="col">Ticket</th><th scope="col">Téléphone</th><th scope="col">État</th>
 <th scope="col">Prise en charge</th>
@@ -185,7 +185,7 @@
               <tbody>
                 @for (ticket of pagination.rows; track ticket.id) {
                   <tr>
-                    <td><span class="table-person">{{ ticket.description }}</span><span class="table-secondary">Ticket nº {{ ticket.id }}</span></td>
+                    <td><span class="table-person">{{ ticket.description }}</span><span class="table-secondary">Ticket nº {{ ticket.numero ?? ticket.id }}</span></td>
                     <td>{{ ticket.tel || '—' }}</td>
                     <td><app-etat-ticket [ticket]="ticket" (change)="ticketChange()" /></td>
                   </tr>

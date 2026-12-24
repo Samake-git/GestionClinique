@@ -16,7 +16,7 @@ export interface PatientAccueil {
 export interface Ticket {
   patientId?: number;
   patientAccueil?: PatientAccueil | null;
-  id: number;
+  id: number; numero?: number;
   description: string;
   tel: string;
   motifConsultation: {  // Un objet avec l'ID du motif
@@ -38,6 +38,8 @@ export interface Ticket {
   prisParMoi?: boolean;
   /** Triage déjà saisi / consultation déjà ouverte (liste de l'accueil). */
   trie?: boolean | null;
+  /** Médecin demandé à l'accueil (0 à l'envoi : n'importe lequel). */
+  medecinSouhaite?: {id: number; nom: string} | null;
   consulte?: boolean | null;
 }
 

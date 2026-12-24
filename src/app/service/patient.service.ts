@@ -3,6 +3,7 @@ import { jetonWeb } from './session-web';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { saisieDe } from '../hors-ligne/regles-hors-ligne';
 import { PageResultat } from '../shared/table-pages.component';
 import { Patient } from '../interfaces/patient.model'; // Assurez-vous d'avoir le bon chemin vers votre modèle Patient
 
@@ -52,6 +53,11 @@ export class PatientService {
     }
 
     return this.http.post<Patient>(`${this.baseUrl}/ajouter`, formData, { headers: this.getAuthHeaders() });
+  }
+
+  /** Nouveau patient reçu pendant une coupure : prénom, nom et téléphone. Sa fiche rejoindra celle que l'accueil fait de son côté. */
+  inscrireRapide(nomComplet: string, tel: string): Observable<Patient> {
+    return this.http.post<Patient>(`${this.baseUrl}/rapide`, {nomComplet, tel}, {headers: this.getAuthHeaders(), context: saisieDe({nom: nomComplet})});
   }
 
   /** Une page de patients, filtrée côté serveur (nom, téléphone, e-mail, nº de dossier). */

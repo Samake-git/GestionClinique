@@ -1,5 +1,8 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
+import { ConsignesComponent } from './consignes.component';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, effect, inject, OnInit, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +13,7 @@ import {
   aujourdhui, CategorieTransmission, Constante, decaler, FicheSoins, heure, libellesCategories, libellesEtats, libellesVoies,
   LigneTraitement, MedicamentDisponible, NouvelleLigne, NouvellesConstantes, Prise, SoinsService, StatutAdministration, Voie,
 } from '../service/soins.service';
+import { allergique } from '../prescription/alertes-locales';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { CourbeConstanteComponent, PointConstante } from '../dossier/courbe-constante.component';
@@ -20,7 +24,7 @@ type Modale = 'prescription' | 'nonFait' | 'constantes' | null;
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, CourbeConstanteComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, ConsignesComponent, CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, CourbeConstanteComponent],
   templateUrl: './fiche-soins.component.html',
   styleUrl: './fiche-soins.component.css',
 })
@@ -67,6 +71,8 @@ export class FicheSoinsComponent implements OnInit {
   transmission = {categorie: 'OBSERVATION' as CategorieTransmission, texte: ''};
 
   get peutAdministrer(): boolean { return !!this.fiche?.enCours && this.auth.hasPermission('SOINS.CREATE'); }
+  /** Notée sur ce poste pendant la coupure, pas encore envoyée. */
+  gardee(x: object): boolean { return (x as {gardee?: boolean}).gardee === true; }
   get peutPrescrire(): boolean { return !!this.fiche?.enCours && this.auth.hasPermission('SOINS.PRESCRIRE'); }
   get estAujourdhui(): boolean { return this.jour === aujourdhui(); }
   get lignesActives(): LigneTraitement[] { return (this.fiche?.lignes ?? []).filter(l => !l.arreteLe); }
@@ -107,6 +113,12 @@ export class FicheSoinsComponent implements OnInit {
     ].filter(k => k.mesures.length);
   }
 
+  private readonly hl = inject(HorsLigneService);
+  constructor() {
+    effect(() => { if (this.hl.derniereSynchro()) untracked(() => { if (this.sejourId) this.charger(); }); });
+  }
+  private saisie(...details: string[]) { return {nom: this.fiche?.patient, details}; }
+
   ngOnInit(): void {
     this.sejourId = Number(this.route.snapshot.paramMap.get('id'));
     const jour = this.route.snapshot.queryParamMap.get('jour');
@@ -120,7 +132,8 @@ export class FicheSoinsComponent implements OnInit {
   charger(): void {
     this.service.fiche(this.sejourId, this.jour).subscribe({
       next: f => { this.fiche = f; this.introuvable = false; },
-      error: e => { this.introuvable = !this.fiche; this.erreur = e.status === 404 ? 'Séjour introuvable.' : 'Impossible de charger la fiche de soins.'; },
+      error: e => { this.introuvable = !this.fiche; this.erreur = e.status === 404 ? 'Séjour introuvable.' : e.status === 0
+        ? 'Hors connexion : la fiche de ce malade n’a pas encore été reçue sur ce poste. Notez les soins sur papier et saisissez-les au retour du réseau.' : 'Impossible de charger la fiche de soins.'; },
     });
   }
 
@@ -135,7 +148,7 @@ export class FicheSoinsComponent implements OnInit {
 
   fait(p: Prise): void {
     this.executer(this.service.administrer(p.ligneId, {prevueLe: p.siBesoin ? null : p.heure, statut: 'ADMINISTRE', commentaire: null,
-      reference: crypto.randomUUID()}), `${p.libelle} : prise de ${heure(p.heure)} enregistrée.`);
+      reference: crypto.randomUUID()}, this.saisie(`${p.libelle}, prise de ${heure(p.heure)}`)), `${p.libelle} : prise de ${heure(p.heure)} enregistrée.`);
   }
 
   priseSiBesoin(l: LigneTraitement): void {
@@ -145,7 +158,7 @@ export class FicheSoinsComponent implements OnInit {
         : 'La prise est tracée à votre nom, à l’heure actuelle.'})
       .subscribe(ok => {
         if (ok) this.executer(this.service.administrer(l.id, {prevueLe: null, statut: 'ADMINISTRE', commentaire: null,
-          reference: crypto.randomUUID()}), `${l.libelle} : prise enregistrée.`);
+          reference: crypto.randomUUID()}, this.saisie(l.libelle)), `${l.libelle} : prise enregistrée.`);
       });
   }
 
@@ -159,7 +172,7 @@ export class FicheSoinsComponent implements OnInit {
     const p = this.priseCible;
     if (!p || !this.nonFait.commentaire.trim()) return;
     this.executer(this.service.administrer(p.ligneId, {prevueLe: p.heure, statut: this.nonFait.statut,
-      commentaire: this.nonFait.commentaire.trim(), reference: crypto.randomUUID()}), 'Prise non faite enregistrée avec son motif.', true);
+      commentaire: this.nonFait.commentaire.trim(), reference: crypto.randomUUID()}, this.saisie(`${p.libelle}, prise de ${heure(p.heure)}`)), 'Prise non faite enregistrée avec son motif.', true);
   }
 
   annuler(p: Prise): void {
@@ -203,6 +216,16 @@ export class FicheSoinsComponent implements OnInit {
 
   retirerHoraire(h: string): void { this.ligne.horaires = this.ligne.horaires.filter(x => x !== h); }
 
+  /** Allergie connue du patient qui concerne ce médicament (même famille comprise), sinon null. */
+  allergie(medicament: string | null | undefined): string | null {
+    return (medicament && this.fiche?.allergiesMedicamenteuses?.find(agent => allergique(agent, medicament))) || null;
+  }
+
+  get allergiePrescription(): string | null {
+    if (this.ligne.type !== 'MEDICAMENT') return null;
+    return this.allergie(this.ligne.provenance === 'STRUCTURE' ? this.medicamentChoisi?.nom : this.ligne.libelle);
+  }
+
   prescrire(): void {
     if (!this.ligneValide) return;
     const l = this.ligne;
@@ -213,13 +236,13 @@ export class FicheSoinsComponent implements OnInit {
       quantiteParPrise: structure ? l.quantiteParPrise : null, tarif: l.type === 'SOIN' ? l.tarif ?? 0 : null,
       dose: l.dose?.trim() || null, instructions: l.instructions?.trim() || null, prescripteur: l.prescripteur?.trim() || null,
       debut: l.debut || null, fin: l.fin || null};
-    this.executer(this.service.prescrire(this.sejourId, demande), 'Ligne ajoutée au plan de soins.', true);
+    this.executer(this.service.prescrire(this.sejourId, demande, this.saisie(structure ? this.medicamentChoisi!.nom : demande.libelle)), 'Ligne ajoutée au plan de soins.', true);
   }
 
   arreter(l: LigneTraitement): void {
     this.confirmations.motif({titre: `Arrêter ${l.libelle} ?`, bouton: 'Arrêter', danger: true, icone: 'block',
       texte: 'Les prises suivantes ne seront plus proposées. Les prises déjà faites restent tracées.', motif: 'Motif de l’arrêt'})
-      .subscribe(motif => { if (motif?.trim()) this.executer(this.service.arreter(l.id, motif.trim()), 'Traitement arrêté.'); });
+      .subscribe(motif => { if (motif?.trim()) this.executer(this.service.arreter(l.id, motif.trim(), this.saisie(l.libelle)), 'Traitement arrêté.'); });
   }
 
   // ------------------------------------------------------------ Surveillance et transmissions
@@ -228,14 +251,14 @@ export class FicheSoinsComponent implements OnInit {
 
   enregistrerConstantes(): void {
     if (!this.constantesValides) return;
-    this.executer(this.service.constantes(this.sejourId, {...this.mesures, commentaire: this.mesures.commentaire?.trim() || null}),
+    this.executer(this.service.constantes(this.sejourId, {...this.mesures, commentaire: this.mesures.commentaire?.trim() || null}, this.saisie()),
       'Constantes enregistrées.', true);
   }
 
   transmettre(): void {
     const texte = this.transmission.texte.trim();
     if (!texte) return;
-    this.executer(this.service.transmettre(this.sejourId, this.transmission.categorie, texte), 'Transmission enregistrée.', false,
+    this.executer(this.service.transmettre(this.sejourId, this.transmission.categorie, texte, this.saisie()), 'Transmission enregistrée.', false,
       () => this.transmission.texte = '');
   }
 
@@ -271,8 +294,9 @@ export class FicheSoinsComponent implements OnInit {
         if (!f) {
           // Coupure : la saisie est gardée dans le navigateur et partira seule au retour du réseau, à son heure réelle.
           if (fermer) this.modale = null;
-          this.confirmation = message.replace(/\.$/, '') + ' hors connexion : envoi automatique au retour du réseau.';
+          this.confirmation = message.replace(/\.$/, '') + ' sur ce poste : envoi automatique au retour du réseau.';
           ensuite?.();
+          this.charger();
           return;
         }
         this.fiche = f.jour === this.jour ? f : this.fiche;

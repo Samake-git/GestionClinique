@@ -31,7 +31,9 @@ p { margin: .3rem 0; }
 .signature { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2rem; }
 .signature div { display: grid; }
 .signature span { color: #5b6e72; font-size: .8rem; }
-.cachet { width: 12rem; height: 5rem; padding: .4rem; border: 1px dashed #b9cdd1; border-radius: 8px; color: #9fb3b8; font-size: .75rem; text-align: center; }
+.cachet img { position: absolute; right: .4rem; bottom: .3rem; max-width: 70%; max-height: 3.2rem; object-fit: contain; }
+.date { margin: 0 0 .4rem; text-align: right; }
+.cachet { position: relative; width: 12rem; height: 5rem; padding: .4rem; border: 1px dashed #b9cdd1; border-radius: 8px; color: #9fb3b8; font-size: .75rem; text-align: center; }
 .pied { margin-top: 1rem; padding-top: .5rem; border-top: 1px solid #e3ecee; color: #6b7c80; font-size: .72rem; text-align: center; }
 
 @media print {

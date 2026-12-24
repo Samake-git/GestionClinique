@@ -18,7 +18,7 @@ import { ChoixDiagnosticComponent } from './choix-diagnostic.component';
   imports: [FormsModule, MatIconModule, ModaleComponent, ChoixDiagnosticComponent],
   template: `
     <app-modale [ouverte]="ouverte" titre="Prescrire la rééducation" icone="accessible_forward" largeur="48rem"
-      [sousTitre]="patientNom + (consultationId ? ' · consultation nº ' + consultationId : '')" [occupee]="occupe" (fermee)="fermer()">
+      [sousTitre]="patientNom + (consultationId ? ' · depuis la consultation' : '')" [occupee]="occupe" (fermee)="fermer()">
       <form id="form-prescription-kine" class="formulaire" (ngSubmit)="envoyer()">
         @if (dejaEnAttente) {
           <p class="ui-info"><mat-icon aria-hidden="true">info</mat-icon> Une prescription de rééducation de ce patient attend déjà d’être accueillie au centre.</p>

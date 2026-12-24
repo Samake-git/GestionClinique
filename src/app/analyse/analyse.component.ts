@@ -20,6 +20,7 @@ import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
+import { messageErreur } from '../shared/message-erreur';
 
 @Component({
   selector: 'app-analyse',
@@ -126,20 +127,20 @@ export class AnalyseComponent implements OnInit {
         this.snackBar.open(selection ? 'Analyse modifiée.' : 'Analyse enregistrée.', 'Fermer', {duration: 3000});
         this.liste.charger();
       },
-      error: () => this.erreurFormulaire = 'Enregistrement impossible. Réessayez.',
+      error: e => this.erreurFormulaire = messageErreur(e, 'Enregistrement impossible. Réessayez.'),
     });
   }
 
   supprimer(analyse: Analyse): void {
     if (this.suppression) return;
-    this.confirmations.confirmer({titre: `Supprimer l’analyse nº ${analyse.id} ?`, bouton: 'Supprimer', danger: true,
+    this.confirmations.confirmer({titre: `Supprimer l’analyse nº ${analyse.numero ?? analyse.id} ?`, bouton: 'Supprimer', danger: true,
       texte: `${analyse.typeAnalyse?.nom ?? 'Analyse'} de ${analyse.patient?.prenom ?? ''} ${analyse.patient?.nom ?? ''} sera supprimée définitivement.`})
       .subscribe(ok => {
         if (!ok) return;
         this.suppression = analyse.id;
         this.analyses.deleteAnalyse(analyse.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
           next: () => { this.snackBar.open('Analyse supprimée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
-          error: () => this.snackBar.open('Suppression impossible : des résultats y sont peut-être rattachés.', 'Fermer', {duration: 5000}),
+          error: e => this.snackBar.open(messageErreur(e, 'Suppression impossible : des résultats y sont peut-être rattachés.'), 'Fermer', {duration: 5000}),
         });
       });
   }

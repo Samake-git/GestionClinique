@@ -114,7 +114,7 @@ function ajouterJours(iso: string, n: number): string {
     .fleche:hover:not(:disabled) { background: #e9f3f2; }
     .fleche:disabled { opacity: .35; cursor: default; }
     .date { display: inline-flex; align-items: center; gap: .45rem; min-width: 13rem; justify-content: center; padding: .55rem .9rem; border-radius: 12px;
-      border: 1px solid transparent; background: transparent; cursor: pointer; font: 700 1.02rem var(--title-font, inherit); color: var(--ink, #152b2c); text-transform: capitalize; }
+      border: 1px solid transparent; background: transparent; cursor: pointer; font: 700 1.02rem var(--title-font, inherit); color: var(--ink, #152b2c); }
     .date:hover, .date[aria-expanded="true"] { border-color: var(--line, #d8e3e0); background: #fff; }
     .date mat-icon { color: var(--accent, #09665c); font-size: 1.2rem; width: 1.2rem; height: 1.2rem; }
     .pastille { font-weight: 600; font-size: .7rem; font-family: inherit; text-transform: none; background: var(--accent-soft, #e2f4ef); color: #14564e; border-radius: 100px; padding: .12rem .45rem; }
@@ -155,6 +155,8 @@ function ajouterJours(iso: string, n: number): string {
     .lien { border: 0; background: none; color: var(--accent, #09665c); font-weight: 600; font-size: .85rem; font-family: inherit; cursor: pointer; padding: .3rem .45rem; border-radius: 8px; }
     .lien:hover:not(:disabled) { background: var(--accent-soft, #e2f4ef); }
     .lien:disabled { opacity: .4; cursor: default; }
+    /* Téléphone : la barre passe à la ligne au lieu de déborder. */
+    @media (max-width: 600px) { .cal:not(.champ) { display: flex; flex-wrap: wrap; } .cal:not(.champ) .date { min-width: 0; flex: 1 1 9rem; } }
     @media print { .fleche, .retour, .popover, .pastille { display: none !important; } .date mat-icon { display: none; } }
   `],
 })
@@ -189,7 +191,7 @@ export class CalendrierComponent implements ControlValueAccessor {
     const d = lire(this.jour());
     if (!d) return '—';
     const annee = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-    return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}${annee}`;
+    return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()].toLowerCase()}${annee}`;
   });
   readonly texteCourt = computed(() => {
     const d = lire(this.jour());
@@ -269,7 +271,7 @@ export class CalendrierComponent implements ControlValueAccessor {
 
   intitule(iso: string): string {
     const d = lire(iso)!;
-    return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+    return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()].toLowerCase()} ${d.getFullYear()}`;
   }
 
   clavier(e: KeyboardEvent): void {

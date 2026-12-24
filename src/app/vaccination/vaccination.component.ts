@@ -1,9 +1,11 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
 import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../service/auth.service';
+import { ParPortions } from '../shared/par-portions';
 import { RelanceModaleComponent } from './relance-modale.component';
 import {
   Filtre, LIBELLES_RESULTAT, LigneSuivi, Suivi, TableauMois, VaccinationService, VaccinPlanifie,
@@ -22,10 +24,10 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
 /** Vaccination (PEV) : enfants à relancer, chiffres du mois pour le district, calendrier de la structure. */
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, MatIconModule, RouterLink, RelanceModaleComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, DatePipe, FormsModule, MatIconModule, RouterLink, RelanceModaleComponent],
   template: `
 <main class="ui-page vaccination">
-  <header class="ui-heading">
+  <header class="ui-heading no-print">
     <div>
       <h1>Vaccination des enfants</h1>
       <p>Calendrier du PEV, carnet de chaque enfant, enfants en retard à relancer et chiffres du mois pour le district.</p>
@@ -59,11 +61,12 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
           <div class="ui-panel vide"><mat-icon aria-hidden="true">verified</mat-icon>
             <p>{{ filtre() === 'RETARD' ? 'Aucun enfant en retard. Bravo à l’équipe !' : 'Aucun enfant dans cette liste.' }}</p></div>
         } @else {
+          <app-entete-document impression service="Service de vaccination" titre="Enfants à relancer" [numero]="libelleFiltre()" [precision]="combien(s)" />
           <div class="ui-panel liste data-table-scroll">
             <table>
               <thead><tr><th>Enfant</th><th>Âge</th><th>{{ filtre() === 'SEMAINE' ? 'Doses prévues' : 'Doses à rattraper' }}</th><th>Retard</th><th>Parent / téléphone</th><th>Dernière relance</th><th class="no-print"></th></tr></thead>
               <tbody>
-                @for (l of s.lignes; track l.enfant.id) {
+                @for (l of portion.de(s.lignes); track l.enfant.id) {
                   <tr [class.grave]="l.retardJours > 90">
                     <td><a [routerLink]="['/vaccination/carnet', l.enfant.id]" class="nom">{{ l.enfant.nom }}</a><small>{{ l.enfant.dossier }}</small></td>
                     <td>{{ l.enfant.age }}</td>
@@ -80,6 +83,11 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
               </tbody>
             </table>
           </div>
+          @if (portion.reste(s.lignes); as reste) {
+            <button type="button" class="ui-button no-print" (click)="portion.suite()"><mat-icon aria-hidden="true">expand_more</mat-icon> Afficher la suite ({{ reste }})</button>
+          }
+          @if ((s.trouves ?? 0) > s.lignes.length) { <p class="muted">{{ combien(s) }}. Pour en trouver un autre, tapez son nom ou son téléphone.</p> }
+          <app-pied-document impression [signataires]="[{role: 'Agent de relance / relais communautaire'}, {role: 'Responsable de la vaccination', cachet: true}]" />
           <p class="no-print aide"><mat-icon aria-hidden="true">print</mat-icon> Imprimez cette liste pour l’agent de relance ou le relais communautaire.
             <button class="ui-button imprimable" type="button" (click)="imprimer()">Imprimer la liste</button></p>
         }
@@ -92,6 +100,7 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
         <button class="ui-button imprimable no-print" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
       </div>
       @if (tableau(); as t) {
+        <app-entete-document impression service="Service de vaccination" titre="Rapport de vaccination" [numero]="libelleMois()" />
         <section class="indic">
           <div class="ui-panel"><span>Doses administrées</span><strong>{{ t.totalDoses }}</strong><small>{{ t.enfantsVaccines }} enfant(s)</small></div>
           <div class="ui-panel"><span>Complètement vaccinés</span><strong>{{ t.completementVaccines }}</strong><small>toutes les doses jusqu’à 9 mois</small></div>
@@ -112,6 +121,7 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
         </div>
         <p class="aide">Doses faites dans la structure (poste fixe, stratégie avancée, équipe mobile), y compris les vaccins de naissance notés en salle d’accouchement.
           Les doses recopiées d’un carnet ne sont pas comptées. {{ t.dosesAvancee }} dose(s) en stratégie avancée ou mobile.</p>
+        <app-pied-document impression [signataires]="[{role: 'Responsable de la vaccination'}, {role: 'La direction', cachet: true}]" />
       }
     }
 
@@ -142,6 +152,9 @@ const FILTRES: {cle: Filtre; libelle: string; icone: string; aide: string}[] = [
 </main>
 <app-relance-vaccination [enfant]="relanceDe()?.enfant ?? null" [doses]="relanceDe()?.doses ?? []" (fermee)="relanceDe.set(null)" (faite)="relanceFaite($event)" />`,
   styles: [`
+    @media print { .ui-heading, .ui-onglets, .filtres-kpi, .barre-recherche, .mois-barre, .succes { display: none !important; }
+      .liste { border: 0; padding: 0; } app-pied-document { --hauteur-signature: 5.4rem; } .liste th, .liste td { padding: .13rem .4rem; font-size: 8.8pt; } .indic > .ui-panel { padding: .4rem .6rem; } }
+    .indic > .ui-panel { margin-top: 0; }
     .filtres-kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-bottom: .8rem; }
     @media (max-width: 1100px) { .filtres-kpi { grid-template-columns: repeat(3, 1fr); } }
     .kpi { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .5rem; text-align: left; padding: .7rem .8rem;
@@ -202,6 +215,7 @@ export class VaccinationComponent implements OnInit {
   readonly onglet = signal<Onglet>('suivi');
   readonly filtre = signal<Filtre>('RETARD');
   readonly suivi = signal<Suivi | null>(null);
+  readonly portion = new ParPortions();
   readonly tableau = signal<TableauMois | null>(null);
   readonly calendrier = signal<VaccinPlanifie[]>([]);
   readonly erreur = signal('');
@@ -218,13 +232,19 @@ export class VaccinationComponent implements OnInit {
       this.onglet.set(o === 'mois' || o === 'calendrier' ? o : 'suivi');
       const f = p.get('filtre') as Filtre | null;
       if (f && FILTRES.some(x => x.cle === f)) this.filtre.set(f);
+      this.portion.debut();
       this.charger();
     });
   }
 
   peutCreer(): boolean { return this.auth.isUserAdmin() || this.auth.hasPermission('VACCINATION.CREATE'); }
 
+  /** Au-delà de 500 enfants, la liste montre les plus en retard et le dit. */
+  combien(s: Suivi): string { return (s.trouves ?? 0) > s.lignes.length ? `${s.lignes.length} enfants affichés sur ${s.trouves}` : `${s.lignes.length} enfant(s)`; }
+
   changer(o: Onglet): void { void this.router.navigate([], {queryParams: {onglet: o === 'suivi' ? null : o}, queryParamsHandling: 'merge'}); }
+  libelleFiltre(): string { return FILTRES.find(f => f.cle === this.filtre())?.libelle ?? ''; }
+  libelleMois(): string { return new Date(this.mois + '-15').toLocaleDateString('fr-FR', {month: 'long', year: 'numeric'}); }
   filtrer(f: Filtre): void { void this.router.navigate([], {queryParams: {filtre: f === 'RETARD' ? null : f}, queryParamsHandling: 'merge'}); }
 
   charger(): void {
@@ -239,7 +259,7 @@ export class VaccinationComponent implements OnInit {
       next: s => this.suivi.set(s), error: e => this.erreur.set(e.error?.detail ?? 'Impossible de charger les enfants.'),
     });
   }
-  rechercher(): void { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => this.chargerSuivi(), 300); }
+  rechercher(): void { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => { this.portion.debut(); this.chargerSuivi(); }, 300); }
 
   chargerMois(): void {
     this.api.tableau(this.mois).subscribe({next: t => this.tableau.set(t), error: e => this.erreur.set(e.error?.detail ?? 'Chiffres indisponibles.')});

@@ -22,7 +22,7 @@ interface Cible { id: number; nom: string; role: string | null; identifiant: str
   imports: [MatIconModule, DatePipe, FormsModule, ModaleComponent],
   template: `
 <main class="ui-page">
-  <header class="page-header">
+  <header class="ui-heading">
     <div><h1>Mots de passe oubliés</h1>
       <p>Vérifiez l’identité de la personne (pièce d’identité, en face à face), puis remettez-lui un mot de passe provisoire.
         Il ne sert qu’à se connecter une fois : elle en choisit aussitôt un nouveau, qui ouvre aussi les dossiers médicaux.</p></div>
@@ -33,7 +33,7 @@ interface Cible { id: number; nom: string; role: string | null; identifiant: str
     @if (demandes() === undefined) { <p role="status">Chargement…</p> }
     @else if (!demandes()!.length) { <p class="vide"><mat-icon aria-hidden="true">check_circle</mat-icon> Aucune demande en attente.</p> }
     @else {
-      <table>
+      <div class="data-table-scroll"><table>
         <thead><tr><th>Personne</th><th>Identifiant</th><th>Demandé le</th><th>E-mail</th><th></th></tr></thead>
         <tbody>
           @for (d of demandes(); track d.id) {
@@ -47,7 +47,7 @@ interface Cible { id: number; nom: string; role: string | null; identifiant: str
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
     }
   </section>
 
@@ -98,7 +98,7 @@ interface Cible { id: number; nom: string; role: string | null; identifiant: str
     .vide { display: flex; gap: .4rem; align-items: center; color: #14532d; margin: 0; }
     .role { padding: 0 .45rem; border-radius: 999px; background: var(--accent-soft, #e2f4ef); font-size: .78rem; font-weight: 600; }
     .ligne { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
-    select { min-height: 42px; min-width: 18rem; padding: .4rem .6rem; border: 1px solid var(--control-line, #b9c8c4); border-radius: 8px; font: inherit; }
+    select { min-height: 42px; min-width: min(18rem, 100%); max-width: 100%; padding: .4rem .6rem; border: 1px solid var(--control-line, #b9c8c4); border-radius: 8px; font: inherit; }
     .verif { display: flex; gap: .55rem; align-items: flex-start; font-weight: 600; }
     .verif input { margin-top: .25rem; width: 1.1rem; height: 1.1rem; }
     .secret { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; padding: .9rem 1rem; border-radius: 12px; background: #f3f7f6; border: 1px dashed #0f766e; }

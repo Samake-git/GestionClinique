@@ -1,3 +1,4 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +11,9 @@ import { SituationCaisseComponent } from '../shared/situation-caisse.component';
 import {
   ActeSejour, DossierSejour, HospitalisationService, libellesSorties, ModeSortie, RecuSejour,
 } from '../service/hospitalisation.service';
+import { ouvrirPdf } from '../prescription/posologie';
+import { CalendrierComponent } from '../shared/calendrier.component';
+import { ChoixMedecinComponent } from '../shared/choix-medecin.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
 import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
@@ -18,11 +22,12 @@ interface LitLibre { id: number; libelle: string; tarif: number; }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, PriseEnChargeComponent, SituationCaisseComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, PriseEnChargeComponent, SituationCaisseComponent, CalendrierComponent, ChoixMedecinComponent],
   templateUrl: './sejour.component.html',
   styleUrl: './sejour.component.css',
 })
 export class SejourComponent implements OnInit {
+  readonly signataires = [{role: 'Le patient ou son accompagnant'}, {role: 'Le médecin référent'}, {role: 'La structure', cachet: true}];
   readonly auth = inject(AuthService);
   private readonly service = inject(HospitalisationService);
   private readonly route = inject(ActivatedRoute);
@@ -40,11 +45,13 @@ export class SejourComponent implements OnInit {
   occupe = false;
   erreur = '';
   confirmation = '';
-  modale: 'transfert' | 'sortie' | 'acte' | 'encaissement' | null = null;
+  modale: 'admission' | 'transfert' | 'sortie' | 'acte' | 'encaissement' | null = null;
 
   litsLibres: LitLibre[] = [];
   litTransfert: number | null = null;
   motifTransfert = '';
+  /** Correction de l'admission : motif, médecin référent, sortie prévue. */
+  correction = {motif: '', medecinId: null as number | null, sortiePrevue: ''};
   modeSortie: ModeSortie = 'DOMICILE';
   resume = '';
   acte = {libelle: '', quantite: 1 as number | null, prixUnitaire: null as number | null};
@@ -96,6 +103,8 @@ export class SejourComponent implements OnInit {
             tarif: c.tarifNuitee})))),
         error: () => this.erreur = 'Impossible de charger les lits libres.',
       });
+    } else if (modale === 'admission') {
+      this.correction = {motif: sejour.motif, medecinId: sejour.medecinId ?? null, sortiePrevue: sejour.sortiePrevue ?? ''};
     } else if (modale === 'sortie') {
       this.modeSortie = 'DOMICILE';
       this.resume = '';
@@ -128,6 +137,23 @@ export class SejourComponent implements OnInit {
       this.modale = null;
       this.confirmation = `Patient transféré : ${s.unite}, chambre ${s.chambre}, lit ${s.lit}. L’ancien lit part au nettoyage.`;
     }, 'Impossible de transférer le patient vers ce lit.');
+  }
+
+  corriger(): void {
+    if (!this.sejour || !this.correction.motif.trim()) return;
+    const {motif, medecinId, sortiePrevue} = this.correction;
+    // Un nom écrit à la main avant le choix par compte est gardé tant qu'aucun médecin n'est choisi.
+    const medecinReferent = medecinId || this.sejour.medecinId ? null : this.sejour.medecinReferent;
+    this.executer(this.service.corriger(this.sejour.id, {motif: motif.trim(), medecinId, medecinReferent, sortiePrevue: sortiePrevue || null}), s => {
+      this.sejour = s;
+      this.modale = null;
+      this.confirmation = 'Admission corrigée.';
+    }, 'Impossible de corriger cette admission.');
+  }
+
+  imprimerCompteRendu(): void {
+    const id = this.sejour?.id;
+    if (id) this.executer(this.service.compteRendu(id), pdf => ouvrirPdf(pdf, 'compte-rendu-hospitalisation.pdf'), 'Le compte rendu n’a pas pu être préparé.');
   }
 
   sortir(): void {

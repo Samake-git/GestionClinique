@@ -1,3 +1,4 @@
+import { libelleRole } from '../shared/libelle-role';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -10,11 +11,6 @@ interface MonCompte {
   prenom: string | null; nom: string | null; identifiant: string | null; email: string | null; telephone: string | null;
   role: string | null; structure: string | null; service: string | null; specialite: string | null;
 }
-
-const ROLES: Record<string, string> = {
-  ADMIN: 'Direction', MEDECIN: 'Médecin', CAISSIER: 'Caissier', RECEPTIONNISTE: 'Réception', LABORANTIN: 'Laborantin',
-  PHARMACIEN: 'Pharmacien', INFIRMIER: 'Infirmier', SAGE_FEMME: 'Sage-femme', KINESITHERAPEUTE: 'Kinésithérapeute', COMPTABLE: 'Comptable',
-};
 
 /**
  * Mon compte : qui je suis dans la structure, et la sécurité de mon accès (changer mon mot de passe).
@@ -223,7 +219,7 @@ export class MonCompteComponent {
   initiales(): string {
     return this.nomComplet().split(/\s+/).filter(Boolean).slice(0, 2).map(m => m[0]?.toUpperCase()).join('');
   }
-  libelleRole(role: string | null): string { return role ? (ROLES[role] ?? role.charAt(0) + role.slice(1).toLowerCase()) : 'Personnel'; }
+  libelleRole(role: string | null): string { return libelleRole(role, 'Personnel'); }
 
   valider(): void {
     if (this.envoi()) return;

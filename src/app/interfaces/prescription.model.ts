@@ -1,9 +1,9 @@
 
 export interface Prescription {
-    id: number;
+    id: number; numero?: number;
     datePrescription?: string;
     commentaire?: string;
-    consultationId?: number | null;
+    consultationId?: number | null; consultationNumero?: number;
     poidsPatient?: number | null;
     patient?: { id: number; nom: string; prenom: string;     phone: string; sexe: string; adresse: string;
       age: number; ageActuel?: number | null;

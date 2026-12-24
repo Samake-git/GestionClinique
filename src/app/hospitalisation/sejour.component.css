@@ -67,6 +67,6 @@ h2 mat-icon { color: var(--accent); }
 }
 @media (max-width: 560px) { .modes, .choix-sortie { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fiches .large { grid-column: 1 / -1; } }
 @media print {
-  .retour, .boutons, button { display: none !important; }
+  .retour, .boutons, .aide, .avatar, app-situation-caisse, button { display: none !important; }
   .facturation, .fiches > div, .totaux div { break-inside: avoid; }
 }

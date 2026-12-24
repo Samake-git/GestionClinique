@@ -103,6 +103,10 @@ export class UserService {
   }
 
   // Supprimer un utilisateur
+  changerAcces(id: number, actif: boolean): Observable<Utilisateurs> {
+    return this.http.put<Utilisateurs>(`${this.baseUrl}/${id}/acces`, {}, {headers: this.getAuthHeaders(), params: {actif}});
+  }
+
   deleteUser(userId: number): Observable<any> {
     return this.http.delete(`${this.baseUrl}/supprimer/${userId}`, {
       headers: this.getAuthHeaders(),

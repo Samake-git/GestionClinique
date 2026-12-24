@@ -22,12 +22,12 @@
         <tbody>
           <tr *ngFor="let suivi of suivis" [class.selected]="selection?.id === suivi.id">
             <td><span class="table-person">{{ suivi.patient }}</span><span class="table-secondary">{{ suivi.examen }}</span></td>
-            <td>LAB-{{ suivi.analyseId }} · V{{ suivi.revision }}<span class="table-secondary">{{ suivi.ouvertLe | date:'short' }}</span></td>
+            <td>LAB-{{ suivi.analyseNumero ?? suivi.analyseId }} · V{{ suivi.revision }}<span class="table-secondary">{{ suivi.ouvertLe | date:'short' }}</span></td>
             <td><span class="ui-tag" [class.warning]="suivi.versionActive && !suivi.confirmeLe" [class.neutral]="!suivi.versionActive">
               {{ !suivi.versionActive ? 'Version remplacée' : suivi.confirmeLe ? 'Réception confirmée' : 'À confirmer' }}
             </span></td>
             <td><button class="ui-button" type="button" [disabled]="envoi" (click)="choisir(suivi)"
-                        [attr.aria-label]="'Ouvrir le suivi LAB-' + suivi.analyseId + ' V' + suivi.revision">Ouvrir</button></td>
+                        [attr.aria-label]="'Ouvrir le suivi LAB-' + (suivi.analyseNumero ?? suivi.analyseId) + ' V' + suivi.revision">Ouvrir</button></td>
           </tr>
         </tbody>
       </table>
@@ -38,7 +38,7 @@
 
   <section *ngIf="selection as fiche" class="ui-panel detail" aria-labelledby="titre-suivi">
     <header class="ui-heading">
-      <div><h2 #titre id="titre-suivi" tabindex="-1">{{ fiche.examen }} · LAB-{{ fiche.analyseId }} V{{ fiche.revision }}</h2>
+      <div><h2 #titre id="titre-suivi" tabindex="-1">{{ fiche.examen }} · LAB-{{ fiche.analyseNumero ?? fiche.analyseId }} V{{ fiche.revision }}</h2>
         <p>{{ fiche.patient }} · {{ fiche.confirmeLe ? 'Réception confirmée' : fiche.versionActive ? 'Confirmation en attente' : 'Version remplacée' }}</p></div>
       <a class="ui-button" [routerLink]="['/laboratoire', fiche.analyseId, 'rapports', fiche.revision]">Consulter le compte rendu</a>
     </header>
@@ -48,7 +48,7 @@
     <ol *ngIf="fiche.contacts.length" class="contacts">
       <li *ngFor="let entree of fiche.contacts">
         <strong>{{ issues[entree.issue] }}</strong> · {{ entree.destinataire }} · {{ canaux[entree.canal] }}
-        <small>{{ entree.date | date:'short' }} · Compte nº {{ entree.auteurId }}</small>
+        <small>{{ entree.date | date:'short' }} · {{ entree.auteurAffiche || 'compte nº ' + entree.auteurId }}</small>
         <p *ngIf="entree.note">{{ entree.note }}</p>
       </li>
     </ol>
@@ -62,7 +62,7 @@
 
 <app-modale [ouverte]="contactOuvert" titre="Tentative de contact" icone="call" largeur="38rem" [occupee]="envoi" (fermee)="fermerContact()">
   @if (selection; as fiche) {
-    <p class="rappel">{{ fiche.examen }} · {{ fiche.patient }} · LAB-{{ fiche.analyseId }} V{{ fiche.revision }}</p>
+    <p class="rappel" data-malade>{{ fiche.examen }} · {{ fiche.patient }} · LAB-{{ fiche.analyseNumero ?? fiche.analyseId }} V{{ fiche.revision }}</p>
   }
   <form id="form-contact" class="ui-grille" (ngSubmit)="enregistrer()">
     <label class="ui-field large">Destinataire ou service contacté

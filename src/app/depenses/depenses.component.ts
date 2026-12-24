@@ -1,3 +1,4 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,6 +13,7 @@ import {
 } from '../service/depenses.service';
 import { GuideComponent } from '../shared/guide.component';
 import { ModaleComponent } from '../shared/modale.component';
+import { ParPortions } from '../shared/par-portions';
 
 type Onglet = 'tableau' | 'liste' | 'valider' | 'payer' | 'recurrentes' | 'fournisseurs' | 'categories';
 const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes', 'fournisseurs', 'categories'];
@@ -23,7 +25,7 @@ const ONGLETS: Onglet[] = ['tableau', 'liste', 'valider', 'payer', 'recurrentes'
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, ModaleComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, CalendrierComponent, CommonModule, FormsModule, MatIconModule, RouterLink, GuideComponent, ModaleComponent],
   template: `
 <main class="ui-page depenses">
   <header class="ui-heading">
@@ -167,6 +169,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
           </div>
         </form>
         @if (liste(); as l) {
+          <app-entete-document impression titre="État des dépenses" [numero]="periodeListe()" />
           <p class="resume-liste">{{ l.total }} dépense(s) — total engagé <strong>{{ fcfa(l.montantTotal) }}</strong> (hors rejetées et annulées)</p>
           <ng-container *ngTemplateOutlet="tableauDepenses; context: {$implicit: l.elements, actions: false}" />
           @if (l.pages > 1) {
@@ -176,6 +179,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
               <button class="ui-button" type="button" [disabled]="l.page + 1 >= l.pages" (click)="chercher(l.page + 1)">Suivant</button>
             </div>
           }
+          <app-pied-document impression [signataires]="[{role: 'La comptabilité'}, {role: 'La direction', cachet: true}]" />
         }
       </section>
     }
@@ -531,7 +535,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     <thead><tr><th>Date</th><th>N°</th><th>Objet</th><th>Catégorie</th><th>Payé à</th><th class="num">Montant</th><th>Statut</th>
       @if (actions) { <th></th> }</tr></thead>
     <tbody>
-      @for (d of elements; track d.id) {
+      @for (d of $any(portion.de(elements)); track d.id) {
         <tr class="cliquable" [class.choisie]="courante()?.id === d.id" (click)="ouvrir(d)">
           <td>{{ d.dateDepense | date:'dd/MM/yy' }}</td>
           <td class="numero">{{ d.numero }}</td>
@@ -556,6 +560,9 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     </tbody>
   </table>
   </div>
+  @if (portion.reste(elements); as reste) {
+    <button type="button" class="ui-button no-print" (click)="portion.suite()"><mat-icon aria-hidden="true">expand_more</mat-icon> Afficher la suite ({{ reste }})</button>
+  }
   }
 </ng-template>
   `,
@@ -672,6 +679,7 @@ import { CalendrierComponent } from '../shared/calendrier.component';
       border: 1px solid var(--line); background: #fff; cursor: pointer; font-weight: 600; color: var(--ink); }
     .modes label.actif { border-color: var(--accent); background: var(--accent-soft); color: #14564e; }
     .ui-button.petit { padding: .3rem .6rem; min-height: 0; font-size: .8rem; }
+    @media (pointer: coarse) { .ui-button.petit { min-height: 2.25rem; } }
     .ui-button.danger { color: #842637; border-color: #ebbec7; }
     app-modale .ui-button.danger[type=submit] { background: #b42335; border-color: #b42335; color: #fff; }
     .fiche-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -695,7 +703,14 @@ import { CalendrierComponent } from '../shared/calendrier.component';
     .ui-choix mat-icon { font-size: 1.15rem; width: 1.15rem; height: 1.15rem; }
     @media (max-width: 560px) { .details-fiche { grid-template-columns: 1fr; } }
     @media print {
-      .ui-heading .table-actions, .ui-onglets, .filtres, .pagination, app-guide { display: none !important; }
+      .ui-heading, .ui-onglets, .filtres, .pagination, app-guide { display: none !important; }
+      .ui-panel { border: 0; padding: 0; }
+      th, td { padding: .3rem .4rem !important; font-size: 8.8pt; border-bottom: 1px solid #c9d6d3; }
+      th { white-space: nowrap !important; }
+      th:not(.num) { text-align: left; }
+      td:first-child { white-space: nowrap !important; }
+      .sans-piece { display: none; }
+      .num { white-space: nowrap !important; }
     }
   `],
 })
@@ -722,6 +737,7 @@ export class DepensesComponent implements OnInit {
   readonly aPayer = signal<Depense[]>([]);
   readonly recurrentes = signal<Recurrente[]>([]);
   readonly fournisseurs = signal<Fournisseur[]>([]);
+  readonly portion = new ParPortions();
   readonly categories = signal<Categorie[]>([]);
   readonly services = signal<string[]>(['GENERAL']);
   readonly chargement = signal(false);
@@ -756,6 +772,11 @@ export class DepensesComponent implements OnInit {
   });
 
   mois = this.moisCourant;
+  /** Période écrite en tête de la liste imprimée ; la liste affichée est paginée, on le dit sur le papier. */
+  periodeListe(): string {
+    const j = (d: string) => d.split('-').reverse().join('/'), l = this.liste();
+    return `${this.filtres.du ? 'Du ' + j(this.filtres.du) : 'Jusqu’ici'}${this.filtres.au ? ' au ' + j(this.filtres.au) : ''}${l && l.pages > 1 ? ` · feuille ${l.page + 1} sur ${l.pages}` : ''}`;
+  }
   filtres = {du: this.moisCourant + '-01', au: this.aujourdhui(), statut: '' as StatutDepense | '', categorie: null as number | null, service: '', recherche: ''};
   formulaire: {id: number | null; demande: DemandeDepense} = {id: null, demande: this.vierge()};
   fichier: File | null = null;
@@ -796,6 +817,7 @@ export class DepensesComponent implements OnInit {
   }
 
   private afficher(onglet: Onglet): void {
+    this.portion.debut();
     this.onglet.set(onglet);
     this.erreur.set('');
     switch (onglet) {

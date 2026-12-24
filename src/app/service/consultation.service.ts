@@ -1,4 +1,5 @@
 import { jetonWeb } from './session-web';
+import { ContexteSaisie, saisieDe } from '../hors-ligne/regles-hors-ligne';
 // consultation.service.ts
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -35,8 +36,8 @@ export class ConsultationService {
         return this.http.get<Patient[]>(this.baseUrl1, { headers: this.getAuthHeaders() });
       }
 
-    ajouterConsultation(consultation: any): Observable<any> {
-        return this.http.post<any>(`${this.baseUrl}/ajouter`, consultation, { headers: this.getAuthHeaders() });
+    ajouterConsultation(consultation: any, contexte: ContexteSaisie = {}): Observable<any> {
+        return this.http.post<any>(`${this.baseUrl}/ajouter`, consultation, { headers: this.getAuthHeaders(), context: saisieDe(contexte) });
     }
 
     modifierConsultation(id: number, consultation: Consultation): Observable<void> {

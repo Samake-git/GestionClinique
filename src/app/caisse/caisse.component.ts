@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,7 +10,7 @@ import { ServerPagesComponent } from '../shared/server-pages.component';
 import { PriseEnChargeComponent } from '../shared/prise-en-charge.component';
 import { ModaleComponent } from '../shared/modale.component';
 import { ConfirmationService } from '../shared/confirmation.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { ImpressionLocaleService } from '../hors-ligne/impression-locale';
 import { GuideComponent } from '../shared/guide.component';
 
 @Component({
@@ -19,13 +19,10 @@ import { GuideComponent } from '../shared/guide.component';
   templateUrl: './caisse.component.html',
   styleUrl: './caisse.component.css',
 })
-export class CaisseComponent implements OnInit, OnDestroy {
+export class CaisseComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly caisse = inject(CaisseService);
-  private readonly structures = inject(StructureService);
-  structure?: StructureOfficielle;
-  logoUrl?: string;
-  cachetUrl?: string;
+  private readonly impression = inject(ImpressionLocaleService);
   private readonly route = inject(ActivatedRoute);
   private readonly confirmations = inject(ConfirmationService);
   readonly modes: Record<ModeReglement, string> = {
@@ -74,12 +71,6 @@ export class CaisseComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.structures.lire().subscribe({next: structure => {
-      this.structure = structure;
-      if (structure.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
-      if (structure.cachet) this.structures.image('cachet').subscribe({next: image => this.cachetUrl = URL.createObjectURL(image)});
-    },
-      error: () => this.erreur = 'Coordonnées officielles indisponibles. Impression suspendue.'});
     const numero = this.route.snapshot.paramMap.get('ticketId');
     if (numero !== null) {
       if (!Number.isSafeInteger(Number(numero)) || Number(numero) <= 0) {
@@ -90,11 +81,6 @@ export class CaisseComponent implements OnInit, OnDestroy {
     }
     this.charger();
   }
-  ngOnDestroy(): void {
-    if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
-    if (this.cachetUrl) URL.revokeObjectURL(this.cachetUrl);
-  }
-
   charger(page = this.page, recherche = this.rechercheAppliquee): void {
     if (this.chargement || this.envoi) return;
     this.chargement = true;
@@ -187,7 +173,7 @@ export class CaisseComponent implements OnInit, OnDestroy {
 
   annuler(reglement: Reglement): void {
     this.confirmations.motif({
-      titre: `Annuler le reçu nº ${reglement.id} ?`, danger: true, bouton: 'Annuler le reçu', icone: 'undo',
+      titre: `Annuler le reçu nº ${reglement.numero ?? reglement.id} ?`, danger: true, bouton: 'Annuler le reçu', icone: 'undo',
       texte: `${this.fcfa(reglement.montant)} en ${this.modes[reglement.mode].toLowerCase()} seront retirés de l’encaissé. L’annulation reste tracée.`,
       motif: 'Motif de l’annulation',
     }).subscribe(motif => {
@@ -198,81 +184,33 @@ export class CaisseComponent implements OnInit, OnDestroy {
   imprimer(reglement: Reglement): void {
     const facture = this.dossier?.facture;
     const visite = this.dossier?.visite;
-    if (!facture || !visite || reglement.annuleLe || !this.structure) return;
-    this.imprimerDocument(`Reçu ${this.structure.nom} ${reglement.id}`, [
-      `${this.structure.nom} — REÇU DE RÈGLEMENT`,
-      `Reçu nº ${reglement.id} · Facture nº ${facture.id}`,
-      `Visite nº ${visite.ticketId} · ${visite.prenom} ${visite.nom}`,
-      new Date(reglement.datePaiement).toLocaleString('fr-FR'),
-      '',
-      `Montant de ce règlement : ${this.fcfa(reglement.montant)}`,
-      `Mode : ${this.modes[reglement.mode]}${reglement.referenceExterne ? ' · Réf. ' + reglement.referenceExterne : ''}`,
-      `Compte de caisse nº ${reglement.caissierId}`,
-    ]);
+    if (!facture || !visite || reglement.annuleLe) return;
+    void this.impression.documentCaisse({
+      titre: 'Reçu de paiement', numero: String(reglement.id), date: reglement.datePaiement, signature: `Caisse, ${reglement.caissierAffiche ?? 'compte nº ' + reglement.caissierId}`,
+      infos: [['Patient', `${visite.prenom} ${visite.nom}`], ['Visite', `nº ${visite.ticketNumero ?? visite.ticketId}`], ['Facture', `nº ${facture.numero ?? facture.id}`],
+        ['Payé par', this.modes[reglement.mode] + (reglement.referenceExterne ? ` · réf. ${reglement.referenceExterne}` : '')]],
+      lignes: [{libelle: `Règlement de la facture nº ${facture.numero ?? facture.id}`, precision: facture.lignes.map(l => l.libelle).join(', '), montant: reglement.montant}],
+      totaux: [['Montant payé', reglement.montant], ['Reste à payer sur la facture', facture.reste]], enLettres: reglement.montant,
+    });
   }
 
   imprimerFacture(): void {
     const facture = this.dossier?.facture;
     const visite = this.dossier?.visite;
-    if (!facture || !visite || !this.structure) return;
-    this.imprimerDocument(`Facture ${this.structure.nom} ${facture.id}`, [
-      `${this.structure.nom} — FACTURE Nº ${facture.id}`,
-      `Visite nº ${visite.ticketId} · ${visite.prenom} ${visite.nom}`,
-      new Date(facture.dateCreation).toLocaleString('fr-FR'),
-      '',
-      ...facture.lignes.map(ligne =>
-        `${ligne.libelle} · ${ligne.quantite} × ${this.fcfa(ligne.prixUnitaire)} = ${this.fcfa(ligne.quantite * ligne.prixUnitaire)}`),
-      '',
-      `Total : ${this.fcfa(facture.total)}`,
-      ...(facture.priseEnCharge ? [
-        `Prise en charge ${facture.priseEnCharge.organisme} (${facture.priseEnCharge.taux} %, assuré nº ${facture.priseEnCharge.numeroAssure}) : `
-          + this.fcfa(facture.partAssureur),
-        `Part du patient : ${this.fcfa(facture.total - facture.partAssureur)}`,
-      ] : []),
-      `Encaissé : ${this.fcfa(facture.encaisse)}`,
-      `Reste à payer : ${this.fcfa(facture.reste)}`,
-    ]);
+    if (!facture || !visite) return;
+    const pec = facture.priseEnCharge;
+    void this.impression.documentCaisse({
+      titre: 'Facture', numero: String(facture.id), date: facture.dateCreation, signature: 'Pour la structure',
+      infos: [['Patient', `${visite.prenom} ${visite.nom}`], ['Visite', `nº ${visite.ticketNumero ?? visite.ticketId}`],
+        ['Organisme payeur', pec ? `${pec.organisme} (${pec.taux} %)` : null], ['Nº d’assuré', pec?.numeroAssure]],
+      lignes: facture.lignes.map(l => ({libelle: l.libelle, precision: `${l.quantite} × ${this.fcfa(l.prixUnitaire)}`, montant: l.quantite * l.prixUnitaire})),
+      totaux: [['Total', facture.total], ...(pec ? [[`Part de ${pec.organisme}`, facture.partAssureur], ['Part du patient', facture.total - facture.partAssureur]] as [string, number][] : []),
+        ['Déjà payé', facture.encaisse], ['Reste à payer', facture.reste]], enLettres: facture.total,
+    });
   }
 
   private fcfa(montant: number): string {
     return `${montant.toLocaleString('fr-FR')} FCFA`;
-  }
-
-  private async imprimerDocument(titre: string, lignes: string[]): Promise<void> {
-    if (!this.structure) return;
-    lignes.splice(1, 0, [this.structure.adresse, this.structure.telephone, this.structure.email,
-      this.structure.agrement ? `Agrément ${this.structure.agrement}` : ''].filter(Boolean).join(' · '));
-    if (this.structure.piedDePage) lignes.push('', this.structure.piedDePage);
-    const fenetre = window.open('', '_blank', 'width=600,height=700');
-    if (!fenetre) {
-      this.erreur = 'Autorisez la fenêtre d’impression du document.';
-      return;
-    }
-    fenetre.opener = null;
-    fenetre.document.title = titre;
-    const contenu = fenetre.document.createElement('pre');
-    contenu.style.whiteSpace = 'pre-wrap';
-    contenu.textContent = lignes.join('\n');
-    fenetre.document.body.append(contenu);
-    const images: HTMLImageElement[] = [];
-    if (this.logoUrl) {
-      const logo = fenetre.document.createElement('img');
-      logo.src = this.logoUrl;
-      logo.alt = 'Logo de la structure';
-      logo.style.cssText = 'display:block;max-width:100px;max-height:70px;margin:1.5rem 0';
-      fenetre.document.body.insertBefore(logo, contenu);
-      images.push(logo);
-    }
-    if (this.cachetUrl) {
-      const cachet = fenetre.document.createElement('img');
-      cachet.src = this.cachetUrl;
-      cachet.alt = 'Cachet de la structure';
-      cachet.style.cssText = 'display:block;max-width:110px;max-height:80px;margin:1rem 0';
-      fenetre.document.body.append(cachet);
-      images.push(cachet);
-    }
-    await Promise.all(images.map(image => image.decode().catch(() => undefined)));
-    fenetre.print();
   }
 
   private enregistrer(action: string, donnees: object, message: string, apres?: () => void): void {

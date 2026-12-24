@@ -1,9 +1,12 @@
+import { messageErreur } from '../shared/message-erreur';
 import { Component, DestroyRef, effect, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { debounceTime, finalize, Subject, switchMap, catchError, of } from 'rxjs';
 import { AlerteOrdonnance, ContexteOrdonnance, MedicamentSuggere, Prescription, PrescriptionDetail } from '../interfaces/prescription.model';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
+import { alertesLocales } from './alertes-locales';
 import { PrescriptionService } from '../service/prescription.service';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ModaleComponent } from '../shared/modale.component';
@@ -52,6 +55,7 @@ export class RedactionOrdonnanceComponent {
     commentaire: ['', Validators.maxLength(1000)],
   });
   private readonly controle = new Subject<void>();
+  private readonly hl = inject(HorsLigneService);
 
   constructor() {
     effect(() => {
@@ -62,7 +66,9 @@ export class RedactionOrdonnanceComponent {
     this.controle.pipe(debounceTime(400), switchMap(() => {
       const noms = this.lignes.controls.map(l => l.controls.nomMedicament.value.trim()).filter(Boolean);
       if (!this.patient || !noms.length) return of([] as AlerteOrdonnance[]);
-      return this.prescriptions.controler(this.patient.id, this.entete.controls.poids.value, noms).pipe(catchError(() => of([] as AlerteOrdonnance[])));
+      // Coupure : mêmes vérifications sur ce poste, avec les allergies déjà reçues pour ce patient.
+      const poids = this.entete.controls.poids.value, local = () => of(alertesLocales(this.contexte, poids, noms));
+      return this.hl.enLigne() && this.patient.id > 0 ? this.prescriptions.controler(this.patient.id, poids, noms).pipe(catchError(local)) : local();
     }), takeUntilDestroyed()).subscribe(alertes => {
       if (alertes.some(a => a.niveau === 'DANGER') && !this.alertes.some(a => a.niveau === 'DANGER')) this.alertesLues = false;
       this.alertes = alertes;
@@ -102,7 +108,7 @@ export class RedactionOrdonnanceComponent {
       this.contexte = contexte;
       if (this.entete.controls.poids.value === null && contexte.poids) this.entete.controls.poids.setValue(contexte.poids);
       this.controle.next();
-    }});
+    }, error: () => this.controle.next()});
   }
 
   ajouterLigne(): void {
@@ -205,9 +211,9 @@ export class RedactionOrdonnanceComponent {
       commentaire: entete.commentaire.trim(),
       lignes: this.lignes.getRawValue().map(l => ({...l, forme: l.forme || null, voie: l.voie || null,
         quantite: l.quantite || null, instructions: l.instructions || undefined})),
-    }).pipe(finalize(() => this.enregistrement = false)).subscribe({
+    }, {patient: {...this.patient, sexe: this.contexte?.sexe ?? this.patient.sexe, age: this.contexte?.ageAnnees ?? this.patient.ageActuel ?? this.patient.age}}).pipe(finalize(() => this.enregistrement = false)).subscribe({
       next: ordonnance => this.creee.emit(ordonnance),
-      error: erreur => this.erreur = erreur?.error?.detail ?? 'Enregistrement impossible. Vérifiez votre connexion et réessayez.',
+      error: erreur => this.erreur = messageErreur(erreur, 'Enregistrement impossible. Vérifiez votre connexion et réessayez.'),
     });
   }
 }

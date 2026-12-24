@@ -1,3 +1,4 @@
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, Injectable, OnInit, signal } from '@angular/core';
@@ -46,7 +47,7 @@ const LIBELLES: Record<Statut, string> = {
 /** Rapport mensuel d'activités (RMA) pour le SNIS : produit seul à partir des saisies, validé, figé, exporté vers DHIS2. */
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, MatIconModule, ModaleComponent],
+  imports: [EnteteDocumentComponent, PiedDocumentComponent, DatePipe, FormsModule, MatIconModule, ModaleComponent],
   host: {class: 'report-page'},
   template: `
 <main class="ui-page rma">
@@ -73,6 +74,7 @@ const LIBELLES: Record<Statut, string> = {
       @if (erreur()) { <p class="alerte" role="alert">{{ erreur() }}</p> }
       @if (message()) { <p class="succes" role="status">{{ message() }}</p> }
       @if (r(); as r) {
+        <app-entete-document impression titre="Rapport mensuel d’activités" [numero]="r.libelleMois" [precision]="r.district ? 'District de ' + r.district : ''" />
         <div class="entete-rapport">
           <div>
             <h2>RMA · {{ r.libelleMois }}</h2>
@@ -137,6 +139,7 @@ const LIBELLES: Record<Statut, string> = {
           <div><span>Établi par</span><b>{{ r.validePar || '……………………' }}</b></div>
           <div><span>Visa du médecin-chef / DTC</span><b>……………………</b></div>
         </footer>
+        <app-pied-document impression />
       } @else if (!erreur()) { <p class="muted">Calcul du rapport…</p> }
     </section>
   </div>
@@ -164,7 +167,8 @@ const LIBELLES: Record<Statut, string> = {
 </app-modale>
 
 <app-modale [ouverte]="parametresOuverts()" titre="Paramètres DHIS2" sousTitre="Identifiants fournis par le district (gestionnaire DHIS2)" icone="settings"
-            largeur="52rem" [occupee]="envoi()" (fermee)="parametresOuverts.set(false)">
+            largeur="52rem" [occupee]="envoi()" (fermee)="erreur.set(''); parametresOuverts.set(false)">
+  @if (erreur()) { <p class="alerte" role="alert">{{ erreur() }}</p> }
   @if (p(); as p) {
     <div class="grille">
       <label class="ui-field">Unité d’organisation (UID de votre structure)<input type="text" [(ngModel)]="p.orgUnit" maxlength="11" placeholder="ex. DiszpKrYNg8"></label>
@@ -175,6 +179,16 @@ const LIBELLES: Record<Statut, string> = {
     <h4>Correspondance des indicateurs</h4>
     <p class="note">Pour chaque chiffre, collez l’identifiant de l’élément de données DHIS2, suivi si besoin d’un point et de la combinaison de catégories
       (ex. <code>fbfJHSPpUQD.pq2XI5kz2BY</code>). Les chiffres laissés vides ne partent pas dans l’export.</p>
+    <div class="partage">
+      <span>{{ nombreCorrespondances(p) }} / {{ codes().length }} indicateurs reliés.</span>
+      <label class="ui-button"><mat-icon aria-hidden="true">upload_file</mat-icon> Importer un fichier
+        <input type="file" accept=".csv,.txt" (change)="importerCorrespondances($event)" hidden></label>
+      <button class="ui-button" type="button" (click)="exporterCorrespondances()" [disabled]="!nombreCorrespondances(p)">
+        <mat-icon aria-hidden="true">download</mat-icon> Exporter</button>
+    </div>
+    <p class="note">Une seule structure du district fait ce travail : elle exporte le fichier, les autres l’importent
+      (une ligne par indicateur : <code>code;identifiant</code>). L’import complète et remplace, sans rien effacer.</p>
+    @if (bilanImport()) { <p class="note bilan-import" role="status">{{ bilanImport() }}</p> }
     <input class="filtre-codes" type="search" [(ngModel)]="filtreCodes" placeholder="Filtrer les indicateurs…" aria-label="Filtrer les indicateurs">
     <div class="codes">
       @for (c of codes(); track c.code) {
@@ -186,11 +200,15 @@ const LIBELLES: Record<Statut, string> = {
     </div>
   }
   <ng-container actions>
-    <button class="ui-button" type="button" (click)="parametresOuverts.set(false)">Annuler</button>
+    <button class="ui-button" type="button" (click)="erreur.set(''); parametresOuverts.set(false)">Annuler</button>
     <button class="ui-button primary" type="button" (click)="enregistrerParametres()" [disabled]="envoi()"><mat-icon aria-hidden="true">save</mat-icon> Enregistrer</button>
   </ng-container>
 </app-modale>`,
   styles: [`
+    .partage { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0; }
+    .partage span { flex: 1 1 12rem; font-weight: 600; }
+    .partage label.ui-button { cursor: pointer; }
+    .bilan-import { color: #0f5f55; font-weight: 600; }
     .disposition { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; align-items: start; }
     @media (max-width: 900px) { .disposition { grid-template-columns: minmax(0, 1fr); } .mois-liste { flex-direction: row; overflow-x: auto; } }
     .mois-liste { display: flex; flex-direction: column; gap: .3rem; position: sticky; top: 1rem; }
@@ -344,16 +362,55 @@ export class RapportMensuelComponent implements OnInit {
   }
 
   ouvrirParametres(): void {
-    this.api.parametres().subscribe({next: p => { this.p.set({...p, correspondances: {...p.correspondances}}); this.parametresOuverts.set(true); }});
+    this.api.parametres().subscribe({next: p => { this.erreur.set(''); this.bilanImport.set(''); this.p.set({...p, correspondances: {...p.correspondances}}); this.parametresOuverts.set(true); }});
   }
   enregistrerParametres(): void {
     const p = this.p();
     if (!p) return;
     this.envoi.set(true);
+    this.erreur.set('');
     this.api.enregistrer(p).pipe(finalize(() => this.envoi.set(false))).subscribe({
       next: () => { this.parametresOuverts.set(false); this.message.set('Paramètres DHIS2 enregistrés.'); this.charger(); },
       error: e => this.erreur.set(e.error?.detail ?? 'Enregistrement impossible.'),
     });
+  }
+
+  readonly bilanImport = signal('');
+  nombreCorrespondances(p: Parametres): number { return Object.values(p.correspondances).filter(v => !!v?.trim()).length; }
+
+  /** Fichier du district (ou d'une autre structure) : « code;identifiant » par ligne ; séparateur ; , ou tabulation. */
+  importerCorrespondances(e: Event): void {
+    const champ = e.target as HTMLInputElement;
+    const fichier = champ.files?.[0];
+    champ.value = '';
+    const p = this.p();
+    if (!fichier || !p) return;
+    if (fichier.size > 512 * 1024) { this.bilanImport.set('Fichier trop lourd (512 Ko au plus).'); return; }
+    fichier.text().then(texte => {
+      const connus = new Set(this.codes().map(c => c.code));
+      const cible = /^[A-Za-z][A-Za-z0-9]{10}(\.[A-Za-z][A-Za-z0-9]{10})?$/;
+      let relies = 0, inconnus = 0, invalides = 0;
+      const correspondances = {...p.correspondances};
+      for (const ligne of texte.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        const [code, valeur] = ligne.split(/[;,\t]/).map(x => (x ?? '').trim().replace(/^"|"$/g, ''));
+        if (!code || !valeur || code.toLowerCase() === 'code') continue;
+        if (!connus.has(code)) { inconnus++; continue; }
+        if (!cible.test(valeur)) { invalides++; continue; }
+        correspondances[code] = valeur;
+        relies++;
+      }
+      this.p.set({...p, correspondances});
+      this.bilanImport.set(`${relies} indicateur(s) relié(s)` + (inconnus ? `, ${inconnus} code(s) inconnu(s) ignoré(s)` : '')
+        + (invalides ? `, ${invalides} identifiant(s) mal formé(s) ignoré(s)` : '') + '. Vérifiez puis enregistrez.');
+    }).catch(() => this.bilanImport.set('Fichier illisible.'));
+  }
+
+  exporterCorrespondances(): void {
+    const p = this.p();
+    if (!p) return;
+    const lignes = ['code;identifiant;libelle', ...this.codes().filter(c => p.correspondances[c.code]?.trim())
+      .map(c => `${c.code};${p.correspondances[c.code].trim()};${c.libelle.replace(/;/g, ',')}`)];
+    this.telecharger(new Blob(['\uFEFF' + lignes.join('\r\n')], {type: 'text/csv;charset=utf-8'}), 'correspondances-dhis2.csv');
   }
 
   aller(e: Event, id: string): void { e.preventDefault(); document.getElementById(id)?.scrollIntoView({behavior: 'smooth'}); }

@@ -3,7 +3,7 @@
     <a class="retour" routerLink="/tickets"><mat-icon aria-hidden="true">arrow_back</mat-icon> Retour aux tickets</a>
     <header class="ui-heading">
       <div><h1>Triage et soins infirmiers</h1>
-        @if (fiche; as dossier) { <p>{{ dossier.prenom }} {{ dossier.nom }} · Ticket nº {{ dossier.ticketId }}</p> }
+        @if (fiche; as dossier) { <p>{{ dossier.prenom }} {{ dossier.nom }} · Ticket nº {{ dossier.ticketNumero ?? dossier.ticketId }}</p> }
         @else { <p>Constantes, priorité et soins réalisés à l’accueil.</p> }
       </div>
       @if (peutEcrire) {
@@ -28,7 +28,8 @@
       @if (derniere; as saisie) {
         <div class="entete">
           <span class="priorite" [attr.data-priorite]="saisie.priorite">{{ priorites[saisie.priorite] }}</span>
-          <small>Version {{ saisie.revision }} · {{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ saisie.auteurId }}</small>
+          @if (saisie.revision) { <small>Version {{ saisie.revision }} · {{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · {{ saisie.auteurAffiche || 'compte nº ' + saisie.auteurId }}</small> }
+          @else { <small>Gardé sur ce poste à {{ saisie.dateSaisie | date:'HH:mm' }}, partira au retour du réseau</small> }
         </div>
         <dl class="constantes">
           <div><dt><mat-icon aria-hidden="true">device_thermostat</mat-icon> Température</dt>
@@ -71,7 +72,7 @@
           @for (saisie of dossier.revisions.slice(1); track saisie.revision) {
             <div class="version">
               <strong>Version {{ saisie.revision }} · {{ priorites[saisie.priorite] }}</strong>
-              <small>{{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ saisie.auteurId }}</small>
+              <small>{{ saisie.dateSaisie | date:'dd/MM/yyyy HH:mm' }} · {{ saisie.auteurAffiche || 'compte nº ' + saisie.auteurId }}</small>
               <span>
                 @if (saisie.temperature !== null) { {{ saisie.temperature }} °C · }
                 @if (saisie.systolique !== null) { {{ saisie.systolique }}/{{ saisie.diastolique }} mmHg · }

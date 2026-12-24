@@ -19,6 +19,14 @@ export interface Lot extends Omit<Reception, 'quantite' | 'medicamentId'> {
   disponible: number;
   quantiteInitiale: number;
   expire: boolean;
+  /** Prix à l’unité, connu quand on choisit le lot à remettre ; 0 : aucun prix au référentiel. */
+  prixVente?: number | null;
+}
+export type TypeSortie = 'PERIME' | 'CASSE' | 'PERTE' | 'USAGE_INTERNE' | 'RETOUR_FOURNISSEUR';
+/** Sortie hors vente ou écart d'inventaire. */
+export interface MouvementStock {
+  id: number; lotId: number; produit: string; numeroLot: string; type: TypeSortie | 'INVENTAIRE'; libelle: string;
+  variation: number; stockApres: number; motif: string | null; auteur: string | null; faitLe: string;
 }
 export interface Mouvement {
   id: number;
@@ -32,7 +40,7 @@ export interface Mouvement {
   annulePar: number | null;
   motifAnnulation: string | null;
 }
-export interface OrdonnanceAServir { id: number; patient: string; date: string | null; prescripteur: string | null; medicaments: number; }
+export interface OrdonnanceAServir { id: number; numero?: number; patient: string; date: string | null; prescripteur: string | null; medicaments: number; }
 
 export interface LigneOrdonnance {
   id: number;
@@ -56,7 +64,7 @@ export interface RecuPharmacie {
   montant: number;
   mode: ModeReglement;
   datePaiement: string;
-  caissierId: number | null;
+  caissierId: number | null; caissierAffiche?: string;
   referenceExterne: string | null;
   annuleLe: string | null;
   annulePar: number | null;
@@ -67,7 +75,7 @@ export interface FacturationPharmacie {
   partAssureur: number; priseEnCharge: PriseEnChargeVue | null;
 }
 export interface Ordonnance {
-  id: number; patient: string | null; lignes: LigneOrdonnance[]; facturation: FacturationPharmacie; patientId: number | null;
+  id: number; numero?: number; patient: string | null; lignes: LigneOrdonnance[]; facturation: FacturationPharmacie; patientId: number | null;
 }
 export interface Remise { detailId: number; lotId: number; quantite: number; quantiteAutorisee: number; reference: string; }
 export interface FicheMedicament {
@@ -106,6 +114,19 @@ export class PharmacieService {
 
   lots(recherche: string, page: number, disponible = false): Observable<PageServeur<Lot>> {
     return this.page<Lot>(`${this.base}/lots`, {recherche, page, disponible});
+  }
+
+  sortir(lotId: number, type: TypeSortie, quantite: number, motif: string | null) {
+    return this.http.post<Lot>(`${this.base}/lots/${lotId}/sortie`, {type, quantite, motif}, this.options());
+  }
+
+  /** attendu : stock affiché pendant le comptage ; le serveur refuse si une vente est passée entre-temps. */
+  inventorier(lotId: number, compte: number, attendu: number, motif: string | null) {
+    return this.http.post<Lot>(`${this.base}/lots/${lotId}/inventaire`, {compte, attendu, motif}, this.options());
+  }
+
+  mouvementsStock(recherche: string, page: number): Observable<PageServeur<MouvementStock>> {
+    return this.page<MouvementStock>(`${this.base}/mouvements`, {recherche, page});
   }
 
   recevoir(reception: Reception) {

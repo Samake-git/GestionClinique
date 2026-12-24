@@ -1,5 +1,5 @@
 .jour { display: flex; align-items: center; gap: .5rem; }
-.jour strong { min-width: 12rem; text-align: center; text-transform: capitalize; }
+.jour strong { min-width: 12rem; text-align: center; }
 .ui-alerte { margin-bottom: 1rem; }
 .vide { color: var(--muted); margin: 0; }
 

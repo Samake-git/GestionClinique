@@ -7,11 +7,13 @@
   } @else if (!sejour) {
     <div class="ui-squelette" aria-hidden="true"><div style="height: 7rem"></div><div style="height: 14rem"></div></div>
   } @else {
+    <app-entete-document impression service="Service d’hospitalisation" titre="Fiche de séjour" [numero]="'Séjour nº ' + (sejour.numero ?? sejour.id)"
+      [precision]="sejour.enCours ? 'Situation provisoire, séjour en cours' : 'Séjour terminé'" />
     <header class="entete">
       <span class="avatar" aria-hidden="true"><mat-icon>{{ sejour.enCours ? 'hotel' : 'logout' }}</mat-icon></span>
       <div class="identite">
         <h1>{{ sejour.patient }}</h1>
-        <p>{{ sejour.numeroDossier ? 'Dossier ' + sejour.numeroDossier + ' · ' : '' }}Séjour nº {{ sejour.id }}
+        <p>{{ sejour.numeroDossier ? 'Dossier ' + sejour.numeroDossier + ' · ' : '' }}Séjour nº {{ sejour.numero ?? sejour.id }}
           @if (sejour.enCours) { <span class="ui-tag">Hospitalisé · J{{ nuits || 1 }}</span> }
           @else { <span class="ui-tag neutral">Sorti le {{ sejour.sortieLe | date:'dd/MM/yyyy' }}</span> }</p>
       </div>
@@ -23,7 +25,11 @@
           <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id]"><mat-icon aria-hidden="true">vaccines</mat-icon> Fiche de soins</a>
           <a class="ui-button" [routerLink]="['/soins/sejours', sejour.id, 'temperature']"><mat-icon aria-hidden="true">device_thermostat</mat-icon> Feuille de température</a>
         }
+        @if (!sejour.enCours) {
+          <button class="ui-button primary" type="button" (click)="imprimerCompteRendu()" [disabled]="occupe"><mat-icon aria-hidden="true">description</mat-icon> Compte rendu de sortie</button>
+        }
         @if (peutModifier) {
+          <button class="ui-button" type="button" (click)="ouvrir('admission')"><mat-icon aria-hidden="true">edit</mat-icon> Corriger l’admission</button>
           <button class="ui-button" type="button" (click)="ouvrir('transfert')"><mat-icon aria-hidden="true">swap_horiz</mat-icon> Transférer</button>
           <button class="ui-button primary" type="button" (click)="ouvrir('sortie')"><mat-icon aria-hidden="true">logout</mat-icon> Sortie</button>
         }
@@ -38,7 +44,7 @@
       <div><dt>{{ sejour.enCours ? 'Lit actuel' : 'Dernier lit' }}</dt><dd>{{ sejour.unite }}<small>Chambre {{ sejour.chambre }} · lit {{ sejour.lit }}</small></dd></div>
       <div><dt>Entrée</dt><dd>{{ sejour.entreeLe | date:'dd/MM/yyyy' }}<small>à {{ sejour.entreeLe | date:'HH:mm' }}</small></dd></div>
       <div><dt>{{ sejour.enCours ? 'Sortie prévue' : 'Mode de sortie' }}</dt>
-        <dd>@if (sejour.enCours) { {{ sejour.sortiePrevue ? (sejour.sortiePrevue | date:'dd/MM/yyyy') : 'Non fixée' }} }
+        <dd>@if (sejour.enCours) { {{ sejour.sortiePrevue ? (sejour.sortiePrevue | date:'dd/MM/yyyy') : 'Non fixée' }} @if (sejour.sortieDepassee) { <span class="ui-tag warning">Date dépassée</span> } }
           @else { {{ sejour.modeSortie ? sorties[sejour.modeSortie] : '—' }} }</dd></div>
       <div><dt>Médecin référent</dt><dd>{{ sejour.medecinReferent || 'Non renseigné' }}</dd></div>
       <div class="large"><dt>Motif d’hospitalisation</dt><dd class="texte">{{ sejour.motif }}</dd></div>
@@ -91,7 +97,7 @@
       </div>
       <!-- Acompte ou solde : tout se paie à la caisse, le service voit seulement l'état du paiement. -->
       <app-situation-caisse [patientId]="sejour.patientId" source="SEJOUR" [sourceId]="sejour.id"
-        [version]="sejour.facturation.total + sejour.facturation.encaisse" />
+        [version]="sejour.facturation.total + sejour.facturation.encaisse + (sejour.enCours ? 0 : 0.5)" />
       <dl class="totaux">
         <div><dt>Nuitées</dt><dd>{{ fcfa(sejour.facturation.nuitees) }}</dd></div>
         <div><dt>Actes</dt><dd>{{ fcfa(sejour.facturation.actes) }}</dd></div>
@@ -120,8 +126,28 @@
         </ul>
       }
     </section>
+    <app-pied-document impression [signataires]="signataires" />
   }
 </main>
+
+<app-modale [ouverte]="modale === 'admission'" titre="Corriger l’admission" icone="edit" largeur="40rem" [occupee]="occupe" (fermee)="fermer()">
+  <form id="form-correction" class="ui-grille" (ngSubmit)="corriger()">
+    <label class="ui-field large">Motif d’hospitalisation
+      <textarea name="motif" [(ngModel)]="correction.motif" maxlength="300" rows="2" required></textarea></label>
+    @if (sejour?.medecinReferent && !sejour?.medecinId) { <p class="aide large">Ce nom a été écrit à la main. Choisissez son compte ci-dessous pour relier le séjour à ce médecin.</p> }
+    @if (modale === 'admission') {
+      <app-choix-medecin class="large" libelle="Médecin référent" [facultatif]="sejour?.medecinReferent && !sejour?.medecinId ? 'Garder « ' + sejour!.medecinReferent + ' »' : 'Aucun médecin désigné'" [sagesFemmes]="true" [medecinId]="correction.medecinId"
+                         (medecinChange)="correction.medecinId = $event?.id ?? null" />
+    }
+    <label class="ui-field">Sortie prévue
+      <app-calendrier mode="champ" name="sortiePrevue" [(ngModel)]="correction.sortiePrevue"></app-calendrier></label>
+  </form>
+  @if (erreur && modale === 'admission') { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+  <ng-container actions>
+    <button class="ui-button" type="button" (click)="fermer()" [disabled]="occupe">Annuler</button>
+    <button class="ui-button primary" type="submit" form="form-correction" [disabled]="occupe || !correction.motif.trim()">Enregistrer</button>
+  </ng-container>
+</app-modale>
 
 <app-modale [ouverte]="modale === 'transfert'" titre="Transférer le patient" icone="swap_horiz" largeur="34rem"
   [sousTitre]="sejour ? 'Actuellement : ' + sejour.unite + ', chambre ' + sejour.chambre + ', lit ' + sejour.lit : ''"
@@ -144,14 +170,14 @@
 </app-modale>
 
 <app-modale [ouverte]="modale === 'sortie'" titre="Enregistrer la sortie" icone="logout" largeur="34rem"
-  sousTitre="Le séjour est clôturé et le lit part au nettoyage. Les encaissements restent possibles." [occupee]="occupe" (fermee)="fermer()">
+  sousTitre="Le séjour est clôturé et le lit part au nettoyage. Le compte rendu s’imprime ensuite." [occupee]="occupe" (fermee)="fermer()">
   <form id="form-sortie" class="ui-grille" (ngSubmit)="sortir()">
     <div class="choix-sortie large" role="radiogroup" aria-label="Mode de sortie">
       @for (m of sortiesListe; track m[0]) {
         <label [class.choisi]="modeSortie === m[0]"><input type="radio" name="mode" [value]="m[0]" [(ngModel)]="modeSortie"> {{ m[1] }}</label>
       }
     </div>
-    <label class="ui-field large">Résumé de sortie <small class="aide">· facultatif</small>
+    <label class="ui-field large"><span>Résumé de sortie <small class="aide">· facultatif</small></span>
       <textarea name="resume" [(ngModel)]="resume" maxlength="2000" rows="4" placeholder="Diagnostic de sortie, traitement, consignes, rendez-vous de contrôle…"></textarea></label>
     @if (sejour && sejour.facturation.reste > 0) {
       <p class="ui-alerte large">Reste à payer : {{ fcfa(sejour.facturation.reste) }}. La sortie reste possible ; le solde pourra être encaissé ensuite.</p>
@@ -179,7 +205,7 @@
 </app-modale>
 
 <app-modale [ouverte]="modale === 'encaissement'" titre="Encaisser le séjour" icone="point_of_sale" largeur="32rem"
-  [sousTitre]="sejour ? 'Séjour nº ' + sejour.id + ' · reste ' + fcfa(sejour.facturation.reste) : ''" [occupee]="occupe" (fermee)="fermer()">
+  [sousTitre]="sejour ? 'Séjour nº ' + (sejour.numero ?? sejour.id) + ' · reste ' + fcfa(sejour.facturation.reste) : ''" [occupee]="occupe" (fermee)="fermer()">
   <form id="form-reglement-sejour" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="paiement">
     <div class="modes" role="radiogroup" aria-label="Mode de règlement">
       @for (option of modesListe; track option.cle) {

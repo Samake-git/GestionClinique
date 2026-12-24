@@ -1,3 +1,4 @@
+import { messageErreur } from '../shared/message-erreur';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -165,7 +166,7 @@ export class ResultatExamenComponent implements OnInit {
         this.snackBar.open(selection ? 'Résultat modifié.' : 'Résultat enregistré.', 'Fermer', {duration: 3000});
         this.liste.charger();
       },
-      error: () => this.erreurFormulaire = 'Enregistrement impossible. Réessayez.',
+      error: e => this.erreurFormulaire = messageErreur(e, 'Enregistrement impossible. Réessayez.'),
     });
   }
 
@@ -178,7 +179,7 @@ export class ResultatExamenComponent implements OnInit {
         this.suppression = r.id;
         this.resultats.deleteResultatExamen(r.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
           next: () => { this.snackBar.open('Résultat supprimé.', 'Fermer', {duration: 3000}); this.liste.charger(); },
-          error: () => this.snackBar.open('Suppression impossible. Réessayez.', 'Fermer', {duration: 5000}),
+          error: e => this.snackBar.open(messageErreur(e, 'Suppression impossible. Réessayez.'), 'Fermer', {duration: 6000}),
         });
       });
   }

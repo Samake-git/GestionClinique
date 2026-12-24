@@ -28,8 +28,9 @@ export interface Couverture {
   tauxActes: number; tauxPharmacie: number; tauxHospitalisation: number; plafondParDocument: number | null;
 }
 export interface LigneBordereau {
-  id: number; source: SourcePriseEnCharge; sourceId: number; patient: string; numeroAssure: string; numeroBon: string | null;
+  id: number; source: SourcePriseEnCharge; sourceId: number; sourceNumero?: number; patient: string; numeroAssure: string; numeroBon: string | null;
   date: string; taux: number; montantDocument: number; montantAssureur: number; montantRejete: number; motifRejet: string | null; pret: boolean;
+  qualite?: QualiteAssure; assurePrincipal?: string | null; convention?: string;
 }
 export interface ResumeBordereau {
   id: number; numero: string; organismeId: number; organisme: string; debut: string; fin: string; statut: StatutBordereau;
@@ -40,7 +41,8 @@ export interface RecuOrganisme {
   id: number; montant: number; mode: ModeReglement; datePaiement: string; referenceExterne: string | null;
   annuleLe: string | null; motifAnnulation: string | null;
 }
-export interface DetailBordereau { resume: ResumeBordereau; adresseOrganisme: string | null; lignes: LigneBordereau[]; paiements: RecuOrganisme[]; }
+export interface DetailBordereau { resume: ResumeBordereau; adresseOrganisme: string | null;
+  destinataire?: {type: TypeOrganisme; telephone: string | null; email: string | null; delaiPaiementJours: number} | null; lignes: LigneBordereau[]; paiements: RecuOrganisme[]; }
 export interface Creance {
   organismeId: number; organisme: string; type: TypeOrganisme; aFacturer: number; documentsAFacturer: number;
   enAttente: number; enRetard: number; recu: number;
@@ -63,7 +65,7 @@ export const libellesTypes: Record<TypeOrganisme, string> = {
 export const libellesQualites: Record<QualiteAssure, string> = {
   ASSURE_PRINCIPAL: 'Assuré principal', CONJOINT: 'Conjoint', ENFANT: 'Enfant', AUTRE_AYANT_DROIT: 'Autre ayant droit',
 };
-export const libellesSources: Record<SourcePriseEnCharge, string> = {FACTURE: 'Visite', ORDONNANCE: 'Pharmacie', SEJOUR: 'Hospitalisation'};
+export const libellesSources: Record<SourcePriseEnCharge, string> = {FACTURE: 'Facture', ORDONNANCE: 'Ordonnance', SEJOUR: 'Séjour'};
 export const libellesStatuts: Record<StatutBordereau, string> = {EN_PREPARATION: 'En préparation', ENVOYE: 'Envoyé', REGLE: 'Réglé'};
 
 @Injectable({providedIn: 'root'})

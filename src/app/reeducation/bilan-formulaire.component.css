@@ -16,9 +16,10 @@ h3 { margin: 0; font: 700 1.15rem/1.3 var(--title-font); }
 /* Douleur */
 .eva { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: .3rem; }
 .eva button { --c: hsl(calc(140 - var(--n, 0) * 14) 62% 42%); aspect-ratio: 1; max-height: 3.2rem; border: 2px solid transparent; border-radius: 12px;
-  background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); font: 800 1.1rem/1 var(--title-font); cursor: pointer; }
+  /* La première couleur sert aux navigateurs anciens (Windows 7). */
+  background: #f1f6f5; background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); font: 800 1.1rem/1 var(--title-font); cursor: pointer; }
 .eva.petit button { max-height: 2.4rem; font-size: .9rem; }
-.eva button.choisi { background: var(--c); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 40%, transparent); }
+.eva button.choisi { background: var(--c); color: #fff; box-shadow: 0 4px 12px rgba(21, 43, 44, .25); }
 .eva button[data-eva="1"] { --n: 1; } .eva button[data-eva="2"] { --n: 2; } .eva button[data-eva="3"] { --n: 3; } .eva button[data-eva="4"] { --n: 4; }
 .eva button[data-eva="5"] { --n: 5; } .eva button[data-eva="6"] { --n: 6; } .eva button[data-eva="7"] { --n: 7; } .eva button[data-eva="8"] { --n: 8; }
 .eva button[data-eva="9"] { --n: 9; } .eva button[data-eva="10"] { --n: 10; }

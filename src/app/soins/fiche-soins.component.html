@@ -7,6 +7,7 @@
   } @else if (!fiche) {
     <div class="ui-squelette" aria-hidden="true"><div class="sq-hero"></div><div style="height: 18rem"></div></div>
   } @else {
+    <app-entete-document impression service="Soins infirmiers" titre="Fiche de soins" [numero]="'Séjour nº ' + (fiche.sejourNumero ?? fiche.sejourId)" [precision]="fiche.unite" />
     <header class="entete ui-panel">
       <span class="lit"><small>Chambre · lit</small><strong>{{ fiche.chambre }}·{{ fiche.lit }}</strong></span>
       <div class="identite">
@@ -23,6 +24,13 @@
         <button class="ui-button" type="button" (click)="imprimer()"><mat-icon aria-hidden="true">print</mat-icon> Imprimer</button>
       </div>
     </header>
+
+    @if (fiche.allergies?.length) {
+      <p class="ui-alerte allergies" role="note"><mat-icon aria-hidden="true">warning</mat-icon>
+        <span><strong>Allergie connue :</strong> {{ fiche.allergies!.join(', ') }}</span></p>
+    }
+
+    <app-consignes [patientId]="fiche.patientId" [sejourId]="fiche.sejourId" [nom]="fiche.patient" [lectureSeule]="!fiche.enCours" />
 
     <nav class="ui-onglets onglets no-print" aria-label="Fiche de soins">
       <button type="button" [class.actif]="onglet === 'planning'" [attr.aria-pressed]="onglet === 'planning'" (click)="changerOnglet('planning')">
@@ -59,6 +67,7 @@
                     @if (p.provenance === 'PATIENT') { <span class="dehors" title="Médicament acheté dehors par la famille"><mat-icon aria-hidden="true">shopping_bag</mat-icon> Acheté dehors</span> }
                   </strong>
                   @if (p.detail) { <small>{{ p.detail }}</small> }
+                  @if (allergie(p.libelle); as agent) { <small class="danger-allergie"><mat-icon aria-hidden="true">warning</mat-icon> Allergie à « {{ agent }} » : demandez au médecin avant de donner</small> }
                   @if (p.faiteLe) {
                     <small class="trace">{{ etats[p.etat] }} à {{ heure(p.faiteLe) }}@if (p.auteur) { par {{ p.auteur }} }@if (p.commentaire) { · « {{ p.commentaire }} » }</small>
                   }
@@ -66,7 +75,9 @@
                 <span class="etat">{{ etats[p.etat] }}</span>
                 @if (peutAdministrer) {
                   <div class="boutons no-print">
-                    @if (!p.administrationId) {
+                    @if (gardee(p)) {
+                      <small class="trace">Gardé sur ce poste, partira au retour du réseau</small>
+                    } @else if (!p.administrationId) {
                       <button class="ui-button primary" type="button" (click)="fait(p)" [disabled]="occupe || tropTot(p)"
                         [title]="tropTot(p) ? 'Disponible deux heures avant l’horaire prévu' : ''"><mat-icon aria-hidden="true">check</mat-icon> Fait</button>
                       <button class="ui-button" type="button" (click)="ouvrirNonFait(p)" [disabled]="occupe">Non fait</button>
@@ -105,6 +116,7 @@
               <li [class.annule]="a.annuleLe">
                 <time>{{ heure(a.faiteLe) }}</time>
                 <span><strong>{{ a.libelle }}</strong> · {{ etats[a.statut] }}@if (a.auteur) { · {{ a.auteur }} }
+                  @if (gardee(a)) { <small>Gardé sur ce poste, partira au retour du réseau</small> }
                   @if (a.facture && !a.annuleLe) { <span class="ui-tag">Facturé</span> }
                   @if (a.annuleLe) { <small>Annulé : {{ a.motifAnnulation }}</small> }</span>
               </li>
@@ -247,6 +259,7 @@
         }
       </section>
     }
+    <app-pied-document impression [signataires]="[{role: 'L’infirmier(ère)'}, {role: 'Le médecin'}]" />
   }
 </main>
 
@@ -297,9 +310,14 @@
         <input name="libelle" [(ngModel)]="ligne.libelle" maxlength="160" required placeholder="Ex. Pansement, sondage, aérosol…"></label>
     }
 
+    @if (allergiePrescription; as agent) {
+      <p class="ui-alerte allergies" role="alert"><mat-icon aria-hidden="true">warning</mat-icon>
+        <span><strong>Le patient est allergique à « {{ agent }} ».</strong> Choisissez un autre médicament, ou ajoutez-le seulement si c’est voulu.</span></p>
+    }
+
     <div class="ui-grille">
       <label class="ui-field"><span>Dose <small class="facultatif">· facultatif</small></span>
-        <input name="dose" [(ngModel)]="ligne.dose" maxlength="80" placeholder="Ex. 1 g, 2 comprimés"></label>
+        <input name="dose" [(ngModel)]="ligne.dose" maxlength="60" placeholder="Ex. 1 g, 2 comprimés"></label>
       @if (ligne.type === 'MEDICAMENT') {
         <label class="ui-field">Voie
           <select name="voie" [(ngModel)]="ligne.voie">@for (v of voiesListe; track v[0]) { <option [value]="v[0]">{{ v[1] }}</option> }</select></label>

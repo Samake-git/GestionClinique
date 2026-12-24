@@ -6,7 +6,7 @@ import {
   Admission, DossierGrossesse, libelle, libellesIssues, libellesLiquide, libellesModes, libellesRisques, libellesSexes, MaterniteService,
   Referentiels, sa, SuiviTravail,
 } from '../service/maternite.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { coordonnees, PapierService } from '../shared/papier.service';
 import { alerte, GROUPES, heureDepuis, ligneLimite } from './partographe';
 
 /** Un graphique du partogramme : zone de tracé de LARGEUR × hauteur, axe vertical de min à max. */
@@ -29,7 +29,8 @@ const HEURE = 3_600_000;
 })
 export class PartogrammeComponent implements OnInit, OnDestroy {
   private readonly service = inject(MaterniteService);
-  private readonly structures = inject(StructureService);
+  readonly papier = inject(PapierService);
+  readonly coordonnees = coordonnees;
   readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private stylePage?: HTMLStyleElement;
@@ -45,7 +46,6 @@ export class PartogrammeComponent implements OnInit, OnDestroy {
 
   dossier?: DossierGrossesse;
   ref?: Referentiels;
-  structure?: StructureOfficielle;
   erreur = '';
 
   readonly rcf: Echelle = {min: 80, max: 200, hauteur: 95};
@@ -141,7 +141,7 @@ export class PartogrammeComponent implements OnInit, OnDestroy {
       next: d => this.dossier = d,
       error: e => this.erreur = e.status === 404 ? 'Cette grossesse n’existe pas.' : 'Impossible de charger le partogramme.',
     });
-    this.structures.lire().subscribe({next: s => this.structure = s});
+    void this.papier.charger();
   }
 
   ngOnDestroy(): void { this.stylePage?.remove(); }

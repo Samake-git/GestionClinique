@@ -1,3 +1,9 @@
+/* Écriture et icônes livrées avec l'application : elles s'affichent aussi sans Internet. */
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/polices/dm-sans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/polices/dm-sans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Material Icons"; font-style: normal; font-weight: 400; font-display: block; src: url("/assets/polices/material-icons.woff2") format("woff2"); }
+.material-icons { font-family: "Material Icons"; font-weight: normal; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr; font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }
+html.icones-attendues .material-icons { color: transparent !important; }
 :root {
   --canvas: #f3f6f5;
   --ink: #152b2c;
@@ -23,7 +29,7 @@ body { margin: 0; font-family: var(--title-font); color: var(--ink); }
 :is(.workspace-content, app-modale) :where(a:not(.ui-button)) { text-underline-offset: .2em; }
 :is(.workspace-content, app-modale) :where(h1, h2, h3) { color: var(--ink); }
 :is(.workspace-content, app-modale) :where(form label) { color: var(--ink); }
-:is(.workspace-content, app-modale) :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea, .ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.mat-mdc-input-element), .ui-field select, .ui-field textarea),
+:is(.workspace-content, app-modale) :where(form input:not([type=checkbox]):not([type=radio]):not(.mat-mdc-input-element), form select, form textarea, .ui-recherche-code input, input[type=search]:not(.mat-mdc-input-element), .ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.mat-mdc-input-element), .ui-field select, .ui-field textarea),
 .ui-input, .page-controls select {
   padding: .65rem .8rem; border: 1px solid var(--control-line); border-radius: 9px; min-height: 44px; max-width: 100%;
   background: #fff; color: var(--ink); font: inherit;
@@ -57,6 +63,9 @@ body:has(.cdk-overlay-backdrop-showing) app-assistant-flottant { display: none; 
 .ui-button:not(.primary):not(:disabled):hover, .page-buttons button:not(:disabled):hover { background: #e9f3f2; }
 .ui-button:disabled, .page-buttons button:disabled { opacity: .55; cursor: default; }
 .ui-button.danger { color: #9b2836; }
+.texte-perdu { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .8rem; border: 1px solid #fcd34d; border-radius: 10px;
+  background: #fffbeb; color: #7c2d12; font-size: .88rem; font-weight: 400; }
+.texte-perdu span { flex: 1 1 16rem; overflow-wrap: anywhere; }
 .data-table-scroll { overflow: auto; width: 100%; }
 app-table-pages { display: block; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .data-table-scroll table { border-collapse: collapse; width: 100%; min-width: 100%; color: var(--ink); text-align: left; }
@@ -66,8 +75,13 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .data-table-scroll table :is(th, .mat-mdc-header-cell) { background: #eef4f2; color: #36524e; font-size: .82rem; font-weight: 700; }
 .data-table-scroll table :is(tbody tr, .mat-mdc-row):nth-child(even) { background: #f8fbfa; }
 .data-table-scroll table :is(tbody tr, .mat-mdc-row):is(:hover, :focus-within) { background: #ebf7f2; }
+.lien-texte { color: var(--accent); font-weight: 600; }
+/* Au doigt, un bouton en forme de lien a besoin de place autour de son texte. */
+@media (pointer: coarse) { button:is(.lien, .ui-tag, .puce, .a-completer) { min-height: 2.25rem !important; } button.btn-hors { min-width: 2.25rem; min-height: 2.25rem; } }
 .table-person { display: block; font-weight: 700; }
 .table-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+/* Icônes seules : côte à côte, jamais empilées ; la colonne prend la place qu'il faut. */
+@media (min-width: 701px) { td .table-actions:not(:has(> .ui-button:not(.ui-icone))) { flex-wrap: nowrap; } }
 .table-secondary { display: block; color: var(--muted); font-size: .84rem; margin-top: .2rem; }
 .empty-state { color: var(--muted); padding: 1rem; margin: 0; }
 .page-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .65rem 1rem; padding: .62rem .85rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); background: var(--surface-muted); border-radius: 0 0 12px 12px; }
@@ -86,7 +100,11 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .permission-card input { width: 1.12rem; height: 1.12rem; flex-shrink: 0; accent-color: var(--accent); }
 [role=alert] { color: #932536; }
 /* Impression : jamais le menu, la barre du haut ni l'assistant ; la page occupe toute la feuille et rien n'est coupé. */
+/* Papier : ce qui n'existe que sur la feuille imprimée, et numéro de page. */
+.papier-seul { display: none !important; }
+@page { size: A4; margin: 12mm; @bottom-right { content: 'Page ' counter(page) ' / ' counter(pages); font: 8pt system-ui, sans-serif; color: #4d625e; } }
 @media print {
+  .papier-seul { display: block !important; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
   :is(.app-bar, .app-nav, .skip-link, app-assistant-flottant, app-guide, .no-print, .mat-drawer-backdrop, app-calendrier .popover) { display: none !important; }
   :is(.app-layout, .mat-drawer-container, .workspace-content, .mat-drawer-content, #workspace) {
@@ -124,6 +142,7 @@ app-table-pages { display: block; width: 100%; border: 1px solid var(--line); bo
 .ui-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .9rem 1rem; }
 .ui-grille > .large { grid-column: 1 / -1; }
 .ui-alerte { margin: 0; padding: .7rem .95rem; border-radius: 11px; border: 1px solid #f1c4cb; background: #fdeef0; color: #8f2131; }
+.ui-info + .ui-panel, .ui-onglets + .filtres-kpi, .ui-panel + .ui-panel { margin-top: 1rem; }
 .ui-info { margin: 0; padding: .7rem .95rem; border-radius: 11px; border: 1px solid #c7e6dc; background: var(--accent-soft); color: #0d4c44; }
 .ui-icone { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border-radius: 10px; }
 .ui-icone.danger:not(:disabled):hover { background: #fdeef0; }
@@ -175,7 +194,7 @@ app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
 .ui-button.ui-danger-plein:not(:disabled):hover { background: #8f1d2c; }
 
 /* Barre d'onglets et chronologie verticale (dossier médical) */
-.ui-onglets { display: flex; gap: .3rem; padding: .35rem; border-radius: 16px; background: #e7efed; overflow-x: auto; scrollbar-width: none; }
+.ui-onglets { display: flex; gap: .3rem; padding: .35rem; border-radius: 16px; background: #e7efed; flex-wrap: wrap; }
 .ui-onglets button { display: inline-flex; align-items: center; gap: .4rem; flex: 1 0 auto; justify-content: center; min-height: 44px;
   padding: .5rem .9rem; border: 0; border-radius: 12px; background: transparent; color: #3c5652; font: inherit; font-weight: 600;
   cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; white-space: nowrap; }
@@ -194,3 +213,33 @@ app-table-pages.rafraichissement { opacity: .6; transition: opacity .15s; }
 
 /* Le bouton flottant de l'assistant ne recouvre jamais la fin d'une page (total, bouton « Encaisser »). */
 #workspace { padding-bottom: 5rem; }
+
+/* Bulle immédiate sur les boutons à icône seule (nom posé par shared/tableaux-en-cartes.ts). */
+[data-astuce] { position: relative; }
+.data-table-scroll td:has([data-astuce]) { overflow: visible; }
+@media (hover: hover) {
+  [data-astuce]:is(:hover, :focus-visible)::after { content: attr(data-astuce); position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+    padding: .28rem .55rem; border-radius: 7px; background: #12302c; color: #fff; font-size: .76rem; font-weight: 600; white-space: nowrap; z-index: 40; pointer-events: none; }
+}
+
+/* Téléphone : les listes avec boutons deviennent des cartes (étiquettes posées par shared/tableaux-en-cartes.ts). */
+@media (max-width: 700px) {
+  .data-table-scroll:has(table.en-cartes) { overflow: visible; }
+  app-table-pages:has(table.en-cartes) { border: 0; background: transparent; }
+  .data-table-scroll table.en-cartes { min-width: 0 !important; width: 100%; }
+  .data-table-scroll table.en-cartes thead { display: none; }
+  .data-table-scroll table.en-cartes, .data-table-scroll table.en-cartes tbody { display: block; }
+  .data-table-scroll table.en-cartes tbody tr { height: auto !important; display: block; margin: 0 0 .7rem; padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 14px; background: #fff !important; box-shadow: 0 2px 8px #0b2b2910; }
+  .data-table-scroll table.en-cartes tbody td { display: block; position: relative; height: auto !important; min-height: 0; padding: .45rem 0 .45rem 36% !important; border: 0; border-bottom: 1px solid #edf2f0; white-space: normal; text-align: left; }
+  .data-table-scroll table.en-cartes tbody td:last-child { border-bottom: 0; }
+  .data-table-scroll table.en-cartes tbody td::before { content: attr(data-label); position: absolute; left: 0; top: .55rem; width: calc(36% - .7rem); color: var(--muted); font-size: .8rem; font-weight: 600; line-height: 1.25; }
+  /* Première colonne (le nom), colonne d'actions et cellules sans titre : sur toute la largeur. */
+  .data-table-scroll table.en-cartes tbody td:first-child, .data-table-scroll table.en-cartes tbody td[data-label=""],
+  .data-table-scroll table.en-cartes tbody td[data-label="Actions"], .data-table-scroll table.en-cartes tbody td:has(> .table-actions) { padding-left: 0 !important; }
+  .data-table-scroll table.en-cartes tbody :is(td:first-child, td[data-label=""], td[data-label="Actions"], td:has(> .table-actions))::before { display: none; }
+  .data-table-scroll table.en-cartes tbody td:first-child { font-size: 1.02rem; padding-top: .6rem !important; }
+  .data-table-scroll table.en-cartes .table-actions { gap: .5rem; }
+  .data-table-scroll table.en-cartes .table-actions > :is(button, a) { min-height: 42px; }
+  .data-table-scroll table.en-cartes td:last-child [data-astuce] { display: inline-flex; align-items: center; gap: .3rem; width: auto; padding: 0 .7rem; }
+  .data-table-scroll table.en-cartes td:last-child [data-astuce]::after { content: attr(data-astuce); position: static; transform: none; padding: 0; background: none; color: inherit; font-size: .84rem; font-weight: 600; }
+}

@@ -7,9 +7,10 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../service/auth.service';
 import { CalendrierComponent, isoAujourdhui } from '../shared/calendrier.component';
 import { ModaleComponent } from '../shared/modale.component';
+import { CarteVaccinationComponent } from './carte-vaccination.component';
 import { RelanceModaleComponent } from './relance-modale.component';
 import {
-  Carnet, EntreeCarnet, LIBELLES_MOYEN, LIBELLES_RESULTAT, LIBELLES_STRATEGIE, Strategie, VaccinationService,
+  Carnet, EntreeCarnet, sexeEnfant, LIBELLES_MOYEN, LIBELLES_RESULTAT, LIBELLES_STRATEGIE, Strategie, VaccinationService,
 } from './vaccination.service';
 
 const STATUTS: Record<string, {libelle: string; icone: string}> = {
@@ -23,10 +24,11 @@ const STATUTS: Record<string, {libelle: string; icone: string}> = {
 /** Carnet de vaccination d'un enfant : chaque dose du calendrier avec son état, enregistrement des doses, relances, carte imprimable. */
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, MatIconModule, RouterLink, CalendrierComponent, ModaleComponent, RelanceModaleComponent],
+  imports: [DatePipe, FormsModule, MatIconModule, RouterLink, CalendrierComponent, ModaleComponent, RelanceModaleComponent, CarteVaccinationComponent],
   host: {class: 'report-page'},
   template: `
-<main class="ui-page carnet">
+@if (c(); as carte) { <app-carte-vaccination [carnet]="carte" /> }
+<main class="ui-page carnet no-print">
   <div class="barre no-print">
     <a class="ui-button" routerLink="/vaccination"><mat-icon aria-hidden="true">arrow_back</mat-icon> Enfants à suivre</a>
     <span class="espace"></span>
@@ -45,7 +47,7 @@ const STATUTS: Record<string, {libelle: string; icone: string}> = {
       <div class="avatar" aria-hidden="true"><mat-icon>child_care</mat-icon></div>
       <div class="qui">
         <h1>{{ c.enfant.nom }}</h1>
-        <p>{{ c.enfant.dossier }} · {{ c.enfant.sexe === 'Femme' ? 'Fille' : c.enfant.sexe === 'Homme' ? 'Garçon' : '' }} ·
+        <p>{{ c.enfant.dossier }} · {{ sexeEnfant(c.enfant.sexe) }} ·
           @if (c.enfant.naissance) { né(e) le {{ c.enfant.naissance | date:'dd/MM/yyyy' }}@if (c.enfant.naissanceEstimee) { (estimée) } · {{ c.enfant.age }} }
           @else { <b class="rouge">date de naissance inconnue</b> }</p>
         @if (auth.hasPermission('MATERNITE.READ')) {
@@ -229,17 +231,10 @@ const STATUTS: Record<string, {libelle: string; icone: string}> = {
     .fiche-dose dt { font-size: .75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
     .fiche-dose dd { margin: .1rem 0 0; }
     .fiche-dose .large { grid-column: 1 / -1; }
-    @media print {
-      .carnet { max-width: none; }
-      .identite { border: 1.5px solid #0f2e2d; box-shadow: none; }
-      .etape { grid-template-columns: 6.5rem 1fr; padding: .35rem 0; break-inside: avoid; }
-      .doses { grid-template-columns: repeat(3, 1fr); }
-      .dose { padding: .3rem .45rem; }
-      .bloc { break-inside: avoid; }
-    }
   `],
 })
 export class CarnetComponent implements OnInit {
+  readonly sexeEnfant = sexeEnfant;
   readonly auth = inject(AuthService);
   private readonly api = inject(VaccinationService);
   private readonly route = inject(ActivatedRoute);

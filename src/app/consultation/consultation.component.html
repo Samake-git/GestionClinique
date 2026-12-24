@@ -9,6 +9,9 @@
       </header>
 
   @if (ticketEnCours) { <p class="ui-info" role="status">Ouverture du ticket…</p> }
+  @if (auth.isUserAdmin()) {
+    <p class="ui-info" role="note"><mat-icon aria-hidden="true">lock</mat-icon> Secret médical : un compte de direction ne voit que les consultations qu’il a faites lui-même. Celles des soignants restent entre eux et le patient.</p>
+  }
   @if (message) { <p class="ui-alerte" role="alert">{{ message }}</p> }
 
   <section class="ui-panel" aria-label="Liste des consultations">
@@ -27,14 +30,15 @@
       <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
         [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
         label="Consultations"
-        [emptyLabel]="liste.recherche ? 'Aucune consultation ne correspond à « ' + liste.recherche + ' ».' : 'Aucune consultation enregistrée.'">
+        [emptyLabel]="liste.recherche ? 'Aucune consultation ne correspond à « ' + liste.recherche + ' ».' : auth.isUserAdmin() ? 'Aucune consultation faite avec ce compte.' : 'Aucune consultation enregistrée.'">
         <table>
           <thead><tr><th scope="col">Patient</th><th scope="col">Date</th><th scope="col">Antécédents et note</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             @for (c of pagination.rows; track c.id) {
               <tr>
                 <td><span class="table-person">{{ c.patient.prenom }} {{ c.patient.nom }}</span>
-                  <span class="table-secondary">Consultation nº {{ c.id }}{{ c.ticketId ? ' · ticket nº ' + c.ticketId : '' }}</span></td>
+                  <span class="table-secondary">Consultation {{ c.id | numero: c.numero }}{{ c.ticketId ? ' · ticket ' + (c.ticketId | numero: c.ticketNumero) : '' }}</span>
+                  @if (provisoire(c.id)) { <span class="ui-tag warning">Pas encore envoyée</span> }</td>
                 <td>{{ c.dateCreation | date:'dd/MM/yyyy HH:mm' }}
                   @if (c.medecin) { <span class="table-secondary">Dr {{ c.medecin.prenom }} {{ c.medecin.nom }}</span> }</td>
                 <td class="resume"><span class="ligne">{{ c.description }}</span><span class="table-secondary ligne">{{ c.note }}</span></td>
@@ -44,10 +48,11 @@
                       <a class="ui-button" [routerLink]="['/triage', c.ticketId]">Triage</a>
                     }
                     @if (peutDemanderAnalyses) {
-                      <button class="ui-button" type="button" (click)="demanderAnalyses(c.id, c.note)">
+                      <button class="ui-button" type="button" (click)="demanderAnalyses(c.id, c.note, c.patient)" [disabled]="!c.ticketId"
+                              [title]="c.ticketId ? 'Demander des analyses' : 'Consultation sans ticket : créez un ticket à l’accueil, puis consultez depuis ce ticket.'">
                         <mat-icon aria-hidden="true">biotech</mat-icon> Analyses</button>
                     }
-                    @if (auth.hasPermission('LABORATOIRE.READ')) {
+                    @if (auth.hasPermission('LABORATOIRE.READ') && !provisoire(c.id)) {
                       <a class="ui-button" [routerLink]="['/laboratoire/comptes-rendus', c.id]" title="Résultats validés et payés, prêts à imprimer">
                         <mat-icon aria-hidden="true">print</mat-icon> Résultats</a>
                     }
@@ -55,17 +60,21 @@
                       <button class="ui-button" type="button" (click)="prescrire(c.id, c.patient)">
                         <mat-icon aria-hidden="true">medication</mat-icon> Prescrire</button>
                     }
-                    @if (auth.hasPermission('REEDUCATION.CREATE') && c.patient) {
-                      <button class="ui-button" type="button" (click)="prescrireReeducation(c)">
-                        <mat-icon aria-hidden="true">accessible_forward</mat-icon> Rééducation</button>
+                    @if (peutConsigner && c.patient) {
+                      <button class="ui-button" type="button" (click)="laisserConsigne(c)" title="Dire ou écrire les soins à faire">
+                        <mat-icon aria-hidden="true">mic</mat-icon> Consigne</button>
                     }
-                    @if (peutModifier) {
+                    @if (aDesActionsEnPlus(c)) {
+                      <button class="ui-button" type="button" (click)="ouvrirSuite(c)" title="Contrôle, certificat, rééducation…">
+                        <mat-icon aria-hidden="true">more_horiz</mat-icon> Suite</button>
+                    }
+                    @if (peutModifier && !provisoire(c.id)) {
                       <button class="ui-button ui-icone" type="button" (click)="modifier(c)" title="Modifier"
-                              [attr.aria-label]="'Modifier la consultation nº ' + c.id"><mat-icon aria-hidden="true">edit</mat-icon></button>
+                              [attr.aria-label]="'Modifier la consultation nº ' + (c.numero ?? c.id)"><mat-icon aria-hidden="true">edit</mat-icon></button>
                     }
-                    @if (auth.hasPermission('CONSULTATIONS.DELETE')) {
+                    @if (auth.hasPermission('CONSULTATIONS.DELETE') && !provisoire(c.id)) {
                       <button class="ui-button ui-icone danger" type="button" (click)="supprimer(c)" title="Supprimer"
-                              [disabled]="!!suppression" [attr.aria-label]="'Supprimer la consultation nº ' + c.id">
+                              [disabled]="!!suppression" [attr.aria-label]="'Supprimer la consultation nº ' + (c.numero ?? c.id)">
                         <mat-icon aria-hidden="true">delete_outline</mat-icon></button>
                     }
                   </div>
@@ -80,15 +89,16 @@
 </main>
 
 <app-modale [ouverte]="modaleOuverte" [titre]="selection ? 'Modifier la consultation' : 'Nouvelle consultation'"
-  [sousTitre]="ticket ? 'Ticket nº ' + ticket.id + ' · visite en cours' : ''" icone="medical_services" largeur="44rem"
+  [sousTitre]="ticket ? 'Ticket ' + (ticket.id | numero: ticket.numero) + ' · visite en cours' : ''" icone="medical_services" largeur="44rem"
   [occupee]="enregistrement" (fermee)="fermer()">
   @if (ticket && auth.hasPermission('TRIAGE.READ')) {
     <details class="triage"><summary>Constantes et triage du ticket</summary>
       <app-triage [ticketId]="ticket.id" [lectureSeule]="true" /></details>
   }
   <form id="form-consultation" class="ui-grille" [formGroup]="form" (ngSubmit)="enregistrer()">
-    <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection || !!ticket"
+    <app-choix-patient class="large" [patient]="patient" [verrouille]="!!selection || !!ticket" [nouveauHorsLigne]="auth.hasPermission('PATIENTS.CREATE')"
                        (patientChange)="patient = $event" />
+    @if (patient && modaleOuverte) { <app-contexte-patient class="large" [patientId]="patient.id" [sauf]="selection?.id ?? null" /> }
     <label class="ui-field large">Antécédents <small class="facultatif">(facultatif)</small>
       <textarea formControlName="description" maxlength="4000" placeholder="Antécédents médicaux, allergies, traitements en cours… Laissez vide si aucun n’est connu."></textarea>
     </label>
@@ -100,7 +110,7 @@
   @if (erreurFormulaire) { <p class="ui-alerte" role="alert">{{ erreurFormulaire }}</p> }
   <ng-container actions>
     <button class="ui-button" type="button" (click)="fermer()" [disabled]="enregistrement">Annuler</button>
-    @if (!selection && peutDemanderAnalyses) {
+    @if (!selection && peutDemanderAnalyses && (ticket || hl.enLigne())) {
       <button class="ui-button" type="button" (click)="enregistrer(true)" [disabled]="enregistrement"
               title="Enregistre la consultation puis ouvre la liste des examens, sans quitter cette page">
         <mat-icon aria-hidden="true">biotech</mat-icon> Enregistrer et demander des analyses</button>
@@ -112,10 +122,43 @@
 
 <!-- Analyses demandées pendant la consultation, sans quitter la page : catégorie et appareil sont gérés par le laboratoire. -->
 @if (analysesPour) {
-  <app-prescription-labo [ouvert]="true" [consultationId]="analysesPour" [types]="catalogueLabo" [renseignementsProposes]="analysesNote"
+  <app-prescription-labo [ouvert]="true" [consultationId]="analysesPour" [types]="catalogueLabo" [renseignementsProposes]="analysesNote" [patientNom]="analysesNom"
                          (fermee)="analysesPour = null" (prescrit)="analysesPrescrites($event)" />
 }
 
 <app-prescription-kine [ouverte]="!!reeducation" [patientId]="reeducation ? reeducation.patient.id : null" [consultationId]="reeducation ? reeducation.id : null"
   [patientNom]="reeducation ? reeducation.patient.prenom + ' ' + reeducation.patient.nom : ''"
-  (fermee)="reeducation = undefined" (envoyee)="reeducationEnvoyee()" />
+  (fermee)="reeducation = undefined" (envoyee)="reeducationEnvoyee($event)" />
+
+<!-- Suite de la visite : de gros boutons, juste après l'enregistrement. -->
+<app-modale [ouverte]="!!suite" titre="Et maintenant ?" [sousTitre]="suite ? suite.patient.prenom + ' ' + suite.patient.nom : ''" icone="alt_route" largeur="40rem" (fermee)="suite = null">
+  @if (suite; as c) {
+    @if (suiteMessage) { <p class="ui-info" role="status">{{ suiteMessage }}</p> }
+    <div class="suite">
+      @if (auth.hasPermission('PRESCRIPTIONS.CREATE')) {
+        <button type="button" (click)="choisirSuite(versOrdonnance)"><mat-icon aria-hidden="true">medication</mat-icon><strong>Ordonnance</strong><small>Médicaments à prendre</small></button>
+      }
+      @if (peutDemanderAnalyses && c.ticketId) {
+        <button type="button" (click)="choisirSuite(versAnalyses)"><mat-icon aria-hidden="true">biotech</mat-icon><strong>Analyses</strong><small>Examens au laboratoire</small></button>
+      }
+      @if (peutConsigner) {
+        <button type="button" (click)="choisirSuite(laisserConsigne)"><mat-icon aria-hidden="true">mic</mat-icon><strong>Consigne de soins</strong><small>À dire ou à écrire</small></button>
+      }
+      @if (auth.hasPermission('RENDEZ_VOUS.CREATE')) {
+        <button type="button" (click)="choisirSuite(donnerControle)"><mat-icon aria-hidden="true">event</mat-icon><strong>Contrôle</strong><small>Prochain rendez-vous</small></button>
+      }
+      @if (!auth.isUserAdmin()) {
+        <button type="button" (click)="choisirSuite(certificats)"><mat-icon aria-hidden="true">description</mat-icon><strong>Certificat</strong><small>Repos, attestation, courrier</small></button>
+      }
+      @if (auth.hasPermission('REEDUCATION.CREATE')) {
+        <button type="button" (click)="choisirSuite(prescrireReeducation)"><mat-icon aria-hidden="true">accessible_forward</mat-icon><strong>Rééducation</strong><small>Séances de kinésithérapie</small></button>
+      }
+    </div>
+  }
+  <ng-container actions><button class="ui-button" type="button" (click)="suite = null">Rien d’autre, fermer</button></ng-container>
+</app-modale>
+
+<app-nouvelle-consigne [sujet]="consigne" (fermee)="consigne = null" (envoyee)="consigneEnvoyee($event.gardee)" />
+
+<app-documents-medicaux [sujet]="document" (fermee)="document = null" />
+<app-prise-rdv [depart]="controle" (fermee)="controle = null" (enregistre)="controleDonne($event)" />

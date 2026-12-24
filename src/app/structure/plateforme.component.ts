@@ -1,3 +1,4 @@
+import { messageErreur } from '../shared/message-erreur';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -249,9 +250,9 @@ export class PlateformeComponent implements OnInit {
           this.chargerIndicateurs();
           this.chargerEcheances();
         },
-        error: error => this.erreur = error.status === 409
+        error: error => this.erreur = messageErreur(error, error.status === 409
           ? 'Cet abonnement a changé entre-temps. Rechargez avant de réessayer.'
-          : 'Enregistrement impossible. Vérifiez la connexion et réessayez.',
+          : 'Enregistrement impossible. Vérifiez la connexion et réessayez.'),
       });
   }
 
@@ -268,7 +269,7 @@ export class PlateformeComponent implements OnInit {
     this.http.put<Tarif>(`/api/plateforme/structures/tarifs/${module}`,
       {montantMensuel: this.tarifsBrouillon[module]}).pipe(finalize(() => this.busy = false)).subscribe({
         next: tarif => { this.tarifs[tarif.module] = tarif.montantMensuel; this.message = 'Tarif enregistré.'; this.chargerIndicateurs(); },
-        error: () => this.erreur = 'Impossible d’enregistrer ce tarif.',
+        error: e => this.erreur = messageErreur(e, 'Impossible d’enregistrer ce tarif.'),
       });
   }
 
@@ -285,9 +286,9 @@ export class PlateformeComponent implements OnInit {
           this.rafraichir();
           this.ouvrir(created);
         },
-        error: error => this.erreur = error.status === 409
+        error: error => this.erreur = messageErreur(error, error.status === 409
           ? 'Cet e-mail est déjà utilisé. Choisissez un autre administrateur.'
-          : 'Création impossible. Vérifiez les champs et la connexion.',
+          : 'Création impossible. Vérifiez les champs et la connexion.'),
       });
   }
 }

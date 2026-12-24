@@ -1,0 +1,152 @@
+<main class="ui-page">
+  <header class="ui-heading">
+    <div><h1>Rendez-vous</h1><p>{{ tousLesPlannings ? 'L’agenda de tous les médecins : qui est attendu, et quelles heures restent libres.' : 'Vos patients attendus et vos heures de consultation.' }}</p></div>
+    <div class="actions-tete">
+      @if (peutCreer) {
+        <button class="ui-button primary" type="button" (click)="nouveau()"><mat-icon aria-hidden="true">add</mat-icon> Nouveau rendez-vous</button>
+        <button class="ui-button" type="button" (click)="publier()"><mat-icon aria-hidden="true">edit_calendar</mat-icon> Publier des heures</button>
+      }
+    </div>
+    <app-guide cle="emplois" />
+  </header>
+
+  <nav class="ui-onglets" aria-label="Affichage de l’agenda">
+    <button type="button" [class.actif]="vue() === 'jour'" [attr.aria-pressed]="vue() === 'jour'" (click)="changerVue('jour')"><mat-icon aria-hidden="true">today</mat-icon>Jour</button>
+    <button type="button" [class.actif]="vue() === 'semaine'" [attr.aria-pressed]="vue() === 'semaine'" (click)="changerVue('semaine')"><mat-icon aria-hidden="true">date_range</mat-icon>Semaine</button>
+    <button type="button" [class.actif]="vue() === 'demandes'" [attr.aria-pressed]="vue() === 'demandes'" (click)="changerVue('demandes')">
+      <mat-icon aria-hidden="true">event_available</mat-icon>À confirmer @if (nombreDemandes) { <em>{{ nombreDemandes }}</em> }</button>
+  </nav>
+
+  <section class="ui-panel" aria-label="Agenda">
+    <div class="barre">
+      @if (vue() === 'jour') { <app-calendrier [jour]="jour()" (jourChange)="changerJour($event)" /> }
+      @if (vue() === 'semaine') {
+        <div class="semaine-nav">
+          <button type="button" class="ui-button ui-icone" (click)="decalerSemaine(-1)" aria-label="Semaine précédente"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
+          <strong>{{ titreSemaine() }}</strong>
+          <button type="button" class="ui-button ui-icone" (click)="decalerSemaine(1)" aria-label="Semaine suivante"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+          <button type="button" class="ui-button" (click)="changerJour(aujourdhui)">Cette semaine</button>
+        </div>
+      }
+      <label class="ui-field medecin">Médecin
+        <select [ngModel]="medecinId()" (ngModelChange)="changerMedecin($event)">
+          <option [ngValue]="null">Tous les médecins</option>
+          @for (m of medecins(); track m.id) { <option [ngValue]="m.id">{{ nom(m) }}{{ m.moi ? ' (moi)' : '' }}{{ ' · ' + metier(m) }}</option> }
+        </select></label>
+    </div>
+
+    @if (erreur()) { <p class="ui-alerte" role="alert">{{ erreur() }} <button class="ui-button" type="button" (click)="charger()">Réessayer</button></p> }
+    @else if (chargement() && !donnees() && vue() !== 'demandes') { <p role="status">Chargement de l’agenda…</p> }
+    @else if (vue() === 'jour') {
+      <div class="colonnes" [class.rafraichissement]="chargement()">
+        @for (c of colonnes(); track c.medecinId) {
+          <article class="colonne">
+            <header>
+              <div><h2>{{ c.nom }}</h2><p>{{ c.metier }}{{ c.metier && c.attendus ? ' · ' : '' }}{{ c.attendus ? c.attendus + (c.attendus > 1 ? ' patients' : ' patient') : '' }}</p></div>
+              @if (peutCreer) { <button type="button" class="ui-button ui-icone" (click)="nouveau(c.medecinId)" [attr.aria-label]="'Nouveau rendez-vous avec ' + c.nom" title="Nouveau rendez-vous"><mat-icon aria-hidden="true">add</mat-icon></button> }
+            </header>
+            <div class="plages">
+              @for (p of c.plages; track p.id) {
+                <span class="plage"><mat-icon aria-hidden="true">schedule</mat-icon>{{ court(p.debut) }} – {{ court(p.fin) }}
+                  @if (peutModifier && estAMoi(c.medecinId)) { <button type="button" (click)="publier(p)" [attr.aria-label]="'Modifier les heures de ' + court(p.debut) + ' à ' + court(p.fin)" title="Modifier ces heures"><mat-icon aria-hidden="true">edit</mat-icon></button> }
+                  @if (peutSupprimer && estAMoi(c.medecinId)) { <button type="button" (click)="supprimerPlage(p)" [attr.aria-label]="'Retirer les heures de ' + court(p.debut) + ' à ' + court(p.fin)" title="Retirer ces heures"><mat-icon aria-hidden="true">close</mat-icon></button> }
+                </span>
+              } @empty { <span class="aide">Aucune heure de consultation publiée ce jour-là.</span> }
+            </div>
+            <ul class="lignes">
+              @for (l of c.lignes; track l.rdv ? 'r' + l.rdv.id : l.heure) {
+                <li>
+                  @if (l.rdv; as r) {
+                    <button type="button" class="rdv" [class]="'rdv ' + ton(r)" (click)="ouvrir(r)">
+                      <span class="heure">{{ l.heure }}</span>
+                      <span class="qui"><strong>{{ r.patient }}</strong><small>{{ r.motif || 'Consultation' }}{{ r.horsPlanning ? ' · hors planning' : '' }}</small></span>
+                      <span class="statut">{{ r.statut }}@if (r.rappeleLe && attendu(r)) { <mat-icon title="Patient rappelé" aria-label="Patient rappelé">notifications_active</mat-icon> }</span>
+                    </button>
+                  } @else if (peutCreer) {
+                    <button type="button" class="libre" (click)="nouveau(c.medecinId, l.heure)" [attr.aria-label]="'Donner un rendez-vous à ' + l.heure + ' avec ' + c.nom">
+                      <span class="heure">{{ l.heure }}</span><span>Libre</span><mat-icon aria-hidden="true">add</mat-icon></button>
+                  } @else { <span class="libre"><span class="heure">{{ l.heure }}</span><span>Libre</span></span> }
+                </li>
+              }
+            </ul>
+          </article>
+        } @empty {
+          <div class="ui-etat-vide"><mat-icon aria-hidden="true">event_busy</mat-icon><h3>Rien ce jour-là</h3>
+            <p>Aucun rendez-vous et aucune heure de consultation publiée.</p>
+            @if (peutCreer) { <button class="ui-button primary" type="button" (click)="publier()">Publier des heures</button> }</div>
+        }
+      </div>
+    } @else if (vue() === 'semaine') {
+      <div class="grille-semaine" [class.rafraichissement]="chargement()">
+        @for (j of semaine(); track j.iso) {
+          <section class="jour" [class.auj]="j.aujourdhui">
+            <button type="button" class="tete" (click)="ouvrirJour(j.iso)" [attr.aria-label]="'Ouvrir le ' + j.nom + ' ' + j.numero"><strong>{{ j.nom }}</strong><small>{{ j.numero }}</small></button>
+            @for (p of j.plages; track p.id) { <span class="creneau" [title]="p.medecin">{{ court(p.debut) }}–{{ court(p.fin) }}@if (!medecinId()) { <small>{{ p.medecin }}</small> }</span> }
+            @for (r of j.rdv; track r.id) {
+              <button type="button" [class]="'mini ' + ton(r)" (click)="ouvrir(r)" [title]="r.medecin + ' · ' + r.statut"><b>{{ court(r.debut) }}</b> {{ r.patient }}</button>
+            }
+            @if (!j.plages.length && !j.rdv.length) { <span class="aide">—</span> }
+          </section>
+        }
+      </div>
+    } @else {
+      <ul class="demandes">
+        @for (r of demandes(); track r.id) {
+          <li>
+            <div><strong>{{ r.patient }}</strong> <span class="ui-tag warning">{{ r.demandeDuPatient ? 'Demandé par le patient' : 'À confirmer' }}</span>
+              <p>{{ quand(r) }}{{ r.medecin ? ' avec ' + r.medecin : '' }}</p>@if (r.motif) { <small>{{ r.motif }}</small> }</div>
+            @if (peutModifier) {
+              <div class="table-actions">
+                <button type="button" class="ui-button primary" (click)="confirmer(r)" [disabled]="occupe()"><mat-icon aria-hidden="true">check</mat-icon> Confirmer</button>
+                <button type="button" class="ui-button" (click)="deplacer(r)">Proposer une autre heure</button>
+                <button type="button" class="ui-button danger" (click)="annuler(r)" [disabled]="occupe()">Refuser</button>
+              </div>
+            }
+          </li>
+        } @empty { <li class="ui-etat-vide"><mat-icon aria-hidden="true">task_alt</mat-icon><h3>Rien à confirmer</h3><p>Les demandes faites par les patients depuis leur téléphone arrivent ici.</p></li> }
+      </ul>
+    }
+  </section>
+</main>
+
+<app-modale [ouverte]="!!detail()" [titre]="detail()?.patient ?? ''" [sousTitre]="detail() ? quand(detail()!) + (detail()!.medecin ? ' avec ' + detail()!.medecin : '') : ''" icone="event"
+  largeur="38rem" [occupee]="occupe()" (fermee)="detail.set(null)">
+  @if (detail(); as r) {
+    <div class="fiche">
+      <p class="etat"><span [class]="'pastille ' + ton(r)">{{ r.statut }}</span>
+        <app-fiche-identite [patientId]="r.patientId" [nom]="r.patient" /> {{ r.numeroDossier }}</p>
+      <dl>
+        <dt>Raison</dt><dd>{{ r.motif || 'Non précisée' }}</dd>
+        <dt>Téléphone</dt><dd>{{ r.telephone || 'Non renseigné' }}</dd>
+        @if (r.rappeleLe) { <dt>Rappel</dt><dd>Fait par {{ r.rappelePar }}</dd> }
+        @if (r.motifAnnulation) { <dt>Annulé</dt><dd>{{ r.motifAnnulation }}</dd> }
+        @if (r.ticketId) { <dt>Ticket</dt><dd><a routerLink="/tickets">nº {{ r.ticketNumero ?? r.ticketId }}</a></dd> }
+      </dl>
+      @if (peutAccueillir && r.statut !== 'Annulé' && r.statut !== 'Venu' && r.jour === aujourdhui) {
+        <section class="arrivee"><h3><mat-icon aria-hidden="true">how_to_reg</mat-icon> Le patient est là ?</h3>
+          <label class="ui-field">Motif de consultation
+            <select [(ngModel)]="motifId"><option [ngValue]="0" disabled>Choisir un motif</option>
+              @for (m of motifs(); track m.id) { <option [ngValue]="m.id">{{ m.nom }}{{ m.prix ? ' · ' + m.prix + ' FCFA' : '' }}</option> }</select></label>
+          <button type="button" class="ui-button primary" (click)="arrive(r)" [disabled]="occupe()">Patient arrivé : créer son ticket</button>
+        </section>
+      }
+      @if (peutModifier && attendu(r)) {
+        <div class="table-actions">
+          @if (r.statut === 'En attente') { <button type="button" class="ui-button primary" (click)="confirmer(r)" [disabled]="occupe()"><mat-icon aria-hidden="true">check</mat-icon> Confirmer</button> }
+          @if (joignable(r) && !passe(r)) {
+            <button type="button" class="ui-button" (click)="rappeler(r, 'whatsapp')"><mat-icon aria-hidden="true">chat</mat-icon> Rappeler par WhatsApp</button>
+            <button type="button" class="ui-button" (click)="rappeler(r, 'tel')"><mat-icon aria-hidden="true">call</mat-icon> Appeler</button>
+          }
+          <button type="button" class="ui-button" (click)="deplacer(r)"><mat-icon aria-hidden="true">edit_calendar</mat-icon> Déplacer</button>
+          @if (passe(r)) { <button type="button" class="ui-button" (click)="absent(r)" [disabled]="occupe()"><mat-icon aria-hidden="true">person_off</mat-icon> Pas venu</button> }
+          <button type="button" class="ui-button danger" (click)="annuler(r)" [disabled]="occupe()"><mat-icon aria-hidden="true">event_busy</mat-icon> Annuler</button>
+        </div>
+      }
+      @if (erreurDetail()) { <p class="ui-alerte" role="alert">{{ erreurDetail() }}</p> }
+    </div>
+  }
+  <ng-container actions><button type="button" class="ui-button" (click)="detail.set(null)">Fermer</button></ng-container>
+</app-modale>
+<app-prise-rdv [depart]="prise()" (fermee)="prise.set(null)" (enregistre)="apresPrise($event)" />
+<app-plages [depart]="plage()" (fermee)="plage.set(null)" (enregistre)="apresPlages($event)" />
+<app-encaissement [patientId]="encaissement()" (fermee)="encaissement.set(null); charger(true)" (encaisse)="charger(true)" />

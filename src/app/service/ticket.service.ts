@@ -1,6 +1,10 @@
+import { from, catchError, throwError } from 'rxjs';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
+import { ContexteSaisie, saisieDe } from '../hors-ligne/regles-hors-ligne';
+import { RepertoirePatientsService } from '../hors-ligne/repertoire-patients.service';
 import { jetonWeb } from './session-web';
 // ticket.service.ts
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PatientAccueil, Ticket } from '../interfaces/ticket.model';
@@ -14,6 +18,9 @@ export class TicketService {
   private baseUrl1 =  '/api/medecin/ticket';
   private baseUrl2 ='/api/tableau-de-bord/caisse/total';
 
+
+  private readonly horsLigne = inject(HorsLigneService);
+  private readonly repertoire = inject(RepertoirePatientsService);
 
   constructor(private http: HttpClient) {}
 
@@ -45,24 +52,24 @@ export class TicketService {
     return this.http.put<Ticket>(`${this.baseUrl1}/suivant`, {}, { headers: this.getAuthHeaders() });
   }
 
-  getAllTickets(): Observable<Ticket[]> {
-    return this.http.get<Ticket[]>(`${this.baseUrl}/afficherTous`, { headers: this.getAuthHeaders() });
-  }
-
+  /** En ligne : recherche du serveur. Pendant une coupure : répertoire gardé sur ce poste (voir RepertoirePatientsService). */
   rechercherPatients(recherche: string): Observable<PatientAccueil[]> {
+    const local = () => from(this.repertoire.chercher(recherche));
+    if (!this.horsLigne.enLigne()) return local();
     return this.http.get<PatientAccueil[]>(`${this.baseUrl}/patients`, {
       headers: this.getAuthHeaders(),
       params: {recherche},
-    });
+    }).pipe(catchError(e => e?.status === 0 ? local() : throwError(() => e)));
   }
 
   /** Inscription rapide : la fiche du patient (nom facultatif, téléphone) et son ticket en une seule fois. */
-  createTicketRapide(demande: {motifConsultationId: number; description: string; tel: string; nomComplet: string}): Observable<Ticket> {
-    return this.http.post<Ticket>(`${this.baseUrl}/rapide`, demande, { headers: this.getAuthHeaders() });
+  createTicketRapide(demande: {motifConsultationId: number; description: string; tel: string; nomComplet: string; medecinId?: number | null},
+                     contexte: ContexteSaisie = {}): Observable<Ticket> {
+    return this.http.post<Ticket>(`${this.baseUrl}/rapide`, demande, { headers: this.getAuthHeaders(), context: saisieDe(contexte) });
   }
 
-  createTicket(ticket: Ticket): Observable<Ticket> {
-    return this.http.post<Ticket>(`${this.baseUrl}/Creer`, ticket, { headers: this.getAuthHeaders() });
+  createTicket(ticket: Ticket, contexte: ContexteSaisie = {}): Observable<Ticket> {
+    return this.http.post<Ticket>(`${this.baseUrl}/Creer`, ticket, { headers: this.getAuthHeaders(), context: saisieDe(contexte) });
   }
 
   updateTicket(ticket: Ticket): Observable<Ticket> {

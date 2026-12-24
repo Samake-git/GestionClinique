@@ -1,3 +1,4 @@
+import { libelleRole } from '../shared/libelle-role';
 import { Component, inject, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -33,8 +34,14 @@ export class RolesComponent implements OnInit {
     });
   }
 
-  libelle(nom: string): string {
-    const n = (nom || '').toLowerCase();
-    return n.charAt(0).toUpperCase() + n.slice(1);
-  }
+  readonly libelle = libelleRole;
+
+  /** Ce que fait chaque métier dans l'application, plutôt qu'un numéro qui ne dit rien. */
+  private static readonly AIDES: Record<string, string> = {
+    ADMIN: 'Gère toute la structure', MEDECIN: 'Consulte, prescrit, suit ses patients', RECEPTIONNISTE: 'Accueille, crée les tickets et les fiches',
+    CAISSIER: 'Encaisse et clôture la caisse', LABORANTIN: 'Prélève, analyse, rend les résultats', PHARMACIEN: 'Délivre et suit le stock',
+    INFIRMIER: 'Fait les soins et la surveillance', SAGE_FEMME: 'Suit les grossesses et les accouchements', KINESITHERAPEUTE: 'Fait les bilans et les séances',
+    COMPTABLE: 'Consulte la caisse et les dépenses', PATIENT: 'Voit ses résultats dans l’application mobile',
+  };
+  aide(nom: string): string { return RolesComponent.AIDES[nom] ?? ''; }
 }

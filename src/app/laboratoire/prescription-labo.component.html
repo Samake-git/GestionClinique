@@ -1,5 +1,5 @@
 <app-modale [ouverte]="ouvert()" titre="Prescrire des analyses" icone="add_circle" largeur="58rem" [occupee]="envoi" (fermee)="fermer()"
-  sousTitre="Choisissez un bilan et/ou des examens, puis la priorité. Un examen déjà en cours pour cette consultation n’est pas prescrit deux fois.">
+  [sousTitre]="(patientNom() ? patientNom() + ' · ' : '') + 'Choisissez un bilan et/ou des examens, puis la priorité. Un examen déjà en cours pour cette consultation n’est pas prescrit deux fois.'">
   <form id="form-prescription" class="prescription" (ngSubmit)="prescrire()">
     <fieldset class="priorite">
       <legend>Priorité</legend>

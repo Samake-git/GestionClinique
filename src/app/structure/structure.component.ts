@@ -1,3 +1,4 @@
+import { messageErreur } from '../shared/message-erreur';
 import { jetonWeb } from '../service/session-web';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ModaleComponent } from '../shared/modale.component';
+import { PapierService } from '../shared/papier.service';
 import { GuideComponent } from '../shared/guide.component';
 
 interface Structure {
@@ -18,6 +20,10 @@ interface Structure {
   telephone: string;
   email: string;
   agrement: string;
+  nif?: string;
+  rccm?: string;
+  compteBancaire?: string;
+  responsable?: string;
   devise: string;
   fuseauHoraire: string;
   piedDePage: string;
@@ -42,6 +48,10 @@ interface Structure {
       @if (erreur && !edition) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
       @if (chargement) { <p role="status">Chargement des paramètres…</p> }
 
+      @if (manquants().length) {
+        <p class="ui-alerte incomplet" role="note"><strong>À compléter pour des documents en règle :</strong> {{ manquants().join(', ') }}.
+          <button type="button" class="ui-button" (click)="ouvrir()">Compléter</button></p>
+      }
       @if (structure; as s) {
         <div class="grille">
           <section class="ui-panel identite" aria-label="Identité officielle">
@@ -58,6 +68,10 @@ interface Structure {
               <div><dt>Téléphone</dt><dd>{{ s.telephone || 'Non renseigné' }}</dd></div>
               <div><dt>E-mail</dt><dd>{{ s.email || 'Non renseigné' }}</dd></div>
               <div><dt>Nº d’agrément</dt><dd>{{ s.agrement || 'Non renseigné' }}</dd></div>
+              <div><dt>NIF</dt><dd>{{ s.nif || 'Non renseigné' }}</dd></div>
+              <div><dt>RCCM</dt><dd>{{ s.rccm || 'Non renseigné' }}</dd></div>
+              <div><dt>Compte bancaire</dt><dd>{{ s.compteBancaire || 'Non renseigné' }}</dd></div>
+              <div><dt>Signataire des documents</dt><dd>{{ s.responsable || 'Non renseigné' }}</dd></div>
               <div><dt>Devise</dt><dd>{{ s.devise }}</dd></div>
               <div><dt>Fuseau horaire</dt><dd>{{ s.fuseauHoraire }}</dd></div>
               <div class="large"><dt>Pied de page des documents</dt><dd>{{ s.piedDePage || 'Aucun' }}</dd></div>
@@ -87,7 +101,7 @@ interface Structure {
             <mat-icon aria-hidden="true">workspace_premium</mat-icon>
             <div><strong>Modules et abonnements</strong>
               <p>Activez ou résiliez les modules de votre structure, et réglez leurs factures, depuis
-                <a routerLink="/abonnement">Mon abonnement</a>. L’espace Plateforme est réservé à l’équipe Keneyaso.</p></div>
+                <a class="lien-texte" routerLink="/abonnement">Mon abonnement</a>. L’espace Plateforme est réservé à l’équipe Keneyaso.</p></div>
           </aside>
         </div>
       }
@@ -104,6 +118,12 @@ interface Structure {
             </select>
           </label>
           <label class="ui-field">Numéro d’agrément<input name="agrement" [(ngModel)]="s.agrement" maxlength="255"></label>
+          <label class="ui-field">NIF <small>numéro d’identification fiscale</small><input name="nif" [(ngModel)]="s.nif" maxlength="60"></label>
+          <label class="ui-field">RCCM <small>registre du commerce</small><input name="rccm" [(ngModel)]="s.rccm" maxlength="80"></label>
+          <label class="ui-field large">Compte bancaire <small>banque et numéro, imprimés sur les bordereaux des assurances</small>
+            <input name="compteBancaire" [(ngModel)]="s.compteBancaire" maxlength="255" placeholder="Ex. nom de la banque, puis le numéro de compte"></label>
+          <label class="ui-field large">Signataire des documents <small>nom et fonction</small>
+            <input name="responsable" [(ngModel)]="s.responsable" maxlength="160" placeholder="Ex. Dr Awa Traoré, directrice"></label>
           <label class="ui-field large">Adresse<input name="adresse" [(ngModel)]="s.adresse" maxlength="255"></label>
           <label class="ui-field">Téléphone<input name="telephone" [(ngModel)]="s.telephone" maxlength="255"></label>
           <label class="ui-field">E-mail<input name="email" type="email" email [(ngModel)]="s.email" maxlength="255"></label>
@@ -120,6 +140,7 @@ interface Structure {
     </app-modale>
   `,
   styles: [`
+    .incomplet { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: 1rem; border-color: #f1d39a; background: #fff7e8; color: #6b4a00; }
     .grille { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
     .identite { display: grid; gap: 1.1rem; }
     .carte { display: flex; align-items: center; gap: 1rem; }
@@ -149,6 +170,7 @@ interface Structure {
 })
 export class StructureComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly papier = inject(PapierService);
   readonly types = [
     {cle: 'logo' as const, libelle: 'Logo', icone: 'image'},
     {cle: 'cachet' as const, libelle: 'Cachet', icone: 'approval'},
@@ -170,6 +192,13 @@ export class StructureComponent implements OnInit, OnDestroy {
         ? 'Ce compte doit être rattaché à une structure avant de configurer ses coordonnées.'
         : error.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger les paramètres.',
     });
+  }
+  /** Ce qui manque encore sur les reçus, factures et bordereaux imprimés. */
+  manquants(): string[] {
+    const s = this.structure;
+    if (!s) return [];
+    return ([['adresse', s.adresse], ['téléphone', s.telephone], ['e-mail', s.email], ['numéro d’agrément', s.agrement], ['NIF', s.nif], ['RCCM', s.rccm],
+      ['compte bancaire', s.compteBancaire], ['signataire', s.responsable], ['logo', s.logo], ['cachet', s.cachet]] as const).filter(([, v]) => !v?.trim()).map(([nom]) => nom);
   }
   /** Pas d’intercepteur HTTP dans l’application : chaque appel porte lui-même le jeton de connexion. */
   private entetes(): Record<string, string> {
@@ -195,12 +224,13 @@ export class StructureComponent implements OnInit, OnDestroy {
     this.http.put<Structure>('/api/structure', this.edition, {headers: this.entetes()}).pipe(finalize(() => this.envoi = false)).subscribe({
       next: structure => {
         this.structure = structure;
+        this.papier.oublier();
         this.edition = null;
         this.message = 'Coordonnées enregistrées.';
       },
-      error: error => this.erreur = error.status === 409
+      error: error => this.erreur = messageErreur(error, error.status === 409
         ? 'Les paramètres ont été modifiés. Fermez le formulaire et rechargez la page.'
-        : 'Enregistrement impossible. Vérifiez les champs et votre connexion.',
+        : 'Enregistrement impossible. Vérifiez les champs et votre connexion.'),
     });
   }
   importer(type: 'logo' | 'cachet', event: Event): void {
@@ -220,6 +250,7 @@ export class StructureComponent implements OnInit, OnDestroy {
     this.http.post<Structure>(`/api/structure/${type}`, donnees, {headers: this.entetes()}).pipe(finalize(() => this.envoi = false)).subscribe({
       next: structure => {
         this.structure = structure;
+        this.papier.oublier();
         this.chargerImages(structure);
         this.message = `${type === 'logo' ? 'Logo' : 'Cachet'} enregistré.`;
       },

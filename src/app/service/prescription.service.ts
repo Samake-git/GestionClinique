@@ -1,4 +1,5 @@
 import { jetonWeb } from './session-web';
+import { ContexteSaisie, saisieDe } from '../hors-ligne/regles-hors-ligne';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -62,8 +63,8 @@ export class PrescriptionService {
 
   /** Ordonnance et médicaments enregistrés en une seule fois. */
   creerComplete(requete: {patientId: number; consultationId?: number | null; commentaire?: string; poids?: number | null;
-                          lignes: PrescriptionDetail[]}): Observable<Prescription> {
-    return this.http.post<Prescription>(`${this.apiUrl}/complete`, requete, { headers: this.getAuthHeaders() });
+                          lignes: PrescriptionDetail[]}, contexte: ContexteSaisie = {}): Observable<Prescription> {
+    return this.http.post<Prescription>(`${this.apiUrl}/complete`, requete, { headers: this.getAuthHeaders(), context: saisieDe(contexte) });
   }
 
   /** Ordonnance imprimable (PDF A4). */

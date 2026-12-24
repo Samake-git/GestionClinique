@@ -66,17 +66,17 @@ export interface DiagnosticDossier extends Tracee {
   certitude: CertitudeDiagnostic;
   date: string;
   note: string | null;
-  consultationId: number | null;
+  consultationId: number | null; consultationNumero?: number;
   annule: boolean;
   motifAnnulation: string | null;
 }
 
 export interface ConsultationDossier {
-  id: number;
+  id: number; numero?: number;
   date: string | null;
   medecin: string | null;
   description: string | null;
-  ticketId: number | null;
+  ticketId: number | null; ticketNumero?: number;
   diagnostics: string[];
 }
 
@@ -123,7 +123,7 @@ export interface NouveauDiagnostic {
   certitude: CertitudeDiagnostic;
   date: string | null;
   note: string;
-  consultationId: number | null;
+  consultationId: number | null; consultationNumero?: number;
 }
 
 export const LIBELLES_ALLERGIE: Record<CategorieAllergie, string> = {
@@ -138,7 +138,8 @@ export const LIBELLES_ANTECEDENT: Record<CategorieAntecedent, string> = {
 };
 
 export interface OuvertureDossier { jeton: string; expireLe: string; proprietaire: boolean; }
-export interface MembreDossier { id: number; nom: string; role: string | null; proprietaire: boolean; depuis: string | null; }
+export interface MembreDossier { id: number; nom: string; role: string | null; proprietaire: boolean; depuis: string | null;
+  specialite: string | null; service: string | null; visites: number; derniereVisite: string | null; }
 export interface AccesDossier { proprietaire: boolean; membres: MembreDossier[]; medecinsDisponibles: MembreDossier[]; }
 
 /** Dossier patient structuré : /api/dossiers et référentiel /api/cim10. */

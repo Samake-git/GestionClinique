@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { EnteteDocumentComponent, PiedDocumentComponent } from '../shared/document-imprime.component';
 import { AuthService } from '../service/auth.service';
 import { CaisseCentraleService, MODES_REGLEMENT, SessionCaisse } from '../service/caisse-centrale.service';
 
@@ -13,7 +14,7 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
 /** Procès-verbal de clôture de caisse, imprimable (A4), avec le visa de la direction. */
 @Component({
   standalone: true,
-  imports: [DatePipe, FormsModule, MatIconModule, RouterLink],
+  imports: [DatePipe, FormsModule, MatIconModule, RouterLink, EnteteDocumentComponent, PiedDocumentComponent],
   host: {class: 'report-page'},
   template: `
 <main class="ui-page pv">
@@ -37,12 +38,13 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
     }
 
     <article class="feuille">
+      <app-entete-document service="Caisse" />
       <header class="entete">
-        <div><h1>Procès-verbal de clôture de caisse</h1><p>Session nº {{ s.id }} · {{ s.caissier }}</p></div>
+        <div><h1>Procès-verbal de clôture de caisse</h1><p>Session nº {{ s.numero ?? s.id }} · {{ s.caissier }}</p></div>
         <span class="statut" [attr.data-statut]="s.statut">{{ libelleStatut(s.statut) }}</span>
       </header>
       <dl class="periode">
-        <div><dt>Ouverture</dt><dd>{{ s.ouverteLe | date:'dd/MM/yyyy à HH:mm' }}@if (s.ouvertureAutomatique) { <small>(au premier encaissement)</small> }</dd></div>
+        <div><dt>Ouverture</dt><dd>{{ s.ouverteLe | date:'dd/MM/yyyy à HH:mm' }}@if (s.ouvertureAutomatique) { <small>&ngsp;(au premier encaissement)</small> }</dd></div>
         <div><dt>Clôture</dt><dd>{{ s.clotureLe ? (s.clotureLe | date:'dd/MM/yyyy à HH:mm') : 'en cours' }}</dd></div>
         <div><dt>Reçus</dt><dd>{{ s.encaisse.recus }} valides@if (s.encaisse.annules) { · {{ s.encaisse.annules }} annulé(s) }</dd></div>
       </dl>
@@ -65,15 +67,15 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
           <table>
             <thead><tr><th></th><th>Attendu</th><th>Constaté</th><th>Écart</th></tr></thead>
             <tbody>
-              <tr [class.ko]="s.ecartEspeces !== 0"><td>Espèces</td><td>{{ fcfa(s.attenduEspeces) }}</td><td>{{ fcfa(s.especesComptees) }}</td><td>{{ signe(s.ecartEspeces) }}</td></tr>
-              <tr [class.ko]="s.mobileDeclare !== s.encaisse.mobile"><td>Mobile Money</td><td>{{ fcfa(s.encaisse.mobile) }}</td><td>{{ fcfa(s.mobileDeclare) }}</td><td>{{ signe(s.mobileDeclare - s.encaisse.mobile) }}</td></tr>
-              <tr [class.ko]="s.carteDeclare !== s.encaisse.carte"><td>Carte</td><td>{{ fcfa(s.encaisse.carte) }}</td><td>{{ fcfa(s.carteDeclare) }}</td><td>{{ signe(s.carteDeclare - s.encaisse.carte) }}</td></tr>
-              <tr [class.ko]="s.virementDeclare !== s.encaisse.virement"><td>Virement</td><td>{{ fcfa(s.encaisse.virement) }}</td><td>{{ fcfa(s.virementDeclare) }}</td><td>{{ signe(s.virementDeclare - s.encaisse.virement) }}</td></tr>
+              <tr [class.ko]="s.ecartEspeces !== 0"><td>Espèces</td><td>{{ fcfa(s.attenduEspeces) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : fcfa(s.especesComptees) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : signe(s.ecartEspeces) }}</td></tr>
+              <tr [class.ko]="s.mobileDeclare !== s.encaisse.mobile"><td>Mobile Money</td><td>{{ fcfa(s.encaisse.mobile) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : fcfa(s.mobileDeclare) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : signe(s.mobileDeclare - s.encaisse.mobile) }}</td></tr>
+              <tr [class.ko]="s.carteDeclare !== s.encaisse.carte"><td>Carte</td><td>{{ fcfa(s.encaisse.carte) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : fcfa(s.carteDeclare) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : signe(s.carteDeclare - s.encaisse.carte) }}</td></tr>
+              <tr [class.ko]="s.virementDeclare !== s.encaisse.virement"><td>Virement</td><td>{{ fcfa(s.encaisse.virement) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : fcfa(s.virementDeclare) }}</td><td>{{ s.statut === 'OUVERTE' ? '—' : signe(s.virementDeclare - s.encaisse.virement) }}</td></tr>
             </tbody>
           </table>
-          <p class="detail">Espèces attendues = fond initial {{ fcfa(s.fondInitial) }} + encaissé {{ fcfa(s.encaisse.especes) }}@if (s.encaisse.sorties) { − dépenses payées {{ fcfa(s.encaisse.sorties) }} }.</p>
+          <p class="detail">Espèces attendues = fond initial {{ fcfa(s.fondInitial) }} + encaissé {{ fcfa(s.encaisse.especes + s.encaisse.directs) }}@if (s.encaisse.directs) { (dont {{ fcfa(s.encaisse.directs) }} réglés directement sur une facture) }@if (s.encaisse.sorties) { − dépenses payées {{ fcfa(s.encaisse.sorties) }} }.</p>
           <div class="chiffres">
-            <div><span>Total encaissé</span><b>{{ fcfa(s.encaisse.especes + s.encaisse.mobile + s.encaisse.carte + s.encaisse.virement) }}</b></div>
+            <div><span>Total encaissé</span><b>{{ fcfa(s.encaisse.especes + s.encaisse.directs + s.encaisse.mobile + s.encaisse.carte + s.encaisse.virement) }}</b></div>
             <div><span>Fond laissé</span><b>{{ fcfa(s.fondLaisse) }}</b></div>
             <div class="fort"><span>Versement à la direction</span><b>{{ fcfa(s.versement) }}</b></div>
           </div>
@@ -103,6 +105,7 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
           @if (s.viseLe) { <p class="vise">Visé le {{ s.viseLe | date:'dd/MM/yyyy à HH:mm' }}</p>@if (s.commentaireVisa) { <p class="comm">« {{ s.commentaireVisa }} »</p> }<b>{{ s.viseParNom }}</b> }
           @else { <p class="attente">En attente de visa</p> }</div>
       </footer>
+      <app-pied-document />
     </article>
   } @else if (!erreur()) { <p class="muted">Chargement…</p> }
 </main>`,
@@ -117,7 +120,7 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
     .visa textarea { padding: .5rem .7rem; border: 1px solid var(--control-line); border-radius: 8px; font: inherit; }
     .visa button { justify-self: start; }
     .feuille { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.6rem 1.8rem; box-shadow: var(--panel-shadow); }
-    .entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 2px solid #0f2e2d; padding-bottom: .7rem; }
+    .entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
     .entete h1 { margin: 0; font: 700 1.35rem var(--title-font); }
     .entete p { margin: .2rem 0 0; color: var(--muted); }
     .statut { padding: .3rem .7rem; border-radius: 100px; font-weight: 700; font-size: .82rem; background: #fff0d5; color: #754800; }
@@ -133,10 +136,11 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
     table { width: 100%; border-collapse: collapse; font-size: .88rem; }
     th, td { padding: .35rem .45rem; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
     th:first-child, td:first-child { text-align: left; }
+    .recus :is(th, td):nth-child(-n+4) { text-align: left; }
     thead th { font-size: .72rem; text-transform: uppercase; color: var(--muted); }
     tr.total td { font-weight: 800; border-top: 2px solid #0f2e2d; }
     tr.ko td { color: #b42318; font-weight: 700; }
-    tr.annule td { color: #98a2a0; text-decoration: line-through; }
+    tr.annule td { color: #5f6d6a; text-decoration: line-through; }
     .detail { font-size: .8rem; color: var(--muted); margin: .4rem 0; }
     .chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .5rem; }
     .chiffres div { display: grid; padding: .45rem .55rem; border-radius: 8px; background: #f6f9f8; border: 1px solid var(--line); }
@@ -155,6 +159,8 @@ const COUPURES: [string, number][] = [['B10000', 10000], ['B5000', 5000], ['B200
     @media print {
       .feuille { border: 0; box-shadow: none; padding: 0; }
       .pv { max-width: none; }
+      .chiffres .fort { background: none; color: #0f2e2d; border: 2px solid #0f2e2d; }
+      .chiffres .fort span { color: #4d625e; }
       table { font-size: 9.5pt; }
     }
   `],

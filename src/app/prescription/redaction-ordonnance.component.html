@@ -1,5 +1,5 @@
 <app-modale [ouverte]="ouverte()" titre="Nouvelle ordonnance"
-  [sousTitre]="consultationId() ? 'Depuis la consultation nº ' + consultationId() : 'Patient, médicaments et posologie en une seule fois'"
+  [sousTitre]="consultationId() ? 'Depuis la consultation' : 'Patient, médicaments et posologie en une seule fois'"
   icone="medication" largeur="62rem" [occupee]="enregistrement" (fermee)="fermer()">
   <form id="form-ordonnance" class="redaction" [formGroup]="entete" (ngSubmit)="enregistrer()">
     <app-choix-patient [patient]="patient" [verrouille]="!!patientInitial()" (patientChange)="choisirPatient($event)" />

@@ -13,6 +13,8 @@
       <mat-icon aria-hidden="true">medication</mat-icon> Délivrance</button>
     <button type="button" [attr.aria-pressed]="onglet === 'stock'" [disabled]="occupe" (click)="changerOnglet('stock')">
       <mat-icon aria-hidden="true">inventory</mat-icon> Stock des lots</button>
+    <button type="button" [attr.aria-pressed]="onglet === 'mouvements'" [disabled]="occupe" (click)="changerOnglet('mouvements')">
+      <mat-icon aria-hidden="true">swap_vert</mat-icon> Sorties et inventaires</button>
     <button type="button" [attr.aria-pressed]="onglet === 'medicaments'" [disabled]="occupe" (click)="changerOnglet('medicaments')">
       <mat-icon aria-hidden="true">menu_book</mat-icon> Médicaments</button>
     <button type="button" [attr.aria-pressed]="onglet === 'alertes'" [disabled]="occupe" (click)="changerOnglet('alertes')">
@@ -38,19 +40,22 @@
             @for (o of aServir; track o.id) {
               <button type="button" class="file-carte" (click)="servir(o.id)" [disabled]="occupe">
                 <strong>{{ o.patient }}</strong>
-                <span>Ordonnance nº {{ o.id }} · {{ o.medicaments }} médicament{{ o.medicaments > 1 ? 's' : '' }}</span>
+                <span>Ordonnance nº {{ o.numero ?? o.id }} · {{ o.medicaments }} médicament{{ o.medicaments > 1 ? 's' : '' }}</span>
                 <small>{{ o.date ? (o.date | date:'dd/MM/yyyy') : '' }}{{ o.prescripteur ? ' · ' + o.prescripteur : '' }}</small>
               </button>
             }
           </div>
         </section>
+      } @else if (!ordonnance && !occupe) {
+        <p class="vide">Aucune ordonnance en attente pour le moment. Les ordonnances réglées à la caisse apparaissent ici d’elles-mêmes ;
+          vous pouvez aussi en ouvrir une par son numéro.</p>
       }
       @if (occupe && !ordonnance && !ligne) { <p role="status">Recherche de l’ordonnance…</p> }
 
       @if (ordonnance; as dossier) {
         <div class="entete-ordonnance">
           <span class="pastille" aria-hidden="true"><mat-icon>receipt_long</mat-icon></span>
-          <div><h2>Ordonnance nº {{ dossier.id }}</h2>
+          <div><h2>Ordonnance nº {{ dossier.numero ?? dossier.id }}</h2>
             <p>{{ dossier.patient || 'Patient absent de cette ordonnance' }}</p></div>
         </div>
         @if (!dossier.lignes.length) { <p class="vide">Cette ordonnance ne contient aucun médicament.</p> }
@@ -144,7 +149,7 @@
                 <li [class.annulee]="recu.annuleLe">
                   <span><span class="mvt"><strong>{{ fcfa(recu.montant) }}</strong> · {{ modes[recu.mode] }}
                     @if (recu.referenceExterne) { · réf. {{ recu.referenceExterne }} }</span>
-                    <small>{{ recu.datePaiement | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ recu.caissierId }}</small>
+                    <small>{{ recu.datePaiement | date:'dd/MM/yyyy HH:mm' }} · {{ recu.caissierAffiche || 'compte nº ' + recu.caissierId }}</small>
                     @if (recu.annuleLe) { <small>Annulé le {{ recu.annuleLe | date:'dd/MM/yyyy HH:mm' }} · {{ recu.motifAnnulation }}</small> }
                   </span>
                   @if (!recu.annuleLe && auth.hasPermission('CAISSE.UPDATE')) {
@@ -159,6 +164,7 @@
     </section>
   }
 
+  @if (onglet === 'mouvements') { <app-mouvements-stock /> }
   @if (onglet === 'medicaments') { <app-referentiel-medicaments /> }
   @if (onglet === 'alertes') { <app-alertes-pharmacie (total)="nombreAlertes = $event" /> }
 
@@ -174,7 +180,8 @@
       @if (lots.length) {
         <div class="data-table-scroll" tabindex="0" role="region" aria-label="Lots en stock">
           <table>
-            <thead><tr><th scope="col">Produit</th><th scope="col">Lot</th><th scope="col">Péremption</th><th scope="col">Stock</th></tr></thead>
+            <thead><tr><th scope="col">Produit</th><th scope="col">Lot</th><th scope="col">Péremption</th><th scope="col">Stock</th>
+              @if (auth.hasPermission('PHARMACIE.STOCK')) { <th scope="col">Actions</th> }</tr></thead>
             <tbody>
               @for (lot of lots; track lot.id) {
                 <tr>
@@ -186,6 +193,12 @@
                     <span class="barre" [class.bas]="lot.disponible * 5 <= lot.quantiteInitiale" aria-hidden="true">
                       <span [style.width.%]="lot.quantiteInitiale ? lot.disponible * 100 / lot.quantiteInitiale : 0"></span></span>
                   </div></td>
+                  @if (auth.hasPermission('PHARMACIE.STOCK')) {
+                    <td><div class="table-actions">
+                      <button class="ui-button" [class.danger]="lot.expire && lot.disponible" type="button" [disabled]="!lot.disponible" (click)="confirmation = ''; sortie = {lot}">Sortir</button>
+                      <button class="ui-button" type="button" (click)="confirmation = ''; sortie = {lot, inventaire: true}">Compter</button>
+                    </div></td>
+                  }
                 </tr>
               }
             </tbody>
@@ -198,6 +211,8 @@
     </section>
   }
 </main>
+
+<app-sortie-stock [depart]="sortie" (fermee)="sortie = null" (enregistre)="apresSortie($event.message)" />
 
 <app-modale [ouverte]="!!ligne" [titre]="'Délivrer · ' + (ligne?.produit ?? '')" icone="local_pharmacy" largeur="40rem"
   [occupee]="occupe" (fermee)="fermerDelivrance()">
@@ -226,6 +241,14 @@
         <input name="autorisee" type="number" [(ngModel)]="autorisee" [readonly]="selection.autorisee !== null" min="1" max="100000" required></label>
       <label class="ui-field">Quantité remise de ce lot
         <input name="remise" type="number" [(ngModel)]="quantite" min="1" max="100000" required></label>
+      @if (lotRemis; as lot) {
+        @if (lot.prixVente) {
+          <p class="ui-info large"><span>À facturer : <strong>{{ fcfa(lot.prixVente * (quantite || 0)) }}</strong> ({{ fcfa(lot.prixVente) }} par {{ lot.presentation | lowercase }}).</span></p>
+        } @else if (lot.prixVente === 0) {
+          <p class="ui-alerte large"><strong>Ce médicament n’a pas de prix :</strong> il sera remis sans rien facturer.
+            Indiquez d’abord son prix dans l’onglet « Médicaments » si le patient doit le payer.</p>
+        }
+      }
     </form>
   }
   @if (erreur && ligne) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
@@ -277,7 +300,7 @@
 
 
 <app-modale [ouverte]="modaleEncaissement" titre="Encaisser à la pharmacie" icone="point_of_sale" largeur="32rem"
-  [sousTitre]="ordonnance ? 'Ordonnance nº ' + ordonnance.id + ' · reste ' + fcfa(ordonnance.facturation.reste) : ''"
+  [sousTitre]="ordonnance ? 'Ordonnance nº ' + (ordonnance.numero ?? ordonnance.id) + ' · reste ' + fcfa(ordonnance.facturation.reste) : ''"
   [occupee]="occupe" (fermee)="fermerEncaissement()">
   <form id="form-reglement-pharmacie" #paiementForm="ngForm" (ngSubmit)="encaisser()" class="paiement">
     <div class="modes" role="radiogroup" aria-label="Mode de règlement">

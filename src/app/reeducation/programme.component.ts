@@ -1,3 +1,5 @@
+import { estGardee, GARDEE } from '../hors-ligne/hors-ligne.interceptor';
+import { SaisiesGardeesComponent } from '../hors-ligne/saisies-gardees.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +29,7 @@ type Modale = 'serie' | 'seance' | 'deplacer' | 'realiser' | 'bilan' | 'modifier
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
+  imports: [SaisiesGardeesComponent, CalendrierComponent, SituationCaisseComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, FormulaireProgrammeComponent,
     BilanFormulaireComponent, EvolutionKineComponent],
   templateUrl: './programme.component.html',
   styleUrls: ['./programme.component.css', './programme-suivi.component.css'],
@@ -71,6 +73,11 @@ export class ProgrammeComponent implements OnInit {
   occupe = false;
   erreur = '';
   confirmation = '';
+  /** Séances, bilans et objectifs saisis ici pendant une coupure. */
+  get racinesGardees(): string[] {
+    const d = this.dossier;
+    return d ? [`/api/reeducation/programmes/${d.id}/`, ...d.seances.map(s => `/api/reeducation/seances/${s.id}/`), ...d.objectifsSuivis.map(o => `/api/reeducation/objectifs/${o.id}/`)] : [];
+  }
   therapeutes: Therapeute[] = [];
 
   serie = {aPartirDu: aujourdhui(), jours: [] as Jour[], heure: '08:00', nombre: null as number | null, therapeuteId: null as number | null};
@@ -597,6 +604,7 @@ export class ProgrammeComponent implements OnInit {
     requete.subscribe({
       next: d => {
         this.occupe = false;
+        if (estGardee(d)) { this.modale = null; this.confirmation = GARDEE; apres?.(); return; }
         this.dossier = d;
         this.modale = null;
         if (onglet) this.onglet = onglet;

@@ -1,3 +1,8 @@
+import { messageErreur } from '../shared/message-erreur';
+import { estGardee } from '../hors-ligne/hors-ligne.interceptor';
+import { ImpressionLocaleService } from '../hors-ligne/impression-locale';
+import { NumeroPipe } from '../hors-ligne/numero.pipe';
+import { ContexteSaisie, estProvisoire } from '../hors-ligne/regles-hors-ligne';
 import { HistoriqueComponent } from '../shared/historique.component';
 import { EncaissementComponent } from '../caisse/encaissement.component';
 import { EtatTicketComponent } from './etat-ticket.component';
@@ -13,11 +18,13 @@ import { Ticket } from '../interfaces/ticket.model';
 import { AuthService } from '../service/auth.service';
 import { MotifConsultationService } from '../service/motifconsultation.service';
 import { TicketService } from '../service/ticket.service';
+import { ChoixMedecinComponent } from '../shared/choix-medecin.component';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { ModaleComponent } from '../shared/modale.component';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { AutrePosteComponent } from '../hors-ligne/autre-poste.component';
 import { GuideComponent } from '../shared/guide.component';
 import { MatDialog } from '@angular/material/dialog';
 import { Patient } from '../interfaces/patient.model';
@@ -34,7 +41,7 @@ export type EtapeVisite = 'caisse' | 'triage' | 'consultation' | 'terminee';
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [EncaissementComponent, HistoriqueComponent, EtatTicketComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixPatientComponent],
+  imports: [AutrePosteComponent, NumeroPipe, EncaissementComponent, HistoriqueComponent, EtatTicketComponent, GuideComponent, AccesPortailComponent, FicheIdentiteComponent, DatePipe, ReactiveFormsModule, MatIconModule, TablePagesComponent, ModaleComponent, ChoixMedecinComponent, ChoixPatientComponent],
   templateUrl: './tickets.component.html',
   styleUrls: ['./tickets.component.css'],
 })
@@ -79,6 +86,8 @@ export class TicketsComponent implements OnInit {
   /** « rapide » : nouveau patient inscrit avec le motif, la description et le téléphone ; le reste se complète plus tard. */
   mode: 'existant' | 'rapide' = 'existant';
   nomRapide = '';
+  /** Médecin demandé par le patient ; nul : le premier disponible. */
+  medecinId: number | null = null;
   private readonly patients = inject(PatientService);
   private readonly caisse = inject(CaisseCentraleService);
   motifConsultation: MotifConsultation[] = [];
@@ -125,6 +134,7 @@ export class TicketsComponent implements OnInit {
     this.erreurFormulaire = '';
     this.mode = 'existant';
     this.nomRapide = '';
+    this.medecinId = null;
     this.encaisserApres = this.peutEncaisser;
     this.form.reset();
     this.modaleOuverte = true;
@@ -134,6 +144,7 @@ export class TicketsComponent implements OnInit {
     this.nouveau();
     this.selection = ticket;
     this.patient = ticket.patientAccueil ?? null;
+    this.medecinId = ticket.medecinSouhaite?.id ?? null;
     this.form.setValue({description: ticket.description ?? '', tel: ticket.tel ?? '', motifConsultationId: ticket.motifConsultation?.id ?? 0});
   }
 
@@ -177,6 +188,9 @@ export class TicketsComponent implements OnInit {
 
   fermer(): void { if (!this.enregistrement) this.modaleOuverte = false; }
 
+  /** Bouton choisi (encaisser ou non) ; ne renvoie rien : une expression « = false » dans (click) annulerait l'envoi du formulaire. */
+  suite(encaisser: boolean): void { this.encaisserApres = encaisser; }
+
   enregistrer(): void {
     if (this.enregistrement) return;
     if (!this.auth.hasPermission(this.selection ? 'ACCUEIL.UPDATE' : 'ACCUEIL.CREATE')) return;
@@ -194,22 +208,22 @@ export class TicketsComponent implements OnInit {
       patientId: this.patient?.id,
       description: valeurs.description,
       tel: valeurs.tel,
+      medecinId: this.medecinId ?? 0,
       etat: this.selection ? this.selection.etat || 'Attente' : undefined,
       motifConsultation: {id: motif?.id ?? 0, prix: motif?.prix ?? 0, description: motif?.description ?? '', nom: motif?.nom ?? ''},
     };
     const modification = !!this.selection;
     this.erreurFormulaire = '';
     this.enregistrement = true;
-    (modification ? this.ticketService.updateTicket(corps) : this.ticketService.createTicket(corps))
+    (modification ? this.ticketService.updateTicket(corps) : this.ticketService.createTicket(corps, this.contexteSaisie()))
       .pipe(finalize(() => this.enregistrement = false)).subscribe({
         next: cree => {
           this.modaleOuverte = false;
           this.liste.charger();
           if (modification) { this.snackBar.open('Ticket modifié.', 'Fermer', {duration: 3000}); return; }
-          this.apresCreation(cree, 'Ticket créé.');
+          this.apresCreation(cree, estGardee(cree) ? 'Ticket gardé sur ce poste : il partira seul au retour du réseau.' : 'Ticket créé.');
         },
-        error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error
-          ? erreur.error : modification ? 'Impossible de modifier le ticket.' : 'Impossible de créer le ticket.',
+        error: erreur => this.erreurFormulaire = messageErreur(erreur, modification ? 'Impossible de modifier le ticket.' : 'Impossible de créer le ticket.'),
       });
   }
 
@@ -224,14 +238,15 @@ export class TicketsComponent implements OnInit {
     this.erreurFormulaire = '';
     this.enregistrement = true;
     this.ticketService.createTicketRapide({motifConsultationId: Number(v.motifConsultationId), description: v.description, tel: v.tel,
-      nomComplet: this.nomRapide.trim()}).pipe(finalize(() => this.enregistrement = false)).subscribe({
+      nomComplet: this.nomRapide.trim(), medecinId: this.medecinId}, this.contexteSaisie()).pipe(finalize(() => this.enregistrement = false)).subscribe({
       next: cree => {
         this.modaleOuverte = false;
         this.liste.charger();
+        if (estGardee(cree)) { this.apresCreation(cree, 'Patient inscrit et ticket gardé sur ce poste : ils partiront seuls au retour du réseau.'); return; }
         const dossier = cree?.patientAccueil?.numeroDossier;
         this.apresCreation(cree, `Patient inscrit${dossier ? ' (dossier ' + dossier + ')' : ''} et ticket créé.`);
       },
-      error: erreur => this.erreurFormulaire = typeof erreur.error === 'string' && erreur.error ? erreur.error : 'Impossible de créer le ticket.',
+      error: erreur => this.erreurFormulaire = messageErreur(erreur, 'Impossible de créer le ticket.'),
     });
   }
 
@@ -248,6 +263,15 @@ export class TicketsComponent implements OnInit {
   }
 
   /** Après la création : droit à la caisse si demandé, sinon un rappel avec le raccourci. */
+  private contexteSaisie(): ContexteSaisie {
+    const motif = this.motifConsultation.find(m => m.id === Number(this.form.getRawValue().motifConsultationId));
+    return {motif: motif && {id: motif.id!, nom: motif.nom, prix: motif.prix, description: motif.description ?? ''},
+      patient: this.mode === 'existant' ? this.patient ?? undefined : undefined, nom: this.mode === 'rapide' ? this.nomRapide.trim() || 'Nouveau patient' : undefined};
+  }
+  /** Créé pendant la coupure : le serveur ne le connaît pas encore, il ne se modifie donc pas. */
+  provisoire(t: Ticket): boolean { return estProvisoire(t.id); }
+  private readonly impression = inject(ImpressionLocaleService);
+
   private apresCreation(cree: Ticket, message: string): void {
     const patient = cree?.patientAccueil?.id ?? cree?.patientId;
     if (this.encaisserApres && this.peutEncaisser && patient) {
@@ -281,14 +305,13 @@ export class TicketsComponent implements OnInit {
 
   supprimer(ticket: Ticket): void {
     if (this.suppression) return;
-    this.confirmations.confirmer({titre: `Supprimer le ticket nº ${ticket.id} ?`, bouton: 'Supprimer', danger: true,
+    this.confirmations.confirmer({titre: `Supprimer le ticket nº ${ticket.numero ?? ticket.id} ?`, bouton: 'Supprimer', danger: true,
       texte: 'Le ticket sera retiré de la file d’accueil définitivement.'}).subscribe(ok => {
       if (!ok) return;
       this.suppression = ticket.id;
       this.ticketService.deleteTicket(ticket.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
         next: () => { this.snackBar.open('Ticket supprimé.', 'Fermer', {duration: 3000}); this.liste.charger(); },
-        error: erreur => this.snackBar.open(typeof erreur.error === 'string' && erreur.error ? erreur.error
-          : 'Impossible de supprimer ce ticket.', 'Fermer', {duration: 5000}),
+        error: erreur => this.snackBar.open(messageErreur(erreur, 'Impossible de supprimer ce ticket.'), 'Fermer', {duration: 6000}),
       });
     });
   }
@@ -329,8 +352,8 @@ export class TicketsComponent implements OnInit {
       next: t => {
         this.suivantEnCours = false;
         this.recharger();
-        const nom = t.patientAccueil ? `${t.patientAccueil.prenom} ${t.patientAccueil.nom}` : `ticket nº ${t.id}`;
-        this.snackBar.open(`${nom} est à vous (ticket nº ${t.id}).`, 'Démarrer la consultation', {duration: 8000})
+        const nom = t.patientAccueil ? `${t.patientAccueil.prenom} ${t.patientAccueil.nom}` : `ticket nº ${t.numero ?? t.id}`;
+        this.snackBar.open(`${nom} est à vous (ticket nº ${t.numero ?? t.id}).`, 'Démarrer la consultation', {duration: 8000})
           .onAction().subscribe(() => void this.router.navigate(['/consultation'], {queryParams: {ticket: t.id}}));
       },
       error: e => {
@@ -357,6 +380,7 @@ export class TicketsComponent implements OnInit {
     this.caisse.situation(patient).subscribe({
       next: s => {
         const recu = s.recus.find(r => !r.annuleLe && r.lignes.some(l => l.source === 'VISITE' && l.sourceId === ticket.id));
+        if (recu?.gardee) { void this.impression.recu(recu); return; }
         void this.router.navigate(recu ? ['/caisse/recus', recu.id] : ['/recu', ticket.id]);
       },
       error: () => void this.router.navigate(['/recu', ticket.id]),

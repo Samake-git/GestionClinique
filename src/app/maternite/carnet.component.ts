@@ -9,19 +9,20 @@ import {
   libellesObservance, libellesPerinee, libellesProteinurie, libellesQualification, libellesResultat, libellesRisques, libellesSaignement,
   libellesSeins, libellesSexes, libellesStatuts, libellesUterotonique, MaterniteService, Referentiels, sa,
 } from '../service/maternite.service';
-import { StructureOfficielle, StructureService } from '../service/structure.service';
+import { EnteteDocumentComponent } from '../shared/document-imprime.component';
+import { PapierService } from '../shared/papier.service';
 import { CourbesGrossesseComponent, huAnormale } from './courbes-grossesse.component';
 
 /** Carnet de santé de la mère et de l'enfant : tout le dossier de grossesse, prêt à imprimer. */
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, CourbesGrossesseComponent],
+  imports: [EnteteDocumentComponent, CommonModule, FormsModule, MatIconModule, RouterLink, CourbesGrossesseComponent],
   templateUrl: './carnet.component.html',
   styleUrl: './carnet.component.css',
 })
 export class CarnetComponent implements OnInit, OnDestroy {
   private readonly service = inject(MaterniteService);
-  private readonly structures = inject(StructureService);
+  readonly papier = inject(PapierService);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private stylePage?: HTMLStyleElement;
@@ -40,8 +41,6 @@ export class CarnetComponent implements OnInit, OnDestroy {
 
   dossier?: DossierGrossesse;
   ref?: Referentiels;
-  structure?: StructureOfficielle;
-  logoUrl?: string;
   erreur = '';
   /** Le statut VIH est confidentiel : la section PTME peut être retirée de l'impression. */
   avecPtme = true;
@@ -118,15 +117,11 @@ export class CarnetComponent implements OnInit, OnDestroy {
       next: d => this.dossier = d,
       error: e => this.erreur = e.status === 404 ? 'Cette grossesse n’existe pas.' : 'Impossible de charger le carnet.',
     });
-    this.structures.lire().subscribe({next: s => {
-      this.structure = s;
-      if (s.logo) this.structures.image('logo').subscribe({next: image => this.logoUrl = URL.createObjectURL(image)});
-    }});
   }
 
-  ngOnDestroy(): void { if (this.logoUrl) URL.revokeObjectURL(this.logoUrl); this.stylePage?.remove(); }
+  ngOnDestroy(): void { this.stylePage?.remove(); }
 
-  libelles(liste: Choix[] | undefined, codes: string[] | null | undefined): string {
+  libelles(liste: Pick<Choix, 'code' | 'libelle'>[] | undefined, codes: string[] | null | undefined): string {
     return (codes ?? []).map(c => libelle(liste, c)).join(', ') || '—';
   }
 

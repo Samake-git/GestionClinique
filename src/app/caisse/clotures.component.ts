@@ -51,7 +51,7 @@ import { isoAujourdhui } from '../shared/calendrier.component';
           <tbody>
             @for (s of r.liste; track s.id) {
               <tr [class.ecart]="s.statut !== 'OUVERTE' && (s.ecartEspeces !== 0 || s.ecartElectronique !== 0)">
-                <td>nº {{ s.id }}</td>
+                <td>nº {{ s.numero ?? s.id }}</td>
                 <td>{{ s.caissier }}</td>
                 <td>{{ s.ouverteLe | date:'dd/MM HH:mm' }}</td>
                 <td>{{ s.clotureLe ? (s.clotureLe | date:'dd/MM HH:mm') : '—' }}</td>

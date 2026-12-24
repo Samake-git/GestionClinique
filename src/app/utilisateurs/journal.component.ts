@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { jetonWeb } from '../service/session-web';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { ACTIONS_JOURNAL, LigneJournal, ROLES_JOURNAL } from '../shared/historique.component';
+import { ACTIONS_JOURNAL, LigneJournal, OBJETS_JOURNAL, ROLES_JOURNAL } from '../shared/historique.component';
 
 interface PageJournal { lignes: LigneJournal[]; total: number; page: number; pages: number; }
 
@@ -14,7 +14,7 @@ interface PageJournal { lignes: LigneJournal[]; total: number; page: number; pag
   imports: [MatIconModule, DatePipe],
   template: `
 <main class="ui-page">
-  <header class="page-header">
+  <header class="ui-heading">
     <div><h1>Journal d’activité</h1>
       <p>Qui a créé ou modifié une fiche patient, un ticket, un mot de passe, et quand. Les lignes ne peuvent être ni modifiées ni effacées.</p></div>
   </header>
@@ -27,20 +27,20 @@ interface PageJournal { lignes: LigneJournal[]; total: number; page: number; pag
     @if (!page()) { <p role="status">Chargement…</p> }
     @else if (!page()!.lignes.length) { <p>Aucune action enregistrée.</p> }
     @else {
-      <table>
+      <div class="data-table-scroll"><table data-cartes>
         <thead><tr><th>Quand</th><th>Qui</th><th>Fiche</th><th>Action</th><th>Détail</th></tr></thead>
         <tbody>
           @for (l of page()!.lignes; track l.id) {
             <tr>
-              <td class="quand">{{ l.quand | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ l.auteur || 'Système' }}@if (l.role) { <br><small>{{ role(l.role) }}</small> }</td>
-              <td>{{ fiche(l) }}</td>
-              <td><span class="action"><mat-icon aria-hidden="true">{{ action(l.action).icone }}</mat-icon>{{ action(l.action).libelle }}</span></td>
-              <td class="detail">{{ l.detail }}</td>
+              <td class="quand" data-label="Quand">{{ l.quand | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td data-label="Qui">{{ l.auteur || 'Système' }}@if (l.role) { <br><small>{{ role(l.role) }}</small> }</td>
+              <td data-label="Fiche">{{ fiche(l) }}</td>
+              <td data-label="Action"><span class="action"><mat-icon aria-hidden="true">{{ action(l.action).icone }}</mat-icon>{{ action(l.action).libelle }}</span></td>
+              <td class="detail" data-label="Détail">{{ l.detail }}</td>
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
       <div class="pages">
         <button type="button" class="ui-button" [disabled]="page()!.page === 0" (click)="aller(page()!.page - 1)">Plus récents</button>
         <span>Page {{ page()!.page + 1 }} / {{ page()!.pages || 1 }} · {{ page()!.total }} action(s)</span>
@@ -85,7 +85,9 @@ export class JournalComponent implements OnInit {
   }
 
   fiche(l: LigneJournal): string {
-    return l.objet === 'PATIENT' ? `Patient nº ${l.objetId}` : l.objet === 'TICKET' ? `Ticket nº ${l.objetId}` : `Compte nº ${l.objetId}`;
+    if (l.action.startsWith('MODE_PAIEMENT')) return 'Mode de paiement';
+    if (l.objet === 'RAPPORT') return `Rapport ${String(l.objetId).slice(4)}/${String(l.objetId).slice(0, 4)}`;
+    return `${OBJETS_JOURNAL[l.objet] ?? 'Fiche'} ${l.repere ?? ''}`.trim();
   }
   action(code: string) { return ACTIONS_JOURNAL[code] ?? {libelle: code, icone: 'radio_button_checked'}; }
   role(code: string) { return ROLES_JOURNAL[code] ?? code; }

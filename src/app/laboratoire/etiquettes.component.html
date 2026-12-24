@@ -3,8 +3,8 @@
     <div><h1>Étiquettes d’échantillon</h1>
       <p>Collez une étiquette par tube, code-barres dans le sens de la longueur. Les examens d’un même type d’échantillon partagent un tube.</p></div>
     <div class="table-actions">
-      @if (consultationId) {
-        <a class="ui-button" [routerLink]="['/laboratoire/consultation', consultationId]"><mat-icon aria-hidden="true">arrow_back</mat-icon> Demande</a>
+      @if (demandeId) {
+        <a class="ui-button" routerLink="/laboratoire" [queryParams]="{demande: demandeId}"><mat-icon aria-hidden="true">arrow_back</mat-icon> Demande</a>
       }
       <button class="ui-button primary" type="button" [disabled]="!etiquettes.length" (click)="imprimer()">
         <mat-icon aria-hidden="true">print</mat-icon> Imprimer {{ feuilles.length }} étiquette(s)</button>

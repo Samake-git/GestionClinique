@@ -13,7 +13,7 @@
 .ind.rdv { border-left-color: #1f5f99; }
 .ind.naissances { border-left-color: #2f9e6f; }
 
-.onglets { margin-bottom: 1rem; max-width: 40rem; }
+.onglets { margin-bottom: 1rem; }
 .outils { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-bottom: 1rem; }
 .outils .ui-recherche-code { flex: 1 1 16rem; max-width: 26rem; }
 

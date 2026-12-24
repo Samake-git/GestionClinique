@@ -25,6 +25,16 @@ export function app(): express.Express {
   const commonEngine = new CommonEngine();
 
   server.disable('x-powered-by');
+  // Pas d'affichage de l'application dans un autre site (clic piégé), ni de fuite d'adresse de page vers l'extérieur.
+  server.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'same-origin',
+      'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    });
+    next();
+  });
   server.use(express.static(browserDistFolder, {
     maxAge: '1y',
     index: false,

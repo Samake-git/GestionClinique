@@ -133,7 +133,7 @@
               <small class="muet meta">
                 @if (demande.prescripteur) { {{ demande.prescripteur }} · }
                 @if (demande.demandeLe) { prescrite {{ demande.demandeLe | date:'dd/MM HH:mm' }} · }
-                Réf. {{ demande.id }}
+                Réf. {{ demande.numero ?? demande.id }}
               </small>
             </button>
           </li>
@@ -150,7 +150,7 @@
 
   <!-- Suivi pas à pas de l'analyse ouverte, dans une fenêtre : la liste reste derrière, intacte. -->
   <app-modale [ouverte]="!!selection" [titre]="selection ? selection.examen : ''" icone="science" largeur="62rem" [occupee]="envoi"
-              [sousTitre]="selection ? selection.patient + ' · Réf. labo ' + selection.id + ' · visite nº ' + selection.ticketId : ''"
+              [sousTitre]="selection ? selection.patient + ' · Réf. labo ' + (selection.numero ?? selection.id) + ' · visite nº ' + (selection.ticketNumero ?? selection.ticketId) : ''"
               (fermee)="fermerFiche()">
   @if (selection; as fiche) {
     <section #ficheElement tabindex="-1" class="fiche" aria-label="Suivi de l’analyse">
@@ -164,7 +164,7 @@
       @if (confirmation && !action) { <p class="bravo" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> {{ confirmation }}</p> }
       @if (erreur && !action) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
       @if (fiche.prescripteur) { <p class="prescrit-par"><mat-icon aria-hidden="true">person</mat-icon> Prescrit par <strong>{{ fiche.prescripteur }}</strong>
-        @if (fiche.demandeLe) { le {{ fiche.demandeLe | date:'dd/MM/yyyy à HH:mm' }} } · visite nº {{ fiche.ticketId }}</p> }
+        @if (fiche.demandeLe) { le {{ fiche.demandeLe | date:'dd/MM/yyyy à HH:mm' }} } · visite nº {{ fiche.ticketNumero ?? fiche.ticketId }}</p> }
 
       @if (!prescripteurSeul) {
         @let etapesF = suivi(fiche);
@@ -194,7 +194,7 @@
               @switch (e.cle) {
                 @case ('regle') {
                   <p class="ui-alerte paiement" role="status"><mat-icon aria-hidden="true">point_of_sale</mat-icon>
-                    Envoyez le patient à la caisse avec le ticket nº {{ fiche.ticketId }}. Dès que c’est réglé, actualisez : l’étape passe au vert.</p>
+                    Envoyez le patient à la caisse avec le ticket nº {{ fiche.ticketNumero ?? fiche.ticketId }}. Dès que c’est réglé, actualisez : l’étape passe au vert.</p>
                   <div class="boutons-etape">
                     <button class="ui-button primary" type="button" (click)="charger()" [disabled]="chargement"><mat-icon aria-hidden="true">refresh</mat-icon> Vérifier le paiement</button>
                     @if (auth.hasPermission('LABORATOIRE.UPDATE')) {
@@ -369,7 +369,7 @@
           <ul>
             @for (evenement of fiche.journal!; track $index) {
               <li><span>{{ libellesJournal[evenement.action] || evenement.action }}</span>
-                <small>{{ evenement.date | date:'dd/MM/yyyy HH:mm' }} · compte nº {{ evenement.auteurId }}
+                <small>{{ evenement.date | date:'dd/MM/yyyy HH:mm' }} · {{ evenement.auteurAffiche || 'compte nº ' + evenement.auteurId }}
                   @if (evenement.detail) { · {{ evenement.detail }} }</small></li>
             }
           </ul>
@@ -394,7 +394,7 @@
 <app-modale [ouverte]="!!action && !!selection" [titre]="titreAction" icone="biotech"
   [largeur]="action === 'saisir' || action === 'rectifier' ? '52rem' : '38rem'" [occupee]="envoi || classementEnCours" (fermee)="fermerAction()">
   @if (selection; as fiche) {
-    <p class="rappel">{{ fiche.examen }} · {{ fiche.patient }} · demande nº {{ fiche.id }}</p>
+    <p class="rappel" data-malade>{{ fiche.examen }} · {{ fiche.patient }} · demande nº {{ fiche.numero ?? fiche.id }}</p>
     @switch (action) {
       @case ('prelever') {
         <form id="form-action" class="ui-grille" (ngSubmit)="executer('prelever')">
@@ -753,7 +753,7 @@
       @for (fiche of serie; track fiche.id) {
         <li><label>
           <input type="checkbox" [checked]="serieChoix.has(fiche.id)" (change)="basculerSerie(fiche.id, $any($event.target).checked)" [disabled]="serieEnvoi">
-          <span><strong>{{ fiche.examen }}</strong> · {{ fiche.patient }} <small class="muted">nº {{ fiche.id }}</small>
+          <span><strong>{{ fiche.examen }}</strong> · {{ fiche.patient }} <small class="muted">nº {{ fiche.numero ?? fiche.id }}</small>
             <small class="muted mesures-serie">
               @for (m of fiche.mesures; track $index) { {{ m.reference.parametre }} {{ m.valeur }} {{ m.reference.unite }}@if (!$last) {, } }
             </small></span>

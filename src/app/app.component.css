@@ -45,7 +45,7 @@
 .sous-menu .rubrique:first-child { margin-top: .25rem; }
 .sous-menu a { display: flex; align-items: center; gap: .55rem; min-height: 34px; padding: .3rem .55rem; border-radius: 8px;
   color: #cfe3de; font: 500 .82rem/1.25 var(--title-font); text-decoration: none; }
-.sous-menu a mat-icon { font-size: 17px; width: 17px; height: 17px; color: #8fb3aa; }
+.sous-menu a mat-icon { flex: none; font-size: 17px; width: 17px; height: 17px; color: #8fb3aa; }
 .sous-menu a:hover { background: #20403e; color: #f0fff9; }
 .sous-menu a:focus-visible { outline: 2px solid #9ae6ce; outline-offset: -2px; }
 .sous-menu a.active { background: #23534d; color: #f0fff9; font-weight: 700; box-shadow: inset 3px 0 #88e2c7; }

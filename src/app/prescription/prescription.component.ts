@@ -1,3 +1,4 @@
+import { messageErreur } from '../shared/message-erreur';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,6 +14,11 @@ import { PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ListePaginee } from '../shared/liste-paginee';
 import { TablePagesComponent } from '../shared/table-pages.component';
+import { estGardee } from '../hors-ligne/hors-ligne.interceptor';
+import { ImpressionLocaleService } from '../hors-ligne/impression-locale';
+import { NumeroPipe } from '../hors-ligne/numero.pipe';
+import { HorsLigneService } from '../hors-ligne/hors-ligne.service';
+import { estProvisoire } from '../hors-ligne/regles-hors-ligne';
 import { ouvrirPdf } from './posologie';
 import { MonCachetComponent } from './mon-cachet.component';
 import { RedactionOrdonnanceComponent } from './redaction-ordonnance.component';
@@ -21,7 +27,7 @@ import { GuideComponent } from '../shared/guide.component';
 @Component({
   selector: 'app-prescription',
   standalone: true,
-  imports: [GuideComponent, DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
+  imports: [NumeroPipe, GuideComponent, DatePipe, MatIconModule, RouterLink, TablePagesComponent, RedactionOrdonnanceComponent, MonCachetComponent],
   templateUrl: './prescription.component.html',
   styleUrls: ['./prescription.component.css'],
 })
@@ -78,16 +84,25 @@ export class PrescriptionComponent implements OnInit {
   creee(ordonnance: Prescription): void {
     this.fermer();
     this.liste.charger();
-    const message = this.snackBar.open(`Ordonnance nº ${ordonnance.id} enregistrée.`, 'Imprimer', {duration: 8000});
-    message.onAction().subscribe(() => this.imprimer(ordonnance.id));
+    const message = this.snackBar.open(estGardee(ordonnance) ? 'Ordonnance gardée sur ce poste : elle partira seule au retour du réseau.' : `Ordonnance nº ${ordonnance.numero ?? ordonnance.id} enregistrée.`,
+      'Imprimer', {duration: 12000});
+    message.onAction().subscribe(() => this.imprimer(ordonnance));
   }
 
-  imprimer(id: number): void {
+  readonly provisoire = estProvisoire;
+  private readonly locale = inject(ImpressionLocaleService);
+  private readonly hl = inject(HorsLigneService);
+
+  imprimer(ordonnance: Prescription): void {
     if (this.impression) return;
+    // Faite pendant une coupure : le poste l'imprime lui-même.
+    if (estGardee(ordonnance)) { void this.locale.ordonnance(ordonnance); return; }
+    const id = this.hl.traduire(ordonnance).id;
     this.impression = id;
     this.prescriptions.pdf(id).pipe(finalize(() => this.impression = undefined)).subscribe({
-      next: pdf => ouvrirPdf(pdf, `ordonnance-${id}.pdf`),
-      error: () => this.snackBar.open('Impossible d’imprimer : ajoutez au moins un médicament à l’ordonnance.', 'Fermer', {duration: 5000}),
+      next: pdf => ouvrirPdf(pdf, 'ordonnance.pdf'),
+      error: e => this.snackBar.open(e.status === 0 ? 'Hors connexion : cette ordonnance s’imprimera au retour du réseau.'
+        : 'Impossible d’imprimer : ajoutez au moins un médicament à l’ordonnance.', 'Fermer', {duration: 5000}),
     });
   }
 
@@ -110,14 +125,14 @@ export class PrescriptionComponent implements OnInit {
   supprimer(prescription: Prescription): void {
     if (this.suppression) return;
     this.confirmations.confirmer({
-      titre: `Supprimer la prescription nº ${prescription.id} ?`, bouton: 'Supprimer', danger: true,
+      titre: `Supprimer la prescription nº ${prescription.numero ?? prescription.id} ?`, bouton: 'Supprimer', danger: true,
       texte: 'L’ordonnance et ses médicaments seront supprimés définitivement.',
     }).subscribe(ok => {
       if (!ok) return;
       this.suppression = prescription.id;
       this.prescriptions.deletePrescription(prescription.id).pipe(finalize(() => this.suppression = undefined)).subscribe({
         next: () => { this.snackBar.open('Prescription supprimée.', 'Fermer', {duration: 3000}); this.liste.charger(); },
-        error: () => this.snackBar.open('Impossible de supprimer cette prescription (déjà délivrée en pharmacie ?).', 'Fermer', {duration: 5000}),
+        error: e => this.snackBar.open(messageErreur(e, 'Impossible de supprimer cette prescription (déjà délivrée en pharmacie ?).'), 'Fermer', {duration: 6000}),
       });
     });
   }

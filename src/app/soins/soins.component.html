@@ -1,6 +1,6 @@
 <main class="ui-page soins">
   <header class="ui-heading">
-    <div><h1>Soins infirmiers</h1><p>Prises du jour, surveillance et transmissions des patients hospitalisés.</p></div>
+    <div><h1>Soins infirmiers</h1><p>Consignes des médecins, prises du jour et surveillance.</p></div>
     <div class="jour" role="group" aria-label="Jour affiché">
       <app-calendrier [jour]="jour" (jourChange)="choisirJour($event)" libelle="Jour affiché" />
     </div>
@@ -8,6 +8,8 @@
       </header>
 
   @if (erreur) { <p class="ui-alerte" role="alert">{{ erreur }}</p> }
+
+  <app-consignes />
 
   @if (!lignes) {
     <div class="ui-squelette" aria-hidden="true"><div class="sq-grille"><div></div><div></div><div></div><div></div></div><div style="height: 14rem"></div></div>
@@ -36,7 +38,7 @@
       @for (l of visibles; track l.sejourId) {
         <a class="patient" [routerLink]="['/soins/sejours', l.sejourId]" [queryParams]="{jour: jour}" [class.alerte]="compte(l, 'EN_RETARD')">
           <header>
-            <span class="lit"><small>{{ l.unite }}</small><strong>{{ l.chambre }}·{{ l.lit }}</strong></span>
+            <span class="lit" [title]="l.unite + ' · chambre ' + l.chambre + ' · lit ' + l.lit"><small>{{ l.unite }}</small><strong>{{ l.chambre }}·{{ l.lit }}</strong></span>
             <span class="identite"><strong>{{ l.patient }}</strong><small>{{ l.motif }}</small></span>
             @if (compte(l, 'EN_RETARD')) { <span class="ui-tag danger">{{ compte(l, 'EN_RETARD') }} en retard</span> }
           </header>

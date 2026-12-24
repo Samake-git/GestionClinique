@@ -1,3 +1,4 @@
+import { libelleRole } from '../../shared/libelle-role';
 import { Component, Inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,6 +22,7 @@ import { UserService } from '../../service/user.service';
   styleUrl: './ajouter-utilisateur.component.css'
 })
 export class AjouterUtilisateurComponent implements OnInit {
+  readonly libelleRole = libelleRole;
   readonly utilisateurForm;
   readonly selectedPermissions: Set<Permission>;
   roles: RoleType[] = [];
@@ -43,7 +45,7 @@ export class AjouterUtilisateurComponent implements OnInit {
       nom: [data?.nom ?? '', Validators.required],
       prenom: [data?.prenom ?? '', Validators.required],
       username: [data?.username ?? '', Validators.required],
-      motDePasse: ['', data ? Validators.minLength(7) : [Validators.required, Validators.minLength(7)]],
+      motDePasse: ['', data ? Validators.minLength(12) : [Validators.required, Validators.minLength(12)]],
       email: [data?.email ?? '', [Validators.required, Validators.email]],
       phone: [data?.phone ?? '', Validators.required],
       sexe: [data?.sexe ?? '', Validators.required],

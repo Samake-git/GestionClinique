@@ -1,11 +1,5 @@
 <article class="feuille" aria-label="Aperçu de l’ordonnance">
-  <header class="entete">
-    <div>
-      <strong class="structure">{{ structure?.nom }}</strong>
-      <small>{{ structure?.adresse }}{{ structure?.telephone ? ' · ' + structure?.telephone : '' }}</small>
-    </div>
-    @if (logoUrl) { <img [src]="logoUrl" alt="Logo de la structure"> }
-  </header>
+  <app-entete-document />
 
   <div class="bandeau">
     <div>
@@ -18,7 +12,7 @@
     </div>
     <div class="droite">
       <small>Le {{ prescription.datePrescription | date:'dd/MM/yyyy' }}</small>
-      <strong>Ordonnance nº {{ prescription.id }}</strong>
+      <strong>Ordonnance nº {{ prescription.numero ?? prescription.id }}</strong>
     </div>
   </div>
 

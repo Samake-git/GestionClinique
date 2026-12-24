@@ -1,3 +1,5 @@
+import { LIBELLES_ROLES } from '../shared/libelle-role';
+import { messageErreur } from '../shared/message-erreur';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { afterNextRender, Component, ElementRef, inject, Injector, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,18 +13,7 @@ import { PermissionPickerComponent } from '../shared/permission-picker.component
 import { TablePagesComponent } from '../shared/table-pages.component';
 import { GuideComponent } from '../shared/guide.component';
 
-const libellesRoles: Record<string, string> = {
-  ADMIN: 'Administration',
-  RECEPTIONNISTE: 'Réception',
-  MEDECIN: 'Médecin',
-  LABORANTIN: 'Laborantin',
-  INFIRMIER: 'Infirmier',
-  SAGE_FEMME: 'Sage-femme',
-  KINESITHERAPEUTE: 'Kinésithérapeute',
-  CAISSIER: 'Caissier',
-  PHARMACIEN: 'Pharmacien',
-  COMPTABLE: 'Comptable',
-};
+const libellesRoles = LIBELLES_ROLES;
 
 const ROLES_SANS_CAISSE = ['MEDECIN', 'INFIRMIER', 'SAGE_FEMME', 'KINESITHERAPEUTE', 'LABORANTIN', 'PHARMACIEN'];
 
@@ -165,7 +156,7 @@ export class DroitsAccesComponent implements OnInit {
           this.reinitialiser();
           this.message = 'Droits d’accès enregistrés.';
         },
-        error: () => this.erreur = 'Les droits n’ont pas pu être enregistrés. Réessayez.',
+        error: e => this.erreur = messageErreur(e, 'Les droits n’ont pas pu être enregistrés. Réessayez.'),
       });
   }
 }

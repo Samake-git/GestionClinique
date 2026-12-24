@@ -13,6 +13,9 @@
       </header>
   <app-mon-cachet [ouverte]="cachetOuvert" (fermee)="cachetOuvert = false" />
 
+  @if (auth.isUserAdmin()) {
+    <p class="ui-info" role="note"><mat-icon aria-hidden="true">lock</mat-icon> Secret médical : un compte de direction ne voit que les ordonnances qu’il a faites lui-même. La pharmacie voit celles qu’elle doit servir.</p>
+  }
   <section class="ui-panel" aria-label="Liste des prescriptions">
     <div class="ui-toolbar">
       <label class="ui-field">Rechercher une prescription
@@ -28,33 +31,34 @@
       <app-table-pages #pagination [items]="liste.items" [total]="liste.total" [size]="liste.demande.taille"
         [numeroPage]="liste.demande.page" (pageChange)="liste.changerPage($event)" [class.rafraichissement]="liste.chargement"
         label="Prescriptions"
-        [emptyLabel]="liste.recherche ? 'Aucune prescription ne correspond à « ' + liste.recherche + ' ».' : 'Aucune prescription enregistrée.'">
+        [emptyLabel]="liste.recherche ? 'Aucune prescription ne correspond à « ' + liste.recherche + ' ».' : auth.isUserAdmin() ? 'Aucune ordonnance faite avec ce compte.' : 'Aucune prescription enregistrée.'">
         <table>
           <thead><tr><th scope="col">Patient</th><th scope="col">Date et prescripteur</th><th scope="col">Recommandations</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             @for (p of pagination.rows; track p.id) {
               <tr>
                 <td><span class="table-person">{{ p.patient?.prenom }} {{ p.patient?.nom }}</span>
-                  <span class="table-secondary">Ordonnance nº {{ p.id }}</span></td>
+                  <span class="table-secondary">Ordonnance {{ p.id | numero: p.numero }}</span>
+                  @if (provisoire(p.id)) { <span class="ui-tag warning">Pas encore envoyée</span> }</td>
                 <td>{{ p.datePrescription ? (p.datePrescription | date:'dd/MM/yyyy') : '—' }}
                   @if (p.medecin) { <span class="table-secondary">Dr {{ p.medecin.prenom }} {{ p.medecin.nom }}</span> }</td>
                 <td>{{ p.commentaire }}</td>
                 <td>
                   <div class="table-actions">
-                    <button class="ui-button" type="button" (click)="voir(p)" [disabled]="ouverture === p.id">
+                    <button class="ui-button" type="button" [hidden]="provisoire(p.id)" (click)="voir(p)" [disabled]="ouverture === p.id">
                       <mat-icon aria-hidden="true">visibility</mat-icon> Voir</button>
-                    <button class="ui-button" type="button" (click)="imprimer(p.id)" [disabled]="impression === p.id">
+                    <button class="ui-button" type="button" (click)="imprimer(p)" [disabled]="impression === p.id">
                       <mat-icon aria-hidden="true">print</mat-icon> {{ impression === p.id ? 'Préparation…' : 'Imprimer' }}</button>
-                    @if (peutGererMedicaments) {
+                    @if (peutGererMedicaments && !provisoire(p.id)) {
                       <button class="ui-button" type="button" (click)="medicaments(p.id)">
                         <mat-icon aria-hidden="true">medication</mat-icon> Médicaments</button>
                     }
-                    @if (auth.hasPermission('PHARMACIE.READ')) {
+                    @if (auth.hasPermission('PHARMACIE.READ') && !provisoire(p.id)) {
                       <a class="ui-button" routerLink="/pharmacie" [queryParams]="{ordonnance: p.id}">Pharmacie</a>
                     }
-                    @if (auth.hasPermission('PRESCRIPTIONS.DELETE')) {
+                    @if (auth.hasPermission('PRESCRIPTIONS.DELETE') && !provisoire(p.id)) {
                       <button class="ui-button ui-icone danger" type="button" (click)="supprimer(p)" title="Supprimer" [disabled]="!!suppression"
-                              [attr.aria-label]="'Supprimer la prescription nº ' + p.id"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
+                              [attr.aria-label]="'Supprimer la prescription nº ' + (p.numero ?? p.id)"><mat-icon aria-hidden="true">delete_outline</mat-icon></button>
                     }
                   </div>
                 </td>

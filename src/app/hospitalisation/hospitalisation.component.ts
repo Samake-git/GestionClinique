@@ -9,6 +9,7 @@ import {
   CategorieChambre, ChambrePlan, EtatLit, HospitalisationService, libellesCategories, libellesEtats, libellesSorties,
   LitPlan, PlanLits, ResumeSejour, UnitePlan,
 } from '../service/hospitalisation.service';
+import { ChoixMedecinComponent } from '../shared/choix-medecin.component';
 import { ChoixPatientComponent, PatientChoisi } from '../shared/choix-patient.component';
 import { ConfirmationService } from '../shared/confirmation.service';
 import { ModaleComponent } from '../shared/modale.component';
@@ -20,7 +21,7 @@ interface LitLibre { id: number; libelle: string; tarif: number; }
 import { CalendrierComponent } from '../shared/calendrier.component';
 @Component({
   standalone: true,
-  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent],
+  imports: [CalendrierComponent, GuideComponent, CommonModule, FormsModule, MatIconModule, RouterLink, ModaleComponent, ServerPagesComponent, ChoixPatientComponent, ChoixMedecinComponent],
   templateUrl: './hospitalisation.component.html',
   styleUrl: './hospitalisation.component.css',
 })
@@ -56,7 +57,7 @@ export class HospitalisationComponent implements OnInit {
   patient: PatientChoisi | null = null;
   litAdmission: number | null = null;
   motif = '';
-  medecin = '';
+  medecinId: number | null = null;
   sortiePrevue = '';
   aujourdhui = new Date().toISOString().slice(0, 10);
 
@@ -148,7 +149,7 @@ export class HospitalisationComponent implements OnInit {
     this.patient = null;
     this.litAdmission = litId;
     this.motif = '';
-    this.medecin = '';
+    this.medecinId = null;
     this.sortiePrevue = '';
     this.admissionOuverte = true;
   }
@@ -158,7 +159,7 @@ export class HospitalisationComponent implements OnInit {
   admettre(): void {
     if (!this.patient || !this.litAdmission || !this.motif.trim()) return;
     const admission = {patientId: this.patient.id, litId: this.litAdmission, motif: this.motif.trim(),
-      medecinReferent: this.medecin.trim() || null, sortiePrevue: this.sortiePrevue || null};
+      medecinReferent: null, medecinId: this.medecinId, sortiePrevue: this.sortiePrevue || null};
     this.executer(this.service.admettre(admission), sejour => {
       this.admissionOuverte = false;
       this.router.navigate(['/hospitalisation/sejours', sejour.id]);
